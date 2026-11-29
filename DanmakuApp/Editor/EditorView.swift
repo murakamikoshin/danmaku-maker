@@ -92,7 +92,8 @@ struct EditorView: View {
                             if model.draft.mode != .survive {
                                 GamePanel(title: "editor.section.phases", tint: GameStyle.pinkColor) {
                                     BossPhaseControls(phases: $model.draft.phases, info: $model.draft.phaseInfo, byTime: model.draft.mode == .damage,
-                                                      showNames: advanced, onCountChange: { model.draft.setPhaseCount($0) })
+                                                      showNames: advanced, onCountChange: { model.draft.setPhaseCount($0) },
+                                                      moves: $model.draft.pm, baseMove: model.draft.bossMove)
                                 }
                             }
                         }
@@ -1371,7 +1372,8 @@ private struct WaveCard: View {
                 BossPhaseControls(phases: Binding(get: { wave.phases }, set: { model.draft.waves[i].phases = $0 }),
                                   info: Binding(get: { wave.phaseInfo }, set: { model.draft.waves[i].phaseInfo = $0 }),
                                   showNames: advanced, onCountChange: { model.draft.waves[i].setPhaseCount($0) },
-                                  idPrefix: "editor.wave.phases.\(i)")
+                                  idPrefix: "editor.wave.phases.\(i)",
+                                  moves: Binding(get: { wave.pm }, set: { model.draft.waves[i].pm = $0 }), baseMove: wave.bossMove)
                 OneUpPicker(oneUp: Binding(get: { wave.oneUp }, set: { model.draft.waves[i].oneUp = $0 }),
                             isLast: i == model.draft.waves.count - 1, idPrefix: "editor.wave.oneup.\(i)")
                 if advanced {

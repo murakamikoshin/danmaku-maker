@@ -1440,11 +1440,11 @@ describe("1.4.2: 弾幕パック3・段階なし/2段階・左右からの弾の
 });
 
 describe("1.4.3: 黒っぽい暗い色の弾(色の番号 5)", () => {
-  it("色 5 は置けて needs 8。6 は範囲外", () => {
+  it("色 5 は置けて needs 8。7 は範囲外(6 は 1.5.1 の白)", () => {
     const r = validatePublish(good({ emitters: [em({ k: 5 })] }));
     expect(r.ok && r.stage.needs).toBe(8);
     expect(r.ok && r.stage.emitters[0].k).toBe(5);
-    expect(validatePublish(good({ emitters: [em({ k: 6 })] }))).toEqual({ ok: false, error: "emitter-range" });
+    expect(validatePublish(good({ emitters: [em({ k: 7 })] }))).toEqual({ ok: false, error: "emitter-range" });
     const four = validatePublish(good({ emitters: [em({ k: 4 })] }));
     expect(four.ok && (four.stage.needs ?? 1)).toBeLessThan(8);
   });
@@ -1455,8 +1455,45 @@ describe("1.4.3: 黒っぽい暗い色の弾(色の番号 5)", () => {
     expect(r).toMatchObject({ ok: true });
     expect(r.ok && r.stage.needs).toBe(8);
   });
-  it("色の表は、どのテーマも6色", () => {
-    expect(PALETTE.length).toBe(6);
-    for (const p of Object.values(THEME_PALETTES)) expect(p.bullets.length).toBe(6);
+  it("色の表は、どのテーマも7色(1.5.1 で白が増えた)", () => {
+    expect(PALETTE.length).toBe(7);
+    for (const p of Object.values(THEME_PALETTES)) expect(p.bullets.length).toBe(7);
+  });
+});
+
+describe("1.5.1: 弾の大きさ・画面の外でも消さない・発射位置のずれ・白い弾・段階ごとの動き", () => {
+  const boss = (o: object = {}) => good({ mode: "boss", durationSec: 60, bossHp: 400, bossMove: 0, emitters: [em()], ...o });
+  it("白(色 6)は置けて needs 10", () => {
+    const r = validatePublish(good({ emitters: [em({ k: 6 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.k, r.stage.needs]).toEqual([6, 10]);
+  });
+  it("弾の大きさは 50〜300 の 10 刻み。100 は保存しない", () => {
+    const r = validatePublish(good({ emitters: [em({ sz: 150 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.sz, r.stage.needs]).toEqual([150, 10]);
+    const std = validatePublish(good({ emitters: [em({ sz: 100 })] }));
+    expect(std.ok && ["sz" in std.stage.emitters[0]!, std.stage.needs ?? 1]).toEqual([false, 1]);
+    for (const bad of [40, 310, 155, "150"]) expect(validatePublish(good({ emitters: [em({ sz: bad })] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("画面の外でも消さない(om)は 1 だけ", () => {
+    const r = validatePublish(good({ emitters: [em({ om: 1 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.om, r.stage.needs]).toEqual([1, 10]);
+    expect(validatePublish(good({ emitters: [em({ om: 2 })] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("発射位置のずれ(jr)は 10〜150 の 10 刻み", () => {
+    const r = validatePublish(good({ emitters: [em({ jr: 40 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.jr, r.stage.needs]).toEqual([40, 10]);
+    for (const bad of [5, 160, 45]) expect(validatePublish(good({ emitters: [em({ jr: bad })] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("段階ごとの動き(pm)は、段階の数と同じ長さの 0〜10。ボスだけ", () => {
+    const r = validatePublish(boss({ bossMove: 1, pm: [1, 4, 6] }));
+    expect(r.ok && [r.stage.pm, r.stage.needs]).toEqual([[1, 4, 6], 10]);
+    // 全部が bossMove と同じなら入れない
+    const same = validatePublish(boss({ bossMove: 2, pm: [2, 2, 2] }));
+    expect(same.ok && ["pm" in same.stage, (same.stage.needs ?? 1) < 10]).toEqual([false, true]);
+    expect(validatePublish(boss({ bossMove: 1, pm: [1, 4] })).ok).toBe(false);
+    expect(validatePublish(boss({ bossMove: 1, pm: [1, 4, 11] })).ok).toBe(false);
+    expect(validatePublish(good({ pm: [1, 4, 6] })).ok).toBe(false);
+    const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 0, emitters: [em()], pm: [0, 5, 6] }] }));
+    expect(seq.ok && [seq.stage.waves![0]!.pm, seq.stage.needs]).toEqual([[0, 5, 6], 10]);
   });
 });

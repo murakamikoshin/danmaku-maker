@@ -62,7 +62,9 @@ final class PreviewEngine {
                 continue
             }
             if motion == .gone { continue }   // 撃ち終わったチャージビーム
-            if !b.isRing && (b.x < -20 || b.x > DanmakuConfig.width + 20 || b.y < -20 || b.y > PreviewEngine.height + 20) { continue }
+            // 画面の外で消える距離は、ゲームと同じ(「画面の外でも消さない」弾は、離れるまで残る)
+            let cull = b.wideCull ? max(20, Emitter.wideMargin) : 20
+            if !b.isRing && (b.x < -cull || b.x > DanmakuConfig.width + cull || b.y < -cull || b.y > PreviewEngine.height + cull) { continue }
             bullets[w] = b; w += 1
         }
         bullets.removeSubrange(w...)
@@ -271,7 +273,8 @@ struct BeamLook {
             // 撃っている間: 太い光線。終わりぎわに薄くなって消える
             let f = (b.age - DanmakuConfig.beamCharge) / b.beamFireTime
             firing = true
-            width = b.radius > 0 ? CGFloat(b.radius * 2) : 18
+            // 発射台の「弾の大きさ」(1.5.1)で、光線も同じ倍率で太くなる(当たる太さと同じ)
+            width = (b.radius > 0 ? CGFloat(b.radius * 2) : 18) * CGFloat(b.scale)
             coreWidth = width / 3
             alpha = CGFloat(f > 0.75 ? max(0, (1 - f) / 0.25) : 1)
         } else {
@@ -319,14 +322,15 @@ extension GraphicsContext {
             g.translateBy(x: c.x, y: c.y)
             g.rotate(by: .radians(BulletArt.rotation(b)))
             let drawSize = BulletArt.drawSize(b)
-            let w = drawSize.width * s * sizeBoost, h = drawSize.height * s * sizeBoost
+            let w = drawSize.width * s * sizeBoost * CGFloat(b.scale), h = drawSize.height * s * sizeBoost * CGFloat(b.scale)
             g.draw(Image(uiImage: art).interpolation(.none), in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
             return
         }
         if b.drawsAsBar {
             // 「棒」(細長いカプセル): ゲームと同じ絵を、進む向きへ回して描く
             let imgs = SpriteFactory.barImages(theme)
-            let w: CGFloat = 17 * s * sizeBoost, h: CGFloat = 8 * s * sizeBoost
+            let wide = GameScene.wideScale(b)   // 巨大弾・膨らむ泡は、ゲームと同じく当たる広さに合わせて大きく
+            let w: CGFloat = 17 * wide * s * sizeBoost, h: CGFloat = 8 * wide * s * sizeBoost
             var g = self
             g.translateBy(x: c.x, y: c.y)
             g.rotate(by: .radians(atan2(b.vy, b.vx)))
@@ -337,11 +341,14 @@ extension GraphicsContext {
             var g = self
             g.translateBy(x: c.x, y: c.y)
             g.rotate(by: .radians(time * 14))
-            g.draw(Image(uiImage: boomerangs[min(i, boomerangs.count - 1)]), in: CGRect(x: -8 * s * sizeBoost, y: -8 * s * sizeBoost, width: 16 * s * sizeBoost, height: 16 * s * sizeBoost))
+            let wide = GameScene.wideScale(b)
+            let bw = wide / CGFloat(b.scale)   // 弾の大きさを除いた、広さの倍率
+            let d: CGFloat = (bw > 1 ? 12 * bw : 16) * CGFloat(b.scale) * s * sizeBoost   // ゲームと同じ大きさ
+            g.draw(Image(uiImage: boomerangs[min(i, boomerangs.count - 1)]), in: CGRect(x: -d / 2, y: -d / 2, width: d, height: d))
             return
         }
         let r: CGFloat = b.isGiant ? DanmakuConfig.giantDrawRadius : max(6, b.radius + 4)
-        let rr = max(r * s * sizeBoost, 1.8)
+        let rr = max(r * s * sizeBoost * CGFloat(b.scale), 1.8)   // 弾の大きさ(1.5.1)も、ゲームと同じ倍率
         let rect = CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)
         var g = self
         if b.mineStopped {

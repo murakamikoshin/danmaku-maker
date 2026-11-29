@@ -94,6 +94,8 @@ final class GameScene: SKScene {
     private let effectsOn: Bool
     /// 広告でもらった報酬の演出(自分の端末だけの見た目。計算には関わらない)
     private let fx: RewardFX
+    /// 自機の弾の濃さ(設定の「自機の弾を薄く」で 0.35)
+    private let shotAlpha: CGFloat
     private var fxFrame = 0
     private var fxLastHP = 0
     private var fxLastLife = 0
@@ -102,6 +104,11 @@ final class GameScene: SKScene {
     private var shownDefeats = 0
     /// 最後のボスを倒したとき、爆発を見せてから結果を出すための待ち(秒)
     private var finishDelay = 0.0
+    /// 120コマ/秒でも60コマ/秒と同じ見た目にするための時計: 前の描画からの秒数と、1/60 秒の区切りをまたいだか
+    private var lastRenderTime: TimeInterval?
+    private var renderDt = 1.0 / 60.0
+    private var tick60 = false
+    private var lastTick60 = -1
     private var warningLeft = 0.0
     /// 警告の音をまだ鳴らしていない(シーンが動き出した最初のコマで鳴らす)
     private var warningSoundPending = false
@@ -136,7 +143,11 @@ final class GameScene: SKScene {
     init(stage: Stage, loadout: Loadout = Loadout(), effects: Bool = true, rewardFX: RewardFX = .none, preview: Bool = false) {
         isPreview = preview
         effectsOn = effects
-        fx = rewardFX
+        // 設定で「自機のまわりの演出」を切っていれば、ごほうびの演出のうち自機まわりのもの(オーラ・軌跡・被弾の光)を出さない
+        var f = rewardFX
+        if !preview && !CosmeticsStore.shared.shipFxOn { f.aura = nil; f.trail = nil; f.hitSpark = nil }
+        fx = f
+        shotAlpha = !preview && CosmeticsStore.shared.dimShots ? 0.35 : 1
         // ランダムの狙い方は、遊んだ月(UTC)の並びで撃つ(同じ月のあいだは毎回同じ)
         sim = Simulation(stage: stage, shotType: loadout.shot, month: Simulation.month(of: Date()))
         // 弾・背景・自機は別々のテーマを選べる
@@ -563,10 +574,11 @@ final class GameScene: SKScene {
     private func animateBossMotion(to cur: CGPoint) {
         defer { lastBossPoint = cur }
         guard effectsOn, let last = lastBossPoint else { bossNode.zRotation = 0; return }
-        let vx = (cur.x - last.x) * 60, vy = (cur.y - last.y) * 60   // 論理px/秒
+        let vx = (cur.x - last.x) / renderDt, vy = (cur.y - last.y) / renderDt   // 論理px/秒(120コマ/秒でも同じ)
         let target = dragonActive ? 0 : max(-0.22, min(0.22, -vx * 0.0018))     // 竜王は傾けない(試射場と同じ)
-        bossNode.zRotation += (target - bossNode.zRotation) * 0.2
+        bossNode.zRotation += (target - bossNode.zRotation) * (1 - pow(0.8, renderDt * 60))
         let speed = (vx * vx + vy * vy).squareRoot()
+        guard tick60 else { return }
         ghostTick += 1
         guard speed > 150, ghostTick % 3 == 0 else { return }
         let ghost = SKSpriteNode(texture: bossNode.texture, size: bossNode.size)
@@ -713,6 +725,31 @@ final class GameScene: SKScene {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { touchLast = nil }
+
+    /// 広さを持つ弾(巨大弾・膨らむ泡など)を、ふつうの弾(直径 12px)の何倍で描くか。ふつうの弾は 1
+    /// 発射台の「弾の大きさ」(1.5.1)の倍率も掛ける(当たる広さと同じ倍率)
+    static func wideScale(_ b: Bullet) -> CGFloat {
+        let base: CGFloat
+        if b.isGiant { base = CGFloat(DanmakuConfig.giantDrawRadius * 2 / 12) }
+        else if b.radius > 0 { base = CGFloat(max(12, (b.radius + 4) * 2) / 12) }
+        else { base = 1 }
+        return base * CGFloat(b.scale)
+    }
+
+    /// ゲーム画面の外(下の「どこでもドラッグで移動」の説明のあたり・上下の余白)のドラッグも、画面の中と同じように自機を動かす。
+    /// 値はウィンドウの座標(点)。画面の中のタッチと同じ変換(カメラの座標)で、ドラッグ量に直す
+    func externalDrag(to window: CGPoint?) {
+        guard let window, let v = view else { externalLast = nil; return }
+        let inView = v.convert(window, from: nil)
+        let p0 = convertPoint(fromView: inView)
+        let p = camera.map { convert(p0, to: $0) } ?? p0
+        if let last = externalLast {
+            pending.x += (p.x - last.x) * GameScene.dragScale
+            pending.y -= (p.y - last.y) * GameScene.dragScale   // SpriteKit は上が +y
+        }
+        externalLast = p
+    }
+    private var externalLast: CGPoint?
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { touchLast = nil }
 
     /// たまったドラッグ量から、このステップの移動量(0.25px単位の整数)を取り出す
@@ -757,11 +794,11 @@ final class GameScene: SKScene {
             // 最後のボスを倒したときは、爆発を少し見せてから結果を出す(演出がオフなら、すぐ)
             // 雑魚を全部倒してクリアしたときも、弾けるのを少し見せる
             if sim.outcome == .cleared && sim.clearsByMooks && effectsOn && finishDelay < 0.5 {
-                finishDelay += 1.0 / 60.0
+                finishDelay += renderDt
                 return
             }
             if sim.outcome == .cleared && sim.defeats > 0 && effectsOn && sim.lastDefeatEffect != .none && finishDelay < 1.4 {
-                finishDelay += 1.0 / 60.0
+                finishDelay += renderDt
                 return
             }
             finished = true
@@ -771,6 +808,11 @@ final class GameScene: SKScene {
 
     private func render(_ now: TimeInterval) {
         let W = GameScene.W, H = GameScene.H
+        renderDt = lastRenderTime.map { min(0.05, max(0.001, now - $0)) } ?? 1.0 / 60.0
+        lastRenderTime = now
+        let k60 = Int(now * 60)
+        tick60 = k60 != lastTick60
+        lastTick60 = k60
         for s in starNodes {
             s.node.position = pos(Double(s.node.position.x), (s.y + now * s.v).truncatingRemainder(dividingBy: Double(H)))
         }
@@ -823,17 +865,21 @@ final class GameScene: SKScene {
                 if let tex = BulletArt.texture(look: b.look) {
                     // ボス専用の弾: ドット絵を、進む向きへ回して描く(見た目だけ。当たる半径は BulletLook)
                     if n.texture !== tex { n.texture = tex }
-                    let size = BulletArt.drawSize(b)
+                    let ds = BulletArt.drawSize(b)
+                    let size = b.scale == 1 ? ds : CGSize(width: ds.width * CGFloat(b.scale), height: ds.height * CGFloat(b.scale))
                     if n.size != size { n.size = size }
                     n.zRotation = -BulletArt.rotation(b)
                     let alpha: CGFloat = b.dormantGlow ? 0.25 : 1   // 鎖が伸びる前の、薄い予告線
                     if n.alpha != alpha { n.alpha = alpha }
                     continue
                 }
+                // 巨大弾・膨らむ泡など、広さを持つ弾の見た目の倍率(ふつうの弾の 12px に対して)。
+                // 棒・くの字でも、当たる広さに合わせて大きく描く(以前は形を変えると見た目だけ小さいままだった)
+                let wide = GameScene.wideScale(b)
                 if b.drawsAsBar {
                     // 「棒」(細長いカプセル): 進む向きに沿って描く(下へ落ちる弾は縦長。見た目だけ)
                     n.texture = barTextures[min(max(b.color, 0), barTextures.count - 1)]
-                    let sz = CGSize(width: 17, height: 8)
+                    let sz = CGSize(width: 17 * wide, height: 8 * wide)
                     if n.size != sz { n.size = sz }
                     n.zRotation = -CGFloat(atan2(b.vy, b.vx))
                     if n.alpha != 1 { n.alpha = 1 }
@@ -843,9 +889,12 @@ final class GameScene: SKScene {
                 n.texture = boomerang ? boomerangTextures[min(max(b.color, 0), boomerangTextures.count - 1)] : bulletTextures[min(max(b.color, 0), bulletTextures.count - 1)]
                 // 巨大弾は、当たる範囲に合わせて大きく描く。ブーメランは🪃の形で、くるくる回す
                 // 膨らむ泡など、広さを持つ弾は、当たる広さに合わせて描く
-                let size = b.isGiant ? CGSize(width: DanmakuConfig.giantDrawRadius * 2, height: DanmakuConfig.giantDrawRadius * 2)
-                    : boomerang ? CGSize(width: 16, height: 16)
-                    : b.radius > 0 ? CGSize(width: max(12, (b.radius + 4) * 2), height: max(12, (b.radius + 4) * 2)) : bulletTextures[0].size()
+                let bw = wide / CGFloat(b.scale)   // 弾の大きさを除いた、広さの倍率
+                let bd = (bw > 1 ? 12 * bw : 16) * CGFloat(b.scale)
+                let size = boomerang ? CGSize(width: bd, height: bd)
+                    : b.isGiant ? CGSize(width: DanmakuConfig.giantDrawRadius * 2 * b.scale, height: DanmakuConfig.giantDrawRadius * 2 * b.scale)
+                    : b.radius > 0 ? CGSize(width: max(12, (b.radius + 4) * 2) * b.scale, height: max(12, (b.radius + 4) * 2) * b.scale)
+                    : b.scale == 1 ? bulletTextures[0].size() : CGSize(width: bulletTextures[0].size().width * b.scale, height: bulletTextures[0].size().height * b.scale)
                 if n.size != size { n.size = size }
                 n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14 + CGFloat(i) : 0
                 // 止まった地雷は点滅する(爆発が近いほど速く)
@@ -871,7 +920,7 @@ final class GameScene: SKScene {
             if effectsOn { playDefeat(at: sim.lastDefeatPosition, effect: sim.lastDefeatEffect) }
         }
         if warningLeft > 0 {
-            warningLeft -= 1.0 / 60.0
+            warningLeft -= renderDt
             let phase = sin(now * 14)
             warningOverlay.alpha = CGFloat(max(0, phase)) * 0.28
             centerLabel.text = "WARNING!"
@@ -887,6 +936,7 @@ final class GameScene: SKScene {
                 let n = SKSpriteNode(color: Palette.gold, size: CGSize(width: 3, height: 10))
                 n.name = "shot"
                 n.zPosition = 2
+                n.alpha = shotAlpha
                 addChild(n)
                 shotNodes.append(n)
             }
@@ -922,7 +972,8 @@ final class GameScene: SKScene {
                 bossNode.size = CGSize(width: ds.width * sim.bossScale, height: ds.height * sim.bossScale)
                 bossNode.shader = sim.flash > 0 ? DragonArt.flashShader : nil
                 bossNode.zRotation = 0
-                d.render(sim, boss: bossNode)
+                // 竜王の演出は毎回絵を作り直すので重い。120コマ/秒の画面でも、60コマ/秒ぶんだけ描き直す
+                if tick60 { d.render(sim, boss: bossNode) }
                 if let cam = dragonCamera {
                     let o = d.cameraOffset()
                     cam.position = CGPoint(x: W / 2 + o.dx, y: H / 2 - o.dy)
@@ -1226,8 +1277,9 @@ extension GameScene {
     }
 
     fileprivate func renderRewardFX() {
-        fxFrame += 1
         auraNode?.position = shipNode.position
+        guard tick60 else { return }   // 粒を出す間隔は、60コマ/秒のときと同じにする
+        fxFrame += 1
         // 軌跡: 3フレームごとに、自機の後ろに小さな粒を残す
         if let r = fx.trail, fxFrame % 3 == 0 {
             let color = RewardArt.uiColor(r)

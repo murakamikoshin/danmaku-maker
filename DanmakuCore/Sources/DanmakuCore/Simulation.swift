@@ -37,6 +37,10 @@ public struct Bullet: Equatable, Sendable {
     public var grazed = false
     /// 見た目だけ: 0 は標準、1 は「くの字」で描く、2 は丸で描く(発射台の sh から付く。動きや当たり判定には関わらない)
     public var look: UInt8 = 0
+    /// 発射台の「弾の大きさ」の倍率(1.5.1。1 は標準)。当たる広さ・かする広さ・光線の太さに掛ける。撃ったときに付け、分裂などで生まれた弾には付けない
+    public var scale: Double = 1
+    /// 画面の外へ出ても、Emitter.wideMargin px 離れるまで消さない(発射台の om。1.5.1)
+    public var wideCull = false
     /// 堕天使の技だけが使う、予備の数値(羽・破片・閉じる輪。意味は印ごとに違う)
     public var u0: Double = 0
     public var u1: Double = 0
@@ -131,6 +135,10 @@ public struct Bullet: Equatable, Sendable {
 
     /// 自機に当たる距離の2乗(弾の種類と広さで変わる)
     public var hitDistanceSquared: Double {
+        let base = baseHitDistanceSquared
+        return scale == 1 ? base : base * (scale * scale)   // 弾の大きさ(サーバーの hitDistanceSquared と同じ順で計算する)
+    }
+    private var baseHitDistanceSquared: Double {
         if isGiant { return DanmakuConfig.giantHitRadiusSquared }
         if radius > 0 { let r = radius + DanmakuConfig.hitRadius; return r * r }
         if let r = BulletLook.hitDistance(look) { return r * r }
@@ -139,7 +147,7 @@ public struct Bullet: Equatable, Sendable {
 
     /// かする距離の 2 乗。ふつうの弾は 18px。巨大弾や膨らむ泡は当たり判定が大きいので、その分だけ広げる(でないと、かする前に当たってしまう)
     public var grazeDistanceSquared: Double {
-        if !isGiant && radius == 0 && look < BulletLook.firstSpecial { return DanmakuConfig.grazeRadiusSquared }
+        if scale == 1 && !isGiant && radius == 0 && look < BulletLook.firstSpecial { return DanmakuConfig.grazeRadiusSquared }
         let r = hitDistanceSquared.squareRoot() + DanmakuConfig.grazeMargin
         return r * r
     }
@@ -173,7 +181,8 @@ public struct Bullet: Equatable, Sendable {
             let ex = px - (x + vx * maxSpeed), ey = py - (y + vy * maxSpeed)
             d2 = ex * ex + ey * ey
         } else { d2 = rx * rx + ry * ry - along * along }
-        return d2 < (radius > 0 ? radius * radius : DanmakuConfig.beamHitRadiusSquared)
+        let base = radius > 0 ? radius * radius : DanmakuConfig.beamHitRadiusSquared
+        return d2 < (scale == 1 ? base : base * (scale * scale))   // 弾の大きさで、光線の太さも変わる
     }
 
     /// 分裂弾がはじけたときに散る小さな弾(進んでいた向きから、均等な角度で)。
@@ -807,6 +816,20 @@ public struct Simulation {
                                  aimRng: inout Mulberry32, rng: inout Mulberry32, into out: inout [Bullet],
                                  awakened: Bool = false, salt: UInt32 = 0) {
         let W = DanmakuConfig.width, H = DanmakuConfig.height
+        let before = out.count
+        // 発射位置のランダムなずれ(1.5.1): 撃つたびに、決めた半径の四角の中でずらす(位置を使わないパターンは、ずらさない)
+        var cx = cx, cy = cy
+        if let jr = m.jr, !m.isPositionless {
+            let o = Emitter.jitterOffset(m, shot: shot, radius: Double(jr))
+            cx += o.dx; cy += o.dy
+        }
+        defer {
+            // 弾の大きさ・画面の外でも消さない(1.5.1)。撃った弾にだけ付ける(サーバーの fire と同じ)
+            if m.sz != nil || m.om == 1 {
+                let sc = m.bulletScale, wide = m.om == 1
+                for j in before..<out.count { out[j].scale = sc; out[j].wideCull = wide }
+            }
+        }
         switch m.aim {
         case 1:
             Emit.emit(m, shot: shot, cx: cx, cy: cy, px: cx, py: max(H * 0.85, cy + 40),
@@ -918,6 +941,7 @@ public struct Simulation {
         hp = spec.hp
         phase = 1
         phaseTimeOffset = 0
+        moveFrom = nil
         banner = 0
         flash = 0
         cooldown = 0
@@ -970,10 +994,31 @@ public struct Simulation {
         invincible = wasInvincible; countsGrazes = wasCounting
     }
 
+    /// 段階ごとの動き(1.5.1): 段階が変わったとき、前の動きの位置から新しい動きの位置へ、この秒数でなめらかに移る
+    public static let moveBlendSeconds = 1.2
+    /// 動きが変わったときの、前の動きと、変わった時刻(場面の経過秒)。nil は移っている途中でない
+    private var moveFrom: Int?
+    private var moveChangeT = 0.0
+
     public var bossPosition: Point {
-        let p = Simulation.bossPosition(character: spec.character, move: spec.move, homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT)
+        let p = bossBase
         // 竜王は、技で本体が動く(飛んでくる・飛び回る)
         return dragon.boff.x == 0 && dragon.boff.y == 0 ? p : Point(x: p.x + dragon.boff.x, y: p.y + dragon.boff.y)
+    }
+
+    /// 本体のずれ(竜王)を足す前の、ボスの位置。段階ごとの動きの切り替えは、なめらかに移る
+    var bossBase: Point {
+        var p = Simulation.bossPosition(character: spec.character, move: spec.move(inPhase: phase), homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT)
+        if let from = moveFrom {
+            // サーバーの fullsim.ts と同じ式(なめらかな補間)
+            let u = (waveT - moveChangeT) / Simulation.moveBlendSeconds
+            if u < 1 {
+                let q = Simulation.bossPosition(character: spec.character, move: from, homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT)
+                let k = u <= 0 ? 0 : u * u * (3 - 2 * u)
+                p = Point(x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k)
+            }
+        }
+        return p
     }
 
     /// ボスの、場面が始まって t 秒後の位置(動き・位置の指定・キャラクターを含む)。ゲームとエディタの発射台の見本で同じ式を使う
@@ -1070,6 +1115,9 @@ public struct Simulation {
         if isBoss {
             let ph = phaseOf()
             if ph != phase {
+                // 段階ごとの動き: 動きが変わるなら、前の動きから移り始める
+                let oldMove = spec.move(inPhase: phase), newMove = spec.move(inPhase: ph)
+                if oldMove != newMove { moveFrom = oldMove; moveChangeT = waveT }
                 phase = ph
                 if ph > 1 { bullets.removeAll(keepingCapacity: true); banner = 1.2; dragon.abort() }
             }

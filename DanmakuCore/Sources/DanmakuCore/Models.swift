@@ -5,9 +5,10 @@ public enum DanmakuConfig {
     public static let formatVersion = 1
     /// このアプリが遊べる内容のレベル(1=1.1.2 まで、2=1.2.0〜の新しいボス、3=1.2.1〜の体当たり・2つの段階、4=1.3.0〜の狙い方・4〜5段階・1UP、
     /// 5=1.4.0〜の竜王、6=1.4.1〜の発射台9〜16個、7=1.4.2〜の弾幕パック3・段階なし/2段階のボス・左右からの弾の高さ、
-    /// 8=1.4.3〜の暗い色の弾、9=1.5.0〜のサンタ娘(期間限定のボス))。
+    /// 8=1.4.3〜の暗い色の弾、9=1.5.0〜のサンタ娘(期間限定のボス)、
+    /// 10=1.5.1〜の弾の大きさ・白い弾・画面の外から戻る弾・発射位置のランダム・段階ごとのボスの動き)。
     /// サーバーが、これより高いレベルのステージに needs を付けたら、遊ばせずにアップデートを案内する
-    public static let contentLevel = 9
+    public static let contentLevel = 10
     public static let width = 360.0
     public static let height = 540.0
     /// 固定ステップ（秒）。描画フレームとは無関係に、必ずこの刻みで進める
@@ -373,9 +374,18 @@ public struct Wave: Codable, Equatable, Sendable {
     public var noCutIn: Bool?
     /// このボスを倒したときの1UP(1 = 落ちてくるのを拾う、2 = 倒したら自動で)。nil は出さない。最後の場面には付けない。1.3.0 から
     public var oneUp: Int?
+    /// 段階ごとのボスの動き(1.5.1。段階1から順に、動きの番号 0〜10。段階の数と同じ長さ)。nil は全部 bossMove。needs: 10
+    public var pm: [Int]?
 
     /// ボスの段階の数(1〜5)
     public var phaseCount: Int { phases ?? 3 }
+
+    /// 段階ごとの動きを整える。段階の数にそろえ(足りなければ最後の値で埋める)、範囲に収める。全部が標準の動き(base)と同じなら nil
+    static func sanitizedPhaseMoves(_ v: [Int]?, phases: Int, base: Int) -> [Int]? {
+        guard let v, !v.isEmpty, phases >= 2 else { return nil }
+        let f = (0..<phases).map { i in min(max(i < v.count ? v[i] : v[v.count - 1], 0), Simulation.bossMoveCount - 1) }
+        return f.allSatisfy { $0 == base } ? nil : f
+    }
 
     public init(kind: WaveKind, durationSec: Int, bossHp: Int? = nil, bossMove: Int? = nil, emitters: [Emitter], warning: Bool? = nil, defeat: Int? = nil,
                 bossSize: Int? = nil, mooks: Int? = nil, bossLook: Int? = nil, mookLook: Int? = nil, awaken: Int? = nil, bossX: Double? = nil, bossY: Double? = nil) {
@@ -515,12 +525,13 @@ public struct Wave: Codable, Equatable, Sendable {
                     s: r2(clamp(m.s, 0, 180)), e: r2(clamp(m.e, 0, 180)),
                     i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
                     v: r2(clamp(m.v, 1, 5)), r: clamp(m.r, -90, 90).rounded(),
-                    k: Int(clamp(Double(m.k), 0, Double(Emitter.darkColor))), ph: isBoss ? Emitter.sanitizedPhase(m.ph, count: nPh) : 0,
+                    k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: isBoss ? Emitter.sanitizedPhase(m.ph, count: nPh) : 0,
                     p: isBoss && m.p == 1 ? 1 : 0,
                     a: m.canRotate ? Wave.sanitizedAngle(m.a) : 0,
                     path: m.t == .custom ? PathData.sanitized(m.path) : nil,
                     sh: Emitter.sanitizedShape(m.sh), mir: m.mir == 1 ? 1 : nil, aim: Emitter.sanitizedAim(m.aim, pattern: Wave.allowedPattern(m.t, look: look)),
-                    yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)))
+                    yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
+                    sz: m.sz, om: m.om, jr: m.jr)
         }
         var out = Wave(kind: kind, durationSec: d, bossHp: hp, bossMove: mv, emitters: isBoss ? Array(ems) : Wave.fixedTiming(Array(ems), limit: d), warning: (isBoss && warning == true) ? true : nil,
                     defeat: isBoss ? Wave.sanitizedDefeat(defeat) : nil,
@@ -537,6 +548,7 @@ public struct Wave: Codable, Equatable, Sendable {
         out.phaseInfo = isBoss ? PhaseInfo.sanitized(phaseInfo, count: nPh) : nil
         out.oneUp = isBoss ? Wave.sanitizedOneUp(oneUp) : nil
         out.forms = isBoss ? Wave.sanitizedForms(forms, phases: nPh, look: look) : nil
+        out.pm = isBoss ? Wave.sanitizedPhaseMoves(pm, phases: nPh, base: mv ?? 0) : nil
         out.noCutIn = (isBoss && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out
@@ -629,9 +641,16 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// 左から・右から(sideL / sideR)の、弾が出る高さの範囲(1.4.2 から): nil = 標準(画面の上から 78% まで)、1 = 画面全体、2 = 下半分。
     /// 1・2 のステージは needs: 7(古い版では標準の高さになってしまう)
     public var yr: Int?
+    /// 弾の大きさ(%。1.5.1 から): nil = 100(これまでと同じ)。50〜300 の 10 刻み。当たる広さ・かする広さ・光線の太さも同じ倍率で変わる。needs: 10
+    public var sz: Int?
+    /// 画面の外へ出た弾を、すぐ消さない(1.5.1 から): 1 = 画面の端から Emitter.wideMargin px 離れるまで残す(曲がって戻ってくる弾のため)。needs: 10
+    public var om: Int?
+    /// 発射位置を、撃つたびにランダムにずらす半径(px。1.5.1 から): nil = ずらさない。10〜150 の 10 刻み。ボスの位置・決めた場所のまわりに散らす。needs: 10
+    public var jr: Int?
 
     public init(t: Pattern, x: Double = 0.5, y: Double = 0.2, s: Double = 0, e: Double = 30,
-                i: Double = 1, c: Int = 16, v: Double = 2, r: Double = 0, k: Int = 0, ph: Int = 0, p: Int = 0, a: Int = 0, path: [Double]? = nil, sh: Int? = nil, mir: Int? = nil, aim: Int? = nil, yr: Int? = nil) {
+                i: Double = 1, c: Int = 16, v: Double = 2, r: Double = 0, k: Int = 0, ph: Int = 0, p: Int = 0, a: Int = 0, path: [Double]? = nil, sh: Int? = nil, mir: Int? = nil, aim: Int? = nil, yr: Int? = nil,
+                sz: Int? = nil, om: Int? = nil, jr: Int? = nil) {
         self.t = t; self.x = x; self.y = y; self.s = s; self.e = e
         self.i = i; self.c = c; self.v = v; self.r = r; self.k = k; self.ph = ph; self.p = p; self.a = a
         self.path = path
@@ -639,6 +658,43 @@ public struct Emitter: Codable, Equatable, Sendable {
         self.mir = mir
         self.aim = aim
         self.yr = yr
+        // 竜王の大技は、弾の設定を使わない。位置を使わないパターンは、ずらさない(どちらも、入れても効かないので入れない)
+        let free = t.dragonMove == nil
+        self.sz = free ? Emitter.sanitizedSize(sz) : nil
+        self.om = free && om == 1 ? 1 : nil
+        self.jr = free && !Emitter.positionless.contains(t) ? Emitter.sanitizedJitter(jr) : nil
+    }
+
+    /// 弾の大きさ(%)の範囲。100 は標準(保存しない)
+    public static let sizeRange = 50...300
+    public static let sizeStep = 10
+    public static func sanitizedSize(_ v: Int?) -> Int? {
+        guard let v else { return nil }
+        let c = min(max(v, sizeRange.lowerBound), sizeRange.upperBound)
+        let r = Int((Double(c) / Double(sizeStep)).rounded()) * sizeStep
+        return r == 100 ? nil : r
+    }
+    /// 弾の大きさの倍率(1 は標準)
+    public var bulletScale: Double { Double(sz ?? 100) / 100 }
+    /// 画面の外でも消さない弾が、画面の端からどこまで離れたら消えるか(px)
+    public static let wideMargin = 200.0
+    /// 撃つたびの発射位置のずれ(-radius〜radius の四角の中)。発射台の中身と撃った回数だけで決まる(ゲーム・見本・サーバーで同じ)。
+    /// 三角関数を使わないのは、端末とサーバーで最後の桁がずれないようにするため
+    public static func jitterOffset(_ m: Emitter, shot: Int, radius: Double) -> (dx: Double, dy: Double) {
+        var seed = UInt32(truncatingIfNeeded: shot) &* 0x9E37_79B1
+        seed = seed &+ UInt32(truncatingIfNeeded: Int(m.t.index)) &* 0x85EB_CA77
+        seed = seed &+ UInt32(truncatingIfNeeded: Int((m.x * 100).rounded())) &* 0xC2B2_AE3D
+        seed = seed &+ UInt32(truncatingIfNeeded: Int((m.y * 100).rounded())) &* 0x27D4_EB2F
+        var r = Mulberry32(seed: seed)
+        let u = r.next(), v = r.next()
+        return ((u * 2 - 1) * radius, (v * 2 - 1) * radius)
+    }
+    /// 発射位置のランダムなずれの半径(px)の範囲。0 はずらさない(保存しない)
+    public static let jitterRange = 10...150
+    public static func sanitizedJitter(_ v: Int?) -> Int? {
+        guard let v, v > 0 else { return nil }
+        let c = min(max(v, jitterRange.lowerBound), jitterRange.upperBound)
+        return Int((Double(c) / 10).rounded()) * 10
     }
 
     /// 弾の形の値(1 = くの字、2 = 丸、3 = 棒(細長いカプセル。1.4.2 から。1.4.2 の審査版では「＝」という名前の離れた2本線だった))。
@@ -671,9 +727,12 @@ public struct Emitter: Codable, Equatable, Sendable {
     }
 
     /// 発射の間隔(秒)の範囲。以前は 2 秒までだったが、ゆっくり撃つ弾幕のために 15 秒まで
-    /// 弾の色の番号の最後(1.4.3 から)。0〜4 はテーマの色、5 は黒っぽい暗い色。5 を使うステージは needs: 8
+    /// 弾の色の番号(1.4.3 から)。0〜4 はテーマの色、5 は黒っぽい暗い色。5 を使うステージは needs: 8
     /// (色の番号は乱数の種に入るので、古い版で 4 に丸められると、弾の動きが変わってしまう)
     public static let darkColor = 5
+    /// 6 は真っ白(1.5.1 から。needs: 10)。これが色の番号の最後
+    public static let whiteColor = 6
+    public static let lastColor = whiteColor
     public static let minInterval = 0.05
     public static let maxInterval = 15.0
 
@@ -724,7 +783,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// ボス戦で、好きな場所から出すか
     public var firesFromPoint: Bool { p == 1 }
 
-    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr }
+    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr }
 
     /// 出す場所が標準(ボス)のときは、データに入れない(これまでの投稿と同じ形のまま)
     public func encode(to encoder: Encoder) throws {
@@ -740,6 +799,9 @@ public struct Emitter: Codable, Equatable, Sendable {
         if mir == 1 { try c.encode(1, forKey: .mir) }
         if let aim = Emitter.sanitizedAim(aim) { try c.encode(aim, forKey: .aim) }
         if let yr = Emitter.sanitizedHeightRange(yr, pattern: t) { try c.encode(yr, forKey: .yr) }
+        if let sz = Emitter.sanitizedSize(sz) { try c.encode(sz, forKey: .sz) }
+        if om == 1 { try c.encode(1, forKey: .om) }
+        if let jr = Emitter.sanitizedJitter(jr) { try c.encode(jr, forKey: .jr) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -762,6 +824,9 @@ public struct Emitter: Codable, Equatable, Sendable {
         mir = (try? d.decodeIfPresent(Int.self, forKey: .mir)).flatMap { $0 == 1 ? 1 : nil }
         aim = Emitter.sanitizedAim((try? d.decodeIfPresent(Int.self, forKey: .aim)) ?? nil)
         yr = Emitter.sanitizedHeightRange((try? d.decodeIfPresent(Int.self, forKey: .yr)) ?? nil, pattern: t)
+        sz = Emitter.sanitizedSize((try? d.decodeIfPresent(Int.self, forKey: .sz)) ?? nil)
+        om = (try? d.decodeIfPresent(Int.self, forKey: .om)).flatMap { $0 == 1 ? 1 : nil }
+        jr = Emitter.positionless.contains(t) ? nil : Emitter.sanitizedJitter((try? d.decodeIfPresent(Int.self, forKey: .jr)) ?? nil)
     }
 }
 
@@ -799,6 +864,13 @@ struct WaveSpec {
     var phases = 3
     /// 倒したときの1UP(0 = なし、1 = 落ちてくるのを拾う、2 = 自動)
     var oneUp = 0
+    /// 段階ごとのボスの動き(nil は全部 move)
+    var moves: [Int]?
+    /// 段階 phase(1〜)のボスの動き
+    func move(inPhase phase: Int) -> Int {
+        guard let ms = moves, !ms.isEmpty else { return move }
+        return ms[min(max(phase, 1), ms.count) - 1]
+    }
     /// 専用の絵・動き・当たり判定を持つボス(nil は図形のボス)
     var character: BossCharacter? { BossCharacter.of(look: look) }
     /// キャラクターのボスの大きさの倍率(当たり判定の半径 ÷ 40)。指定がなければ 1。図形のボスは 1
@@ -870,6 +942,8 @@ public struct Stage: Codable, Equatable, Sendable {
     public var phaseInfo: [PhaseInfo]?
     /// 竜王だけ: 段階ごとの姿(0 通常・1 蒼炎・2 紫電・3 白金。段階1から順に)。技の強さも姿で変わる。nil はすべて通常。1.4.0 から
     public var forms: [Int]?
+    /// 段階ごとのボスの動き(Wave.pm と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。1.5.1 から(needs: 10)
+    public var pm: [Int]?
     /// 竜王だけ: 姿が変わるときのカットインを出さない(Wave.noCutIn と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。見た目だけ。1.4.0 から
     public var noCutIn: Bool?
 
@@ -962,7 +1036,7 @@ public struct Stage: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case name, mode, durationSec, bossHp, bossMove, emitters, formatVersion, lifeMode, lifeCount, bgm
         case themeBullets, themeBackground, themeShip, hideMarkers, waves, bossWarning, bossDefeat, bossSize, mooks, bossLook, mookLook, shot, rewardFx, awaken, previewStart, noPreview, bossX, bossY
-        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn
+        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm
     }
 
     public static func homeShift(_ v: Double?, _ standard: Double, _ size: Double) -> Double { ((v ?? standard) - standard) * size }
@@ -972,11 +1046,11 @@ public struct Stage: Codable, Equatable, Sendable {
         if mode == .sequence, let ws = waves, !ws.isEmpty {
             return ws.map { w in
                 WaveSpec(boss: w.kind == .boss, damage: false, limit: Double(w.durationSec), hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, warning: w.warning == true, defeat: w.defeatEffect, size: w.bossSize ?? 1, look: w.bossLook ?? 0, mooks: w.mooks, mookLook: w.mookLook ?? 0, mooksBreakable: w.mooks != nil && w.mooksBreakable == true, mookHits: Wave.sanitizedMookHits(w.mookHits) ?? DanmakuConfig.mookHp, mooksClear: w.kind == .survive && w.mooks != nil && w.mooksBreakable == true && w.mooksClear == true, awaken: w.awaken, forms: w.kind == .boss ? w.forms : nil, homeDX: Stage.homeShift(w.bossX, 0.5, DanmakuConfig.width), homeDY: Stage.homeShift(w.bossY, 0.2, DanmakuConfig.height), bodyHit: w.kind == .boss && w.bodyHit == true,
-                         phases: w.kind == .boss ? w.phaseCount : 3, oneUp: w.kind == .boss ? (w.oneUp ?? 0) : 0)
+                         phases: w.kind == .boss ? w.phaseCount : 3, oneUp: w.kind == .boss ? (w.oneUp ?? 0) : 0, moves: w.kind == .boss ? w.pm : nil)
             }
         }
         return [WaveSpec(boss: mode != .survive, damage: mode == .damage, limit: Double(timeLimitSec), hp: bossHp ?? 0, move: bossMove ?? 0, emitters: emitters, warning: bossWarning == true, defeat: bossDefeatEffect, size: bossSize ?? 1, look: bossLook ?? 0, mooks: mooks, mookLook: mookLook ?? 0, mooksBreakable: mooks != nil && mooksBreakable == true, mookHits: Wave.sanitizedMookHits(mookHits) ?? DanmakuConfig.mookHp, mooksClear: mode == .survive && mooks != nil && mooksBreakable == true && mooksClear == true, awaken: awaken, forms: mode != .survive ? forms : nil, homeDX: Stage.homeShift(bossX, 0.5, DanmakuConfig.width), homeDY: Stage.homeShift(bossY, 0.2, DanmakuConfig.height), bodyHit: mode != .survive && bodyHit == true,
-                         phases: mode != .survive ? (phases ?? 3) : 3)]
+                         phases: mode != .survive ? (phases ?? 3) : 3, moves: mode != .survive ? pm : nil)]
     }
 
     /// 場面 i の竜王で、姿が変わるときのカットインを出さないか(見た目だけ)
@@ -1046,6 +1120,7 @@ public struct Stage: Codable, Equatable, Sendable {
         rewardFx = (try? d.decodeIfPresent([Int].self, forKey: .rewardFx)) ?? nil
         awaken = try d.decodeIfPresent(Int.self, forKey: .awaken)
         forms = (try? d.decodeIfPresent([Int].self, forKey: .forms)) ?? nil
+        pm = (try? d.decodeIfPresent([Int].self, forKey: .pm)) ?? nil
         noCutIn = (try? d.decodeIfPresent(Bool.self, forKey: .noCutIn)) ?? nil
         previewStart = try d.decodeIfPresent(Int.self, forKey: .previewStart)
         noPreview = try d.decodeIfPresent(Bool.self, forKey: .noPreview)
@@ -1096,6 +1171,7 @@ public struct Stage: Codable, Equatable, Sendable {
         try c.encodeIfPresent(rewardFx, forKey: .rewardFx)
         try c.encodeIfPresent(awaken, forKey: .awaken)
         try c.encodeIfPresent(forms, forKey: .forms)
+        try c.encodeIfPresent(pm, forKey: .pm)
         try c.encodeIfPresent(noCutIn, forKey: .noCutIn)
         try c.encodeIfPresent(previewStart, forKey: .previewStart)
         try c.encodeIfPresent(noPreview, forKey: .noPreview)
@@ -1164,12 +1240,13 @@ public struct Stage: Codable, Equatable, Sendable {
                     i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
                     v: r2(clamp(m.v, 1, 5)), r: clamp(m.r, -90, 90).rounded(),
                     // 生き残りでは段階を使わない(ボス戦で段階を選んでから生き残りに変えると、サーバーに断られて投稿できなかった)
-                    k: Int(clamp(Double(m.k), 0, Double(Emitter.darkColor))), ph: mode == .survive ? 0 : Emitter.sanitizedPhase(m.ph, count: nPh),
+                    k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: mode == .survive ? 0 : Emitter.sanitizedPhase(m.ph, count: nPh),
                     p: mode == .survive ? 0 : (m.p == 1 ? 1 : 0),
                     a: m.canRotate ? Wave.sanitizedAngle(m.a) : 0,
                     path: m.t == .custom ? PathData.sanitized(m.path) : nil,
                     sh: Emitter.sanitizedShape(m.sh), mir: m.mir == 1 ? 1 : nil, aim: Emitter.sanitizedAim(m.aim, pattern: Wave.allowedPattern(m.t, look: look)),
-                    yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)))
+                    yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
+                    sz: m.sz, om: m.om, jr: m.jr)
         }
         // 耐久: 標準(ライフ1)は未指定に揃える。サーバーの検証と同じ丸め方
         let lm = effectiveLifeMode, lc = effectiveLifeCount
@@ -1205,6 +1282,7 @@ public struct Stage: Codable, Equatable, Sendable {
         out.phases = isBossMode ? Wave.sanitizedPhaseCount(phases) : nil
         out.phaseInfo = isBossMode ? PhaseInfo.sanitized(phaseInfo, count: nPh) : nil
         out.forms = isBossMode ? Wave.sanitizedForms(forms, phases: nPh, look: look) : nil
+        out.pm = isBossMode ? Wave.sanitizedPhaseMoves(pm, phases: nPh, base: mv ?? 0) : nil
         out.noCutIn = (isBossMode && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out

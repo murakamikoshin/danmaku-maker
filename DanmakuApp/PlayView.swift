@@ -168,11 +168,20 @@ struct PlayView: View {
 
     var body: some View { screenContent.hidesBannerWhileShown() }
 
+    /// ゲーム画面の外を触ったときも、自機を動かす(画面の中と同じ動き)。見た目は変えない
+    private var outsideDragArea: some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                .onChanged { model.scene.externalDrag(to: $0.location) }
+                .onEnded { _ in model.scene.externalDrag(to: nil) })
+    }
+
     private var screenContent: some View {
         VStack(spacing: 0) {
             topBar
             hud
-            SpriteView(scene: model.scene, preferredFramesPerSecond: 60, options: [.ignoresSiblingOrder],
+            SpriteView(scene: model.scene, preferredFramesPerSecond: UIScreen.main.maximumFramesPerSecond >= 120 ? 120 : 60, options: [.ignoresSiblingOrder],
                        debugOptions: Self.debugOptions)
                 .id(model.generation)
                 .aspectRatio(CGFloat(DanmakuConfig.width / DanmakuConfig.height), contentMode: .fit)
@@ -191,11 +200,14 @@ struct PlayView: View {
                     }
                 }
                 .frame(maxHeight: .infinity)
+                .background(outsideDragArea)   // ゲーム画面の上下の余白
 
             Text("play.hint")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .padding(.vertical, 8)
+                .frame(maxWidth: .infinity)
+                .background(outsideDragArea)   // 説明の行を触っても、自機が動く
         }
         .background(GameStyle.night.ignoresSafeArea())
         .preferredColorScheme(.dark)

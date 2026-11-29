@@ -535,6 +535,61 @@ final class FixtureExportTests: XCTestCase {
         stages.append(("char-santa-small-warp-aw", moved(santa(santaAll, awaken: 2), move: 6, size: 24, x: 0.35)))
         stages.append(("char-santa-big-figure8-mirror", moved(santa([santaAll[2], santaAll[0]], awaken: 3, mir: 1), move: 8, size: 56, y: 0.25)))
 
+        // 1.5.1: 弾の大きさ(sz)・画面の外でも消さない(om)・発射位置のずれ(jr)・白い弾(k 6)・段階ごとの動き(pm)。ここより前の並びは変えない
+        func sized(_ list: [Emitter], sz: Int? = nil, om: Int? = nil, jr: Int? = nil, k: Int? = nil) -> [Emitter] {
+            list.map { m in
+                var e = Emitter(t: m.t, x: m.x, y: m.y, s: m.s, e: m.e, i: m.i, c: m.c, v: m.v, r: m.r, k: k ?? m.k, ph: m.ph, p: m.p, a: m.a, path: m.path,
+                                sh: m.sh, mir: m.mir, aim: m.aim, yr: m.yr, sz: sz, om: om, jr: jr)
+                e.k = k ?? m.k
+                return e
+            }
+        }
+        let wideSet: [DanmakuCore.Pattern] = [.ring, .aim, .split, .mine, .bubble, .giantOrb, .chargeBeam, .sweepLaser, .gridLaser, .radialLaser, .boomerang, .meteor]
+        for (z, tag) in [(50, "small"), (150, "big"), (300, "huge")] {
+            stages.append(("survive-size-\(tag)", Stage(name: "z", mode: .survive, durationSec: 20, emitters: sized(emitters(Array(wideSet.prefix(8)), boss: false), sz: z),
+                                                     lifeMode: .hp, lifeCount: 15).sanitized()))
+            stages.append(("boss-size-\(tag)", Stage(name: "z", mode: .boss, durationSec: 60, bossHp: 250, bossMove: 2, emitters: sized(emitters(Array(wideSet.suffix(6)), boss: true), sz: z),
+                                                   lifeMode: .lives, lifeCount: 4).sanitized()))
+        }
+        let curving: [DanmakuCore.Pattern] = [.boomerang, .swirl, .homing, .gravity, .custom, .bounce, .orbit, .snake]
+        stages.append(("survive-offscreen", Stage(name: "o", mode: .survive, durationSec: 25, emitters: sized(emitters(curving, boss: false), om: 1), lifeMode: .hp, lifeCount: 15).sanitized()))
+        stages.append(("boss-offscreen-size", Stage(name: "o", mode: .boss, durationSec: 60, bossHp: 250, bossMove: 4, emitters: sized(emitters(Array(curving.prefix(5)), boss: true), sz: 200, om: 1),
+                                                    lifeMode: .hp, lifeCount: 12).sanitized()))
+        for jr in [30, 150] {
+            stages.append(("boss-jitter-\(jr)", Stage(name: "j", mode: .boss, durationSec: 60, bossHp: 250, bossMove: 5, emitters: sized(emitters([.ring, .aim, .flower, .rain, .accel], boss: true), jr: jr),
+                                                    lifeMode: .lives, lifeCount: 4).sanitized()))
+            stages.append(("survive-jitter-\(jr)", Stage(name: "j", mode: .survive, durationSec: 20, emitters: sized(emitters([.ring, .aim, .split, .sideL, .bubble], boss: false), jr: jr),
+                                                       lifeMode: .hp, lifeCount: 10).sanitized()))
+        }
+        var mixed = Stage(name: "x", mode: .boss, durationSec: 60, bossHp: 300, bossMove: 1,
+                          emitters: tuned(sized(emitters([.aim, .accel, .homing, .beam], boss: true), sz: 130, om: 1, jr: 40), mir: true, aim: 2), lifeMode: .hp, lifeCount: 12)
+        mixed.emitters[1].p = 1
+        stages.append(("boss-151-mixed", mixed.sanitized()))
+        stages.append(("survive-white", Stage(name: "w", mode: .survive, durationSec: 20, emitters: sized(emitters([.ring, .rain, .spiral], boss: false), k: Emitter.whiteColor),
+                                              lifeMode: .hp, lifeCount: 8).sanitized()))
+        func pmStage(_ mode: DanmakuCore.Mode, move: Int, pm: [Int], look: Int? = nil, hp: Int = 150) -> Stage {
+            var st = Stage(name: "pm", mode: mode, durationSec: mode == .damage ? 30 : 60, bossHp: mode == .boss ? hp : nil, bossMove: move,
+                           emitters: emitters([.ring, .aim, .spiral], boss: true), lifeMode: .hp, lifeCount: 12, bossLook: look)
+            st.phases = pm.count == 3 ? nil : pm.count
+            st.pm = pm
+            return st.sanitized()
+        }
+        stages.append(("boss-pm-146", pmStage(.boss, move: 1, pm: [1, 4, 6])))
+        stages.append(("boss-pm-5", pmStage(.boss, move: 0, pm: [0, 2, 7, 3, 10], hp: 200)))
+        stages.append(("damage-pm", pmStage(.damage, move: 3, pm: [3, 5, 9, 6])))
+        stages.append(("char-pm-angel", pmStage(.boss, move: 0, pm: [0, 4, 6], look: BossCharacter.fallenAngel.rawValue)))
+        stages.append(("char-pm-santa", pmStage(.boss, move: 2, pm: [2, 0, 8], look: 14)))
+        do {
+            var dp = dragon([.dragonBreath, .dragonRaid, .dragonGlide], i: 0.5, forms: [0, 1, 2])
+            dp.bossMove = 0; dp.pm = [0, 5, 6]
+            stages.append(("dragon-pm", dp.sanitized()))
+            var w1 = Wave(kind: .boss, durationSec: 40, bossHp: 120, bossMove: 1, emitters: emitters([.ring, .aim], boss: true))
+            w1.pm = [1, 6, 4]
+            var w2 = Wave(kind: .boss, durationSec: 60, bossHp: 150, bossMove: 0, emitters: sized(emitters([.aim, .flower], boss: true), sz: 160, jr: 20))
+            w2.phases = 2; w2.pm = [0, 7]
+            stages.append(("seq-pm", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 15, waves: [w1, w2]).sanitized()))
+        }
+
         var cases: [Case] = []
         var seed: UInt64 = 1
         for (name, st) in stages {

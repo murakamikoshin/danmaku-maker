@@ -86,6 +86,10 @@ struct SettingsView: View {
                         Text("settings.stagelook.note").font(.caption).foregroundStyle(.secondary)
                         toggleRow("settings.effects", "sparkles", $cosmetics.effectsOn)
                         Text("settings.effects.note").font(.caption).foregroundStyle(.secondary)
+                        toggleRow("settings.shipfx", "sparkle", $cosmetics.shipFxOn)
+                        Text("settings.shipfx.note").font(.caption).foregroundStyle(.secondary)
+                        toggleRow("settings.dimshots", "circle.lefthalf.filled", $cosmetics.dimShots)
+                        Text("settings.dimshots.note").font(.caption).foregroundStyle(.secondary)
                         toggleRow("settings.hitdot", "smallcircle.filled.circle", $cosmetics.hitDotOn)
                         Text("settings.hitdot.note").font(.caption).foregroundStyle(.secondary)
                         // メニューの見た目のテーマ

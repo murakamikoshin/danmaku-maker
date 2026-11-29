@@ -23,6 +23,12 @@ struct HomeView: View {
     @State private var deletingEntry: SavedStage?
     @State private var worldDeleteFailed = false
     @State private var publishingEntry: SavedStage?
+    /// マイステージで見ているフォルダ(空 = すべて)。1.5.1
+    @AppStorage("home.mine.folder") private var mineFolder = ""
+    /// フォルダへ移すステージ・名前を入れる画面(新しいフォルダ / 名前の変更)・操作するフォルダ
+    @State private var movingEntry: SavedStage?
+    @State private var folderPrompt: FolderPrompt?
+    @State private var folderMenu: String?
     @State private var query = ""
     @State private var searchError = false
     /// 一覧がスクロール中か(世界のステージのプレビュー・タイトルを止める)
@@ -101,6 +107,37 @@ struct HomeView: View {
             return [GameDialogAction(title: "mystage.delete", role: .destructive) { saved.delete(id: e.id) }, .cancel()]
         }
         .gameDialog("mystage.delete.failed", isPresented: $worldDeleteFailed) { [.ok()] }
+        // フォルダへ移す(1.5.1): 作ったフォルダ・フォルダから出す・新しいフォルダ
+        .gameDialog("mystage.folder.move", isPresented: Binding(get: { movingEntry != nil }, set: { if !$0 { movingEntry = nil } })) {
+            guard let e = movingEntry else { return [.cancel()] }
+            var list = saved.folderNames.filter { $0 != e.folder }.map { name in
+                GameDialogAction(title: "\(name)") { saved.move(id: e.id, toFolder: name) }
+            }
+            if saved.folderNames.count < LocalStageStore.maxFolders {
+                list.append(GameDialogAction(title: "mystage.folder.new") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { folderPrompt = .create(moving: e.id) } })
+            }
+            if e.folder != nil { list.append(GameDialogAction(title: "mystage.folder.out") { saved.move(id: e.id, toFolder: nil) }) }
+            return list + [.cancel()]
+        }
+        .gameDialog("mystage.folder.menu", isPresented: Binding(get: { folderMenu != nil }, set: { if !$0 { folderMenu = nil } }), message: "mystage.folder.delete.note") {
+            guard let name = folderMenu else { return [.cancel()] }
+            return [GameDialogAction(title: "mystage.folder.rename") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { folderPrompt = .rename(name) } },
+                    GameDialogAction(title: "mystage.folder.delete", role: .destructive) { saved.deleteFolder(name); if mineFolder == name { mineFolder = "" } },
+                    .cancel()]
+        }
+        .sheet(item: $folderPrompt) { p in
+            FolderNameSheet(prompt: p) { text in
+                switch p {
+                case .create(let moving):
+                    if let name = saved.addFolder(text) {
+                        if let id = moving { saved.move(id: id, toFolder: name) } else { mineFolder = name }
+                    }
+                case .rename(let old):
+                    saved.renameFolder(old, to: text)
+                    if mineFolder == old, let n = LocalStageStore.sanitizedFolderName(text) { mineFolder = n }
+                }
+            }
+        }
         .sheet(item: $detail, onDismiss: { if world.likedBy != nil { Task { await world.reload() } } }) { s in StageDetailView(remote: s, onShowAuthor: { showAuthor($0) }) }
         #if DEBUG
         .sheet(isPresented: $showStoreDebug) { StoreView() }
@@ -158,9 +195,46 @@ struct HomeView: View {
                 }
                 .padding(.vertical, 24).frame(maxWidth: .infinity)
             } else {
-                ForEach(saved.stages) { e in MyStageRow(entry: e, onPlay: { playingMine = e }, onEdit: { editingEntry = e },
+                folderBar
+                ForEach(mineVisible) { e in MyStageRow(entry: e, onFolder: { movingEntry = e }, onPlay: { playingMine = e }, onEdit: { editingEntry = e },
                                                          onPublish: { if e.draft.name.trimmingCharacters(in: .whitespaces).isEmpty || (AuthorName.current.isEmpty && e.draft.authorName.trimmingCharacters(in: .whitespaces).isEmpty) { editingEntry = e } else { publishingEntry = e } }, onDelete: { deletingEntry = e }) }
             }
+        }
+    }
+
+    /// 見ているフォルダのステージ(フォルダが消えていれば、すべて)
+    private var mineVisible: [SavedStage] {
+        guard !mineFolder.isEmpty, saved.folderNames.contains(mineFolder) else { return saved.stages }
+        return saved.stages.filter { $0.folder == mineFolder }
+    }
+
+    /// フォルダの切り替え: すべて・各フォルダ(数つき)・新しいフォルダ。フォルダを長押しで、名前の変更・削除
+    private var folderBar: some View {
+        let names = saved.folderNames
+        let current = names.contains(mineFolder) ? mineFolder : ""
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Button { gameTap(); mineFolder = "" } label: { Chip(title: L("mystage.folder.all"), selected: current.isEmpty) }
+                    .buttonStyle(BounceButtonStyle())
+                ForEach(names, id: \.self) { name in
+                    let n = saved.stages.filter { $0.folder == name }.count
+                    Button { gameTap(); mineFolder = name } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "folder.fill").font(.system(size: 11, weight: .heavy))
+                            Chip(title: "\(name) \(n)", selected: current == name)
+                        }
+                    }
+                    .buttonStyle(BounceButtonStyle())
+                    .simultaneousGesture(LongPressGesture().onEnded { _ in gameTap(); folderMenu = name })
+                    .accessibilityIdentifier("mystage.folder.\(name)")
+                }
+                if names.count < LocalStageStore.maxFolders {
+                    Button { gameTap(); folderPrompt = .create(moving: nil) } label: { Chip(title: "＋ " + L("mystage.folder.new"), selected: false) }
+                        .buttonStyle(BounceButtonStyle())
+                        .accessibilityIdentifier("mystage.folder.new")
+                }
+            }
+            .padding(.horizontal, 4)
         }
     }
 
@@ -583,8 +657,68 @@ struct RemoteRow: View {
 
 
 /// マイステージの1行。タップで遊ぶ。編集・投稿・削除のボタンつき
+/// フォルダの名前を入れる画面の種類(新しいフォルダ / 名前の変更)
+enum FolderPrompt: Identifiable {
+    /// moving: 作ったら、そのステージを入れる
+    case create(moving: UUID?)
+    case rename(String)
+    var id: String {
+        switch self {
+        case .create(let m): return "create.\(m?.uuidString ?? "")"
+        case .rename(let n): return "rename.\(n)"
+        }
+    }
+}
+
+/// フォルダの名前を入れる(16文字まで)
+struct FolderNameSheet: View {
+    let prompt: FolderPrompt
+    let onDone: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(isRename ? "mystage.folder.rename" : "mystage.folder.new").font(.display(18)).foregroundStyle(GameStyle.text)
+            TextField("", text: $text, prompt: Text("mystage.folder.placeholder"))
+                .font(.system(size: 16, weight: .bold))
+                .padding(12)
+                .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 10))
+                .focused($focused)
+                .submitLabel(.done)
+                .onSubmit(done)
+                .onChange(of: text) { v in if v.count > LocalStageStore.maxFolderName { text = String(v.prefix(LocalStageStore.maxFolderName)) } }
+                .accessibilityIdentifier("mystage.folder.name")
+            HStack(spacing: 10) {
+                GameActionButton(title: "common.cancel", systemImage: "xmark", fill: GameStyle.solid(GameStyle.panelHi)) { dismiss() }
+                GameActionButton(title: "OK", systemImage: "checkmark", fill: GameStyle.accent, enabled: LocalStageStore.sanitizedFolderName(text) != nil) { done() }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .background(GameStyle.night.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .compatMediumSheet()
+        .onAppear {
+            if case .rename(let n) = prompt { text = n }
+            focused = true
+        }
+    }
+
+    private var isRename: Bool { if case .rename = prompt { return true } else { return false } }
+
+    private func done() {
+        guard LocalStageStore.sanitizedFolderName(text) != nil else { return }
+        onDone(text)
+        dismiss()
+    }
+}
+
 struct MyStageRow: View {
     let entry: SavedStage
+    /// フォルダへ移す(1.5.1)
+    var onFolder: () -> Void = {}
     let onPlay: () -> Void
     let onEdit: () -> Void
     let onPublish: () -> Void
@@ -606,6 +740,19 @@ struct MyStageRow: View {
                             else { tag("mystage.notcleared", Color.white.opacity(0.5)) }
                             Text(entry.updatedAt, style: .relative).font(.system(size: 10)).foregroundStyle(.secondary)
                         }
+                        // フォルダ(1.5.1): 入っているフォルダの名前。押すと、移す先を選ぶ
+                        Button { gameTap(); onFolder() } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: entry.folder == nil ? "folder.badge.plus" : "folder.fill").font(.system(size: 10, weight: .heavy))
+                                if let f = entry.folder { Text(f).font(.system(size: 10, weight: .heavy)).lineLimit(1) }
+                                else { Text("mystage.folder.add").font(.system(size: 10, weight: .heavy)) }
+                            }
+                            .foregroundStyle(GameStyle.text.opacity(0.6))
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Color.white.opacity(0.06), in: PixelRect(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("mystage.folder.button")
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "play.fill").font(.system(size: 14, weight: .heavy)).foregroundStyle(GameStyle.text.opacity(0.5))

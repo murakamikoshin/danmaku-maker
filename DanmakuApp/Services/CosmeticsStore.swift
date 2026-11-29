@@ -50,6 +50,8 @@ final class CosmeticsStore: ObservableObject {
         showStageLook = defaults.object(forKey: "cosmetics.showStageLook") as? Bool ?? true
         effectsOn = defaults.object(forKey: "cosmetics.effectsOn") as? Bool ?? true
         hitDotOn = defaults.bool(forKey: "cosmetics.hitDotOn")
+        shipFxOn = defaults.object(forKey: "cosmetics.shipFxOn") as? Bool ?? true
+        dimShots = defaults.bool(forKey: "cosmetics.dimShots")
         ownership.adPatterns = AdPatternStore.load(defaults).unlocked
         ownership.freeBosses = Set((defaults.stringArray(forKey: Self.freeBossesKey) ?? []).compactMap { k in BossCharacter.allCases.first { $0.productKey == k } })
         ownedSkins = (defaults.stringArray(forKey: Self.skinsOwnedKey) ?? []).filter(ShipSkin.isValid)
@@ -87,6 +89,10 @@ final class CosmeticsStore: ObservableObject {
     /// どの自機にも、弾が当たる場所(中心)の白い点を重ねて出すか。最初はオフ(ドット絵の自機は、点がないと当たる場所が分かりにくいので、好みでオンにできる)。
     /// 見た目だけで、当たり判定そのものは変わらない
     @Published var hitDotOn: Bool { didSet { defaults.set(hitDotOn, forKey: "cosmetics.hitDotOn") } }
+    /// 自機のまわりの演出(ステージのごほうびの演出のオーラ・軌跡・被弾の光)を出す。オフにすると敵の弾が見やすくなる(1.5.1)
+    @Published var shipFxOn: Bool { didSet { defaults.set(shipFxOn, forKey: "cosmetics.shipFxOn") } }
+    /// 自機の弾を薄く描く(ボスを撃っている間も、敵の弾が見やすい)。見た目だけ(1.5.1)
+    @Published var dimShots: Bool { didSet { defaults.set(dimShots, forKey: "cosmetics.dimShots") } }
 
     /// ステージの見た目を表示するか(見づらいときに、標準に戻せる)。遊ぶ人の設定
     @Published var showStageLook: Bool { didSet { defaults.set(showStageLook, forKey: "cosmetics.showStageLook") } }

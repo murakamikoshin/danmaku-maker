@@ -91,6 +91,7 @@ extension Emitter {
         let d = Emitter.make(t, end: e)
         i = d.i; c = d.c; v = d.v; r = d.r
         a = 0; k = 0; sh = nil; aim = nil; mir = nil; yr = nil
+        sz = nil; om = nil; jr = nil
     }
 
     /// パターンを変えたとき、位置・タイミング・色は残して、弾の設定だけ初期値に戻す
@@ -100,6 +101,9 @@ extension Emitter {
         if p != .custom { path = nil }
         if !canRotate { a = 0 }
         if p != .sideL && p != .sideR { yr = nil }
+        // 位置を使わないパターンは、発射位置をずらせない。竜王の大技は、弾の設定を使わない
+        if Emitter.positionless.contains(p) { jr = nil }
+        if p.dragonMove != nil { sz = nil; om = nil; jr = nil }
         // 狙い方が効かないパターンでは外す(雨のように、ランダムだけ効くものは固定を外す)
         switch aimSupport {
         case .none: aim = nil
@@ -145,6 +149,8 @@ struct DraftWave: Codable, Equatable, Identifiable {
     var noCutIn: Bool?
     /// このボスを倒したときの1UP(1 = 拾う、2 = 自動。nil は出さない。最後の場面では使わない)
     var oneUp: Int?
+    /// 段階ごとのボスの動き(1.5.1。段階1は bossMove)。nil は全部 bossMove
+    var pm: [Int]?
     var emitters: [Emitter]
 
     init(kind: WaveKind) {
@@ -168,6 +174,7 @@ struct DraftWave: Codable, Equatable, Identifiable {
         w.forms = kind == .boss ? forms : nil
         w.noCutIn = (kind == .boss && noCutIn == true) ? true : nil
         w.oneUp = kind == .boss ? oneUp : nil
+        w.pm = kind == .boss ? EditorPhaseMoves.fixed(pm, base: bossMove) : nil
         return w
     }
 
@@ -258,12 +265,14 @@ struct Draft: Codable, Equatable {
     var forms: [Int]?
     /// 竜王だけ: 姿が変わるときのカットインを出さない(true だけ入れる)
     var noCutIn: Bool?
+    /// 段階ごとのボスの動き(1.5.1。段階1は bossMove)。nil は全部 bossMove
+    var pm: [Int]?
 
     init() {}
 
     /// 前のバージョンで保存した下書き(耐久の項目がない)も読めるようにする
     init(from decoder: Decoder) throws {
-        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn }
+        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm }
         let c = try decoder.container(keyedBy: K.self)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         authorName = try c.decodeIfPresent(String.self, forKey: .authorName) ?? ""
@@ -305,6 +314,7 @@ struct Draft: Codable, Equatable {
         phaseInfo = try? c.decodeIfPresent([PhaseInfo].self, forKey: .phaseInfo)
         forms = try? c.decodeIfPresent([Int].self, forKey: .forms)
         noCutIn = try? c.decodeIfPresent(Bool.self, forKey: .noCutIn)
+        pm = try? c.decodeIfPresent([Int].self, forKey: .pm)
     }
 
     /// ボスの段階の数を変える。覚醒の段階と、発射台の撃つ段階も、新しい数に収める(段階を減らしたとき、気づかないうちに覚醒が消えないように)
@@ -340,6 +350,7 @@ struct Draft: Codable, Equatable {
         st.phaseInfo = (mode == .boss || mode == .damage) ? phaseInfo : nil
         st.forms = (mode == .boss || mode == .damage) ? forms : nil
         st.noCutIn = ((mode == .boss || mode == .damage) && noCutIn == true) ? true : nil
+        st.pm = (mode == .boss || mode == .damage) ? EditorPhaseMoves.fixed(pm, base: bossMove) : nil
         return st.sanitized()
     }
 
@@ -543,5 +554,15 @@ extension Emitter {
         m.s = min(m.s, max(0, end - 0.5))
         m.e = min(max(m.e, m.s + 0.5), max(end, m.s + 0.5))
         return m
+    }
+}
+
+
+/// 段階ごとの動き(1.5.1)の編集の決まり: 段階1は、いつもボスの動きの欄の値にそろえる(あとで動きの欄を変えても、ずれない)
+enum EditorPhaseMoves {
+    static func fixed(_ pm: [Int]?, base: Int) -> [Int]? {
+        guard var p = pm, !p.isEmpty else { return nil }
+        p[0] = base
+        return p
     }
 }

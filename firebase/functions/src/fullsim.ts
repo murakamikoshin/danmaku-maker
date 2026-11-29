@@ -42,7 +42,13 @@ const BULLET_BODY_R = [3, 3, 2.5, 4, 6, 3, 3, 2, 3, 3, 2.5, 3, 3, 2.5, 3.5, 4, 2
   3, 4, 4, 5, 4, 2.5, 5, 2, 2, 2.5,
   4, 2.5, 3, 2.5];
 /** 画面の外に出た弾を消す距離。竜王の自由な技の弾は、画面の外(翼の先・飛び去った本体・自機から離れた爪あと)から入ってくるので広く取る(アプリの Bullet.offscreenMargin と同じ) */
-export function offscreenMargin(b: { script: number }): number {
+export function offscreenMargin(b: { script: number; wc?: boolean }): number {
+  const m = baseOffscreenMargin(b);
+  return b.wc === true ? Math.max(m, WIDE_MARGIN) : m;
+}
+/** 画面の外でも消さない弾(発射台の om。1.5.1)が、画面の端からどこまで離れたら消えるか。アプリの Emitter.wideMargin と同じ */
+export const WIDE_MARGIN = 200;
+function baseOffscreenMargin(b: { script: number }): number {
   if (b.script === DRAGON_CURVE || b.script === DRAGON_WAIT) return 400;
   // 吸い込み弾は、画面の外の大きな輪から入ってくる(アプリと同じ)
   if (b.script === IMPLODE_SCRIPT) return IMPLODE_RADIUS + 0.5;   // 境目に弾がぴったり乗らないよう半端な値に(アプリと同じ)
@@ -66,6 +72,11 @@ export function blastHits(b: { x: number; y: number; age: number; bounces: numbe
 
 /** 自機に当たる距離の2乗(弾の種類と広さで変わる)。アプリの Bullet.hitDistanceSquared と同じ */
 export function hitDistanceSquared(b: Bullet): number {
+  const base = baseHitDistanceSquared(b);
+  const sc = b.sc ?? 1;
+  return sc === 1 ? base : base * (sc * sc);   // 弾の大きさ(アプリと同じ順で計算する)
+}
+function baseHitDistanceSquared(b: Bullet): number {
   if (b.script === GIANT_SCRIPT) return GIANT_HIT_R2;
   const radius = b.radius ?? 0;
   if (radius > 0) { const r = radius + HIT_R; return r * r; }
@@ -88,7 +99,9 @@ export function beamHits(b: { x: number; y: number; vx: number; vy: number; age:
     d2 = ex * ex + ey * ey;
   } else d2 = rx * rx + ry * ry - along * along;
   const rad = (b as { radius?: number }).radius ?? 0;
-  return d2 < (rad > 0 ? rad * rad : BEAM_HIT_R2);
+  const base = rad > 0 ? rad * rad : BEAM_HIT_R2;
+  const sc = (b as { sc?: number }).sc ?? 1;
+  return d2 < (sc === 1 ? base : base * (sc * sc));   // 弾の大きさで、光線の太さも変わる(アプリと同じ)
 }
 /** ボスの大きさ(小・中・大)ごとの、弾が当たる半径。アプリの DanmakuConfig.bossRadii と同じ */
 const BOSS_RADII = [17, 24, 34] as const;
@@ -98,6 +111,20 @@ const bossRadiusOf = (size: number): number => (size >= 10 && size <= 44 ? size 
 /** 専用の絵を持つボス(堕天使 5・九尾 6)。位置と当たり判定はアプリの BossCharacter と同じ */
 const FALLEN_ANGEL_LOOK = 5, KITSUNE_LOOK = 6, ICE_QUEEN_LOOK = 7, REAPER_LOOK = 8, WITCH_LOOK = 9, MECH_LOOK = 10, PUNI_LOOK = 11, HIRE_LOOK = 12, SANTA_LOOK = 14;
 const FALLEN_ANGEL_RADIUS = 40;
+/** 発射台の位置を使わないパターン(アプリの Emitter.positionless と同じ) */
+const POSITIONLESS: readonly string[] = ["rain", "sideL", "sideR", "corner", "lightning", "pincer"];
+/** 撃つたびの発射位置のずれ(-radius〜radius の四角の中)。アプリの Emitter.jitterOffset と同じ */
+export function jitterOffset(m: Emitter, shot: number, radius: number): { dx: number; dy: number } {
+  let seed = Math.imul(shot >>> 0, 0x9e3779b1) >>> 0;
+  seed = (seed + Math.imul((PATTERNS as readonly string[]).indexOf(m.t) >>> 0, 0x85ebca77)) >>> 0;
+  seed = (seed + Math.imul(Math.round(m.x * 100) >>> 0, 0xc2b2ae3d)) >>> 0;
+  seed = (seed + Math.imul(Math.round(m.y * 100) >>> 0, 0x27d4eb2f)) >>> 0;
+  const r = mulberry(seed);
+  const u = r(), v = r();
+  return { dx: (u * 2 - 1) * radius, dy: (v * 2 - 1) * radius };
+}
+/** 専用の絵を持つボス(キャラクター)の見た目の番号か */
+const isCharacterLook = (look: number): boolean => look === FALLEN_ANGEL_LOOK || look === KITSUNE_LOOK || look === ICE_QUEEN_LOOK || look === REAPER_LOOK || look === WITCH_LOOK || look === MECH_LOOK || look === PUNI_LOOK || look === HIRE_LOOK || look === DRAGON_LOOK || look === SANTA_LOOK;
 const BOSS_MOVES = [{ a: 0, w: 0 }, { a: 0.25, w: 0.6 }, { a: 0.32, w: 1.3 }] as const;
 /** ボスの動き(Swift の Simulation.bossPoint と同じ式) */
 const WARP_POINTS = [[0.5, 0.18], [0.22, 0.26], [0.78, 0.16], [0.35, 0.12], [0.68, 0.30], [0.5, 0.22]] as const;
@@ -162,10 +189,20 @@ export interface SimStage {
   phases?: number | null;
   /** 竜王だけ: 段階ごとの姿(0〜3)。1.4.0 から */
   forms?: number[] | null;
+  /** 段階ごとのボスの動き。1.5.1 から */
+  pm?: number[] | null;
 }
 
 /** 1つの場面。連戦以外は、ステージ全体が「場面1つ」 */
-interface Spec { boss: boolean; damage: boolean; limit: number; hp: number; move: number; emitters: Emitter[]; size: number; look: number; awaken?: number; forms?: number[]; homeDX: number; homeDY: number; mooks?: number; breakable: boolean; mookHits: number; mooksClear: boolean; bodyHit: boolean; phases: number; oneUp: number }
+interface Spec { boss: boolean; damage: boolean; limit: number; hp: number; move: number; emitters: Emitter[]; size: number; look: number; awaken?: number; forms?: number[]; homeDX: number; homeDY: number; mooks?: number; breakable: boolean; mookHits: number; mooksClear: boolean; bodyHit: boolean; phases: number; oneUp: number; moves?: number[] }
+/** 段階 phase(1〜)のボスの動き(アプリの WaveSpec.move(inPhase:) と同じ) */
+const moveInPhase = (sp: Spec, phase: number): number => {
+  const ms = sp.moves;
+  if (!ms || ms.length === 0) return sp.move;
+  return ms[Math.min(Math.max(phase, 1), ms.length) - 1]!;
+};
+/** 段階ごとの動きが変わるとき、前の動きの位置から移る秒数(アプリの Simulation.moveBlendSeconds と同じ) */
+const MOVE_BLEND_SECONDS = 1.2;
 /** 倒せる雑魚の体力・当たる半径(アプリの DanmakuConfig.mookHp / Simulation.mookRadius と同じ) */
 const MOOK_HP = 20;
 /** 雑魚を倒すのに当てる回数(1〜50、無ければ 20)。アプリの Wave.sanitizedMookHits と同じ */
@@ -179,9 +216,9 @@ const ONE_UP_HEAL = 3, ONE_UP_FALL = 90, ONE_UP_RADIUS = 18;
 
 function specsOf(st: SimStage): Spec[] {
   if (st.mode === "sequence" && st.waves && st.waves.length > 0) {
-    return st.waves.map((w) => ({ boss: w.kind === "boss", damage: false, limit: w.durationSec, hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, size: w.bossSize ?? 1, look: w.bossLook ?? 0, awaken: w.awaken, forms: w.kind === "boss" ? (w.forms ?? undefined) : undefined, homeDX: ((w.bossX ?? 0.5) - 0.5) * W, homeDY: ((w.bossY ?? 0.2) - 0.2) * H, mooks: w.mooks ?? undefined, breakable: w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true, mookHits: mookHitsOf(w.mookHits), mooksClear: w.kind === "survive" && w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true && w.mooksClear === true, bodyHit: w.kind === "boss" && w.bodyHit === true, phases: w.kind === "boss" ? (w.phases ?? 3) : 3, oneUp: w.kind === "boss" ? (w.oneUp ?? 0) : 0 }));
+    return st.waves.map((w) => ({ boss: w.kind === "boss", damage: false, limit: w.durationSec, hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, size: w.bossSize ?? 1, look: w.bossLook ?? 0, awaken: w.awaken, forms: w.kind === "boss" ? (w.forms ?? undefined) : undefined, homeDX: ((w.bossX ?? 0.5) - 0.5) * W, homeDY: ((w.bossY ?? 0.2) - 0.2) * H, mooks: w.mooks ?? undefined, breakable: w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true, mookHits: mookHitsOf(w.mookHits), mooksClear: w.kind === "survive" && w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true && w.mooksClear === true, bodyHit: w.kind === "boss" && w.bodyHit === true, phases: w.kind === "boss" ? (w.phases ?? 3) : 3, oneUp: w.kind === "boss" ? (w.oneUp ?? 0) : 0, moves: w.kind === "boss" ? (w.pm ?? undefined) : undefined }));
   }
-  return [{ boss: st.mode !== "survive", damage: st.mode === "damage", limit: timeLimitSec(st.mode, st.durationSec), hp: st.bossHp ?? 0, move: st.bossMove ?? 0, emitters: st.emitters, size: st.bossSize ?? 1, look: st.bossLook ?? 0, awaken: st.awaken ?? undefined, forms: st.mode !== "survive" ? (st.forms ?? undefined) : undefined, homeDX: ((st.bossX ?? 0.5) - 0.5) * W, homeDY: ((st.bossY ?? 0.2) - 0.2) * H, mooks: st.mooks ?? undefined, breakable: st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true, mookHits: mookHitsOf(st.mookHits), mooksClear: st.mode === "survive" && st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true && st.mooksClear === true, bodyHit: st.mode !== "survive" && st.bodyHit === true, phases: st.mode !== "survive" ? (st.phases ?? 3) : 3, oneUp: 0 }];
+  return [{ boss: st.mode !== "survive", damage: st.mode === "damage", limit: timeLimitSec(st.mode, st.durationSec), hp: st.bossHp ?? 0, move: st.bossMove ?? 0, emitters: st.emitters, size: st.bossSize ?? 1, look: st.bossLook ?? 0, awaken: st.awaken ?? undefined, forms: st.mode !== "survive" ? (st.forms ?? undefined) : undefined, homeDX: ((st.bossX ?? 0.5) - 0.5) * W, homeDY: ((st.bossY ?? 0.2) - 0.2) * H, mooks: st.mooks ?? undefined, breakable: st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true, mookHits: mookHitsOf(st.mookHits), mooksClear: st.mode === "survive" && st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true && st.mooksClear === true, bodyHit: st.mode !== "survive" && st.bodyHit === true, phases: st.mode !== "survive" ? (st.phases ?? 3) : 3, oneUp: 0, moves: st.mode !== "survive" ? (st.pm ?? undefined) : undefined }];
 }
 
 export type Outcome = "playing" | "cleared" | "hit" | "timeUp";
@@ -248,6 +285,8 @@ interface Bullet {
   look?: number;
   /** 堕天使の技だけが使う予備の数値(羽・破片・閉じる輪)。アプリの Bullet と同じ意味 */
   u0?: number; u1?: number; u2?: number; u3?: number;
+  /** 発射台の「弾の大きさ」の倍率(1.5.1。無ければ 1)と、画面の外でも消さない(om)。撃った弾にだけ付ける(アプリの Bullet.scale / wideCull と同じ) */
+  sc?: number; wc?: boolean;
 }
 interface Shot { x: number; y: number; vx: number; damage: number; vy: number }
 
@@ -455,7 +494,7 @@ export interface SwipeOptions {
 const GRAZE_MARGIN = 12.5;
 export function grazeDistanceSquared(b: Bullet): number {
   const radius = b.radius ?? 0;
-  if (b.script !== GIANT_SCRIPT && radius === 0 && (b.look ?? 0) < FIRST_SPECIAL_LOOK) { const r = HIT_R + GRAZE_MARGIN; return r * r; }
+  if ((b.sc ?? 1) === 1 && b.script !== GIANT_SCRIPT && radius === 0 && (b.look ?? 0) < FIRST_SPECIAL_LOOK) { const r = HIT_R + GRAZE_MARGIN; return r * r; }
   const r = Math.sqrt(hitDistanceSquared(b)) + GRAZE_MARGIN;
   return r * r;
 }
@@ -504,15 +543,37 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   /** 竜王の状態(アプリの Simulation.dragon と同じ) */
   let dragon = newDragon();
   const isDragon = () => spec().boss && spec().look === DRAGON_LOOK;
-  /** 本体のずれを足す前の、ボスの位置(アプリの Simulation.bossPosition(character:...) と同じ) */
-  const dragonBase = (): { x: number; y: number } => {
-    const sp = spec(), wt = Math.max(0, t - waveStart);
+  /** 段階ごとの動き(1.5.1): 動きが変わったときの、前の動きと、変わった時刻(場面の経過秒)。null は移っている途中でない(アプリと同じ) */
+  let moveFrom: number | null = null, moveChangeT = 0;
+  /** 動き move のボスの位置(アプリの Simulation.bossPosition(character:move:...) と同じ) */
+  const posFor = (sp: Spec, move: number, wt: number): { x: number; y: number } => {
+    if (!isCharacterLook(sp.look)) {
+      const p = bossPoint(move, wt);
+      if (sp.homeDX === 0 && sp.homeDY === 0) return p;
+      return { x: Math.min(Math.max(p.x + sp.homeDX, 24), W - 24), y: Math.min(Math.max(p.y + sp.homeDY, 24), H * 0.5) };
+    }
+    // キャラクターのボス: 動きの指定がなければ定位置のゆれ。指定があれば、図形のボスと同じ動きを、キャラクターの高さで
     let base: { x: number; y: number };
-    if (sp.move === 0) base = { x: W / 2 + Math.sin(wt * 60 * 0.012) * 12, y: 128 + Math.sin(wt * 60 * 0.02) * 5 };
-    else { const q = bossPoint(sp.move, wt); base = { x: q.x, y: q.y + CHARACTER_MOVE_Y_OFFSET }; }
-    return sp.move === 0 && sp.homeDX === 0 && sp.homeDY === 0 ? base
+    if (move === 0) base = { x: W / 2 + Math.sin(wt * 60 * 0.012) * (sp.look === DRAGON_LOOK ? 12 : 30), y: 128 + Math.sin(wt * 60 * 0.02) * 5 };
+    else { const q = bossPoint(move, wt); base = { x: q.x, y: q.y + CHARACTER_MOVE_Y_OFFSET }; }
+    return move === 0 && sp.homeDX === 0 && sp.homeDY === 0 ? base
       : { x: Math.min(Math.max(base.x + sp.homeDX, 40), W - 40), y: Math.min(Math.max(base.y + sp.homeDY, 60), H * 0.5) };
   };
+  /** 本体のずれを足す前の、ボスの位置。段階ごとの動きの切り替えは、なめらかに移る(アプリの Simulation.bossBase と同じ) */
+  const bossBaseOf = (sp: Spec): { x: number; y: number } => {
+    const waveT = t - waveStart, wt = Math.max(0, waveT);
+    let p = posFor(sp, moveInPhase(sp, phase), wt);
+    if (moveFrom !== null) {
+      const u = (waveT - moveChangeT) / MOVE_BLEND_SECONDS;
+      if (u < 1) {
+        const q = posFor(sp, moveFrom, wt);
+        const k = u <= 0 ? 0 : u * u * (3 - 2 * u);
+        p = { x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k };
+      }
+    }
+    return p;
+  };
+  const dragonBase = (): { x: number; y: number } => bossBaseOf(spec());
   const denv: DragonEnv = {
     get d() { return dragon; },
     rng: () => rng(),
@@ -593,12 +654,27 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     mookHP = mookHPOf(spec());
     aimRng = aimRngOf();
     hp = spec().hp;
-    phase = 1; banner = 0; flash = 0; cooldown = 0;
+    phase = 1; banner = 0; flash = 0; cooldown = 0; moveFrom = null;
     shieldUntil = Math.max(shieldUntil, tick + Math.round(INTERMISSION / dt));
   };
 
   /** 発射台 idx を、狙い方に合わせて撃つ(アプリの Simulation.fire と同じ)。自機狙いは自機を、固定は真下を、ランダムはばらばらの場所を狙う */
-  const fire = (m: Emitter, idx: number, cx: number, cy: number, awakened: boolean, s: number) => {
+  const fire = (m: Emitter, idx: number, cx0: number, cy0: number, awakened: boolean, s: number) => {
+    const before = bullets.length;
+    // 発射位置のランダムなずれ(1.5.1。アプリの Simulation.emitAimed と同じ)。位置を使わないパターンは、ずらさない
+    let cx = cx0, cy = cy0;
+    if (m.jr !== undefined && !POSITIONLESS.includes(m.t)) {
+      const o = jitterOffset(m, shotCount[idx]!, m.jr);
+      cx += o.dx; cy += o.dy;
+    }
+    fireAimed(m, idx, cx, cy, awakened, s);
+    // 弾の大きさ・画面の外でも消さない(1.5.1)。撃った弾にだけ付ける(アプリと同じ)
+    if (m.sz !== undefined || m.om === 1) {
+      const sc = (m.sz ?? 100) / 100, wide = m.om === 1;
+      for (let j = before; j < bullets.length; j++) { bullets[j]!.sc = sc; bullets[j]!.wc = wide; }
+    }
+  };
+  const fireAimed = (m: Emitter, idx: number, cx: number, cy: number, awakened: boolean, s: number) => {
     if (m.aim === 1) {
       emit(m, shotCount[idx]!, cx, cy, cx, Math.max(H * 0.85, cy + 40), rng, bullets, awakened, s);
     } else if (m.aim === 2) {
@@ -633,20 +709,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
 
     const sp = spec();
     const waveT = t - waveStart;
-    const angel = sp.look === FALLEN_ANGEL_LOOK || sp.look === KITSUNE_LOOK || sp.look === ICE_QUEEN_LOOK || sp.look === REAPER_LOOK || sp.look === WITCH_LOOK || sp.look === MECH_LOOK || sp.look === PUNI_LOOK || sp.look === HIRE_LOOK || sp.look === DRAGON_LOOK || sp.look === SANTA_LOOK;
-    const wt = Math.max(0, waveT);
-    let bp = sp.boss && !angel ? bossPoint(sp.move, wt) : { x: 0, y: 0 };
-    if (sp.boss && !angel && (sp.homeDX !== 0 || sp.homeDY !== 0)) {
-      bp = { x: Math.min(Math.max(bp.x + sp.homeDX, 24), W - 24), y: Math.min(Math.max(bp.y + sp.homeDY, 24), H * 0.5) };
-    }
-    if (sp.boss && angel) {
-      // キャラクターのボス: 動きの指定がなければ定位置のゆれ。指定があれば、図形のボスと同じ動きを、キャラクターの高さで(アプリの bossPosition と同じ)
-      let base: { x: number; y: number };
-      if (sp.move === 0) base = { x: W / 2 + Math.sin(wt * 60 * 0.012) * (sp.look === DRAGON_LOOK ? 12 : 30), y: 128 + Math.sin(wt * 60 * 0.02) * 5 };
-      else { const q = bossPoint(sp.move, wt); base = { x: q.x, y: q.y + CHARACTER_MOVE_Y_OFFSET }; }
-      bp = sp.move === 0 && sp.homeDX === 0 && sp.homeDY === 0 ? base
-        : { x: Math.min(Math.max(base.x + sp.homeDX, 40), W - 40), y: Math.min(Math.max(base.y + sp.homeDY, 60), H * 0.5) };
-    }
+    const angel = isCharacterLook(sp.look);
+    let bp = sp.boss ? bossBaseOf(sp) : { x: 0, y: 0 };
     // 竜王は、技で本体が動く(アプリの bossPosition と同じく、ずれを足す)
     if (sp.boss && sp.look === DRAGON_LOOK && (dragon.boffX !== 0 || dragon.boffY !== 0)) bp = { x: bp.x + dragon.boffX, y: bp.y + dragon.boffY };
     const bx = !sp.boss ? 0 : bp.x;
@@ -656,6 +720,9 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     if (sp.boss) {
       const ph = phaseOf(waveT);
       if (ph !== phase) {
+        // 段階ごとの動き: 動きが変わるなら、前の動きから移り始める(アプリと同じ)
+        const oldMove = moveInPhase(sp, phase), newMove = moveInPhase(sp, ph);
+        if (oldMove !== newMove) { moveFrom = oldMove; moveChangeT = waveT; }
         phase = ph;
         if (ph > 1) { bullets = []; banner = 1.2; abortDragon(dragon); }
       }
@@ -1093,13 +1160,13 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   };
 
   /** 状態を丸ごと控える/戻す(ボットが先読みするため)。控えは入れ替わらない値のコピー */
-  type Snap = { wi: number; lifeLeft: number; hp: number; damage: number; defeats: number; next: number[]; shotCount: number[]; mookHP: number[]; bullets: Bullet[]; shots: Shot[]; tick: number; t: number; waveStart: number; px: number; py: number; phase: number; banner: number; flash: number; cooldown: number; shieldUntil: number; outcome: Outcome; grazeCount: number; rng: number; dragon: ReturnType<typeof newDragon> };
-  const snapshot = (): Snap => ({ wi, lifeLeft, hp, damage, defeats, next: [...next], shotCount: [...shotCount], mookHP: [...mookHP], bullets: bullets.map((b) => ({ ...b })), shots: shots.map((x) => ({ ...x })), tick, t, waveStart, px, py, phase, banner, flash, cooldown, shieldUntil, outcome, grazeCount, rng: rng.state, dragon: cloneDragon(dragon) });
+  type Snap = { wi: number; lifeLeft: number; hp: number; damage: number; defeats: number; next: number[]; shotCount: number[]; mookHP: number[]; bullets: Bullet[]; shots: Shot[]; tick: number; t: number; waveStart: number; px: number; py: number; phase: number; banner: number; flash: number; cooldown: number; shieldUntil: number; outcome: Outcome; grazeCount: number; rng: number; dragon: ReturnType<typeof newDragon>; moveFrom: number | null; moveChangeT: number };
+  const snapshot = (): Snap => ({ wi, lifeLeft, hp, damage, defeats, next: [...next], shotCount: [...shotCount], mookHP: [...mookHP], bullets: bullets.map((b) => ({ ...b })), shots: shots.map((x) => ({ ...x })), tick, t, waveStart, px, py, phase, banner, flash, cooldown, shieldUntil, outcome, grazeCount, rng: rng.state, dragon: cloneDragon(dragon), moveFrom, moveChangeT });
   const restore = (c: Snap) => {
     wi = c.wi; lifeLeft = c.lifeLeft; hp = c.hp; damage = c.damage; defeats = c.defeats; next = [...c.next]; shotCount = [...c.shotCount]; mookHP = [...c.mookHP];
     bullets = c.bullets.map((b) => ({ ...b })); shots = c.shots.map((x) => ({ ...x }));
     tick = c.tick; t = c.t; waveStart = c.waveStart; px = c.px; py = c.py; phase = c.phase; banner = c.banner; flash = c.flash; cooldown = c.cooldown;
-    shieldUntil = c.shieldUntil; outcome = c.outcome; grazeCount = c.grazeCount; rng.state = c.rng; grazedThisStep = []; dragon = cloneDragon(c.dragon);
+    shieldUntil = c.shieldUntil; outcome = c.outcome; grazeCount = c.grazeCount; rng.state = c.rng; grazedThisStep = []; dragon = cloneDragon(c.dragon); moveFrom = c.moveFrom; moveChangeT = c.moveChangeT;
   };
 
   return {

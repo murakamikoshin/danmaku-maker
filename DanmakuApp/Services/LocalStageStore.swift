@@ -33,6 +33,8 @@ struct SavedStage: Identifiable, Codable, Equatable {
     /// 投稿したアカウント(uid)と時刻。別のアカウントでサインインしたときや、一覧の読み込み中に投稿したときに、印を外さないため
     var publishedUid: String?
     var publishedAt: Date?
+    /// 入れているフォルダの名前(マイステージの整理用。端末とバックアップだけで使い、投稿には関わらない)。nil はフォルダなし(1.5.1)
+    var folder: String?
 
     var stage: Stage { draft.stage }
     /// クリア確認は、遊びの中身(弾・敵・時間など)が同じかで判断する。名前を付け直しただけでは外れない
@@ -55,6 +57,11 @@ final class LocalStageStore: ObservableObject {
     static let maxStages = 100
 
     @Published private(set) var stages: [SavedStage] = []
+    /// 作ったフォルダの名前(並び順どおり)。ステージが入っていないフォルダも残す。ステージに付いている名前は folderNames で合わせて出す
+    @Published private(set) var folders: [String] = UserDefaults.standard.stringArray(forKey: LocalStageStore.foldersKey) ?? []
+    static let foldersKey = "mystage.folders"
+    nonisolated static let maxFolderName = 16
+    nonisolated static let maxFolders = 30
     private let url: URL
     /// 保存するたびに呼ぶ(サーバーへのバックアップ用。StageBackup が設定する)
     var onPersist: (([SavedStage]) -> Void)?
@@ -93,6 +100,7 @@ final class LocalStageStore: ObservableObject {
         guard let i = stages.firstIndex(where: { $0.id == s.id }) else { return }
         var v = s
         if stages[i].draft != s.draft { v.updatedAt = Date() }
+        v.folder = stages[i].folder   // フォルダは一覧で決める(エディタが持っている古い値で戻さない)
         stages[i] = v
         // エディタは、スライダーを動かすたびに呼ぶ。毎回ファイルへ全部書くと重い(エディタ全体がもたついていた)ので、
         // 動きが止まって少したってから1回だけ書く
@@ -119,6 +127,69 @@ final class LocalStageStore: ObservableObject {
         guard pendingSave != nil else { return }
         persist()
     }
+
+    // MARK: フォルダ(1.5.1)
+
+    /// 表示するフォルダの一覧: 作った順のあとに、バックアップから戻したステージにだけ付いている名前を足す
+    var folderNames: [String] {
+        var out = folders
+        for s in stages { if let f = s.folder, !out.contains(f) { out.append(f) } }
+        return out
+    }
+
+    /// フォルダの名前を整える(改行は空白に、前後の空白を除いて16文字まで)。空なら nil
+    nonisolated static func sanitizedFolderName(_ v: String) -> String? {
+        let one = v.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let cut = String(one.prefix(maxFolderName)).trimmingCharacters(in: .whitespaces)
+        return cut.isEmpty ? nil : cut
+    }
+
+    /// フォルダを作る。同じ名前があれば、それを返す。作れなければ nil
+    @discardableResult
+    func addFolder(_ raw: String) -> String? {
+        guard let name = Self.sanitizedFolderName(raw) else { return nil }
+        if folderNames.contains(name) {
+            if !folders.contains(name) { folders.append(name); saveFolders() }
+            return name
+        }
+        guard folderNames.count < Self.maxFolders else { return nil }
+        folders.append(name)
+        saveFolders()
+        return name
+    }
+
+    /// フォルダの名前を変える(中のステージも付け替える)。同じ名前のフォルダがあれば、まとめる
+    func renameFolder(_ old: String, to raw: String) {
+        guard let name = Self.sanitizedFolderName(raw), name != old else { return }
+        if let i = folders.firstIndex(of: old) {
+            if folders.contains(name) { folders.remove(at: i) } else { folders[i] = name }
+        } else if !folders.contains(name) { folders.append(name) }
+        saveFolders()
+        setFolder(name, where: { $0.folder == old })
+    }
+
+    /// フォルダを消す。中のステージは消さずに、フォルダなしに戻す
+    func deleteFolder(_ name: String) {
+        folders.removeAll { $0 == name }
+        saveFolders()
+        setFolder(nil, where: { $0.folder == name })
+    }
+
+    /// ステージを、フォルダへ入れる(nil でフォルダから出す)。更新の時刻は変えない(一覧の並びが変わらないように)
+    func move(id: UUID, toFolder name: String?) {
+        setFolder(name, where: { $0.id == id })
+    }
+
+    private func setFolder(_ name: String?, where match: (SavedStage) -> Bool) {
+        var changed = false
+        for i in stages.indices where match(stages[i]) && stages[i].folder != name {
+            stages[i].folder = name
+            changed = true
+        }
+        if changed { persist() }
+    }
+
+    private func saveFolders() { UserDefaults.standard.set(folders, forKey: Self.foldersKey) }
 
     func delete(id: UUID) {
         stages.removeAll { $0.id == id }

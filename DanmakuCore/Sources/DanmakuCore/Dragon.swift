@@ -170,6 +170,10 @@ extension Bullet {
     public var isDragon: Bool { script >= Bullet.dragonPlainScript && script <= Bullet.dragonWaitScript }
     /// 画面の外に出た弾を消す距離。竜王の自由な技の弾は、画面の外(翼の先・飛び去った本体・自機から離れた爪あと)から入ってくるので広く取る(サーバーの offscreenMargin と同じ)
     var offscreenMargin: Double {
+        let m = baseOffscreenMargin
+        return wideCull ? max(m, Emitter.wideMargin) : m
+    }
+    private var baseOffscreenMargin: Double {
         if script == Bullet.dragonCurveScript || script == Bullet.dragonWaitScript { return 400 }
         // 吸い込み弾は、画面の外の大きな輪から入ってくる(サーバーの offscreenMargin と同じ)
         // 境目は半端な値(+0.5)にする: 弾は 1 ステップでちょうど整数 px 進むことが多く、境目に乗ると、端末とサーバーの cos の最後の桁の差で消える/消えないが分かれる
@@ -290,7 +294,7 @@ extension Simulation {
 
     /// glideTo: 本体の中心を、n フレームかけて (x, y)(画面の座標)へ動かす
     mutating func dragonGlide(toX x: Double, y: Double, frames n: Int) {
-        let base = Simulation.bossPosition(character: spec.character, move: spec.move, homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT)
+        let base = bossBase
         dragon.glide = DragonState.Glide(x0: dragon.boff.x, y0: dragon.boff.y, x1: x - base.x, y1: y - base.y, n: n, i: 0)
     }
     /// glideTo で、ずれを (dx, dy) へ戻す
@@ -721,7 +725,7 @@ extension Simulation {
             }
             let span = (W + 520) / Double(n)
             let x = dir > 0 ? -260 + Double(i) * span : W + 260 - Double(i) * span
-            let base = Simulation.bossPosition(character: spec.character, move: spec.move, homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT)
+            let base = bossBase
             dragon.boff = Point(x: x + dir * 20 - base.x, y: dragon.d0 + dragon.d1 / 2 - 24 - base.y)
             if i % Simulation.dv(L, 4, 3, 2, 2) == 0 && x > 10 && x < W - 10 {
                 let a = Double.pi / 2 + (rng.next() - 0.5) * 0.3

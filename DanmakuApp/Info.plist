@@ -16,6 +16,8 @@
 	<string>$(APPLE_APP_ID)</string>
 	<key>APPSFLYER_DEV_KEY</key>
 	<string>$(APPSFLYER_DEV_KEY)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleExecutable</key>

@@ -15,6 +15,9 @@ struct BossPhaseControls: View {
     /// 段階の数を変えたとき(覚醒の段階・撃つ段階を、新しい数に収めるため)。nil なら phases だけ変える
     var onCountChange: ((Int) -> Void)? = nil
     var idPrefix = "editor.phases"
+    /// 段階ごとのボスの動き(1.5.1)と、段階1の動き(ボスの動きの欄で選んだもの)。nil の欄は出さない
+    var moves: Binding<[Int]?>? = nil
+    var baseMove = 0
 
     private var count: Int { phases ?? 3 }
 
@@ -30,6 +33,9 @@ struct BossPhaseControls: View {
             if !showNames, info != nil {
                 // 「くわしく」で付けた名前・必殺技は、「かんたん」でもゲームに出る。付いていることだけは知らせる
                 Label("editor.phases.names.hidden", systemImage: "text.badge.star").font(.caption).foregroundStyle(.secondary)
+            }
+            if showNames, count >= 2, let moves {
+                PhaseMovePicker(moves: moves, baseMove: baseMove, count: count, idPrefix: "\(idPrefix).move")
             }
             if showNames {
                 Text("editor.phases.names").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
@@ -122,5 +128,67 @@ struct OneUpPicker: View {
                 .disabled(isLast).opacity(isLast ? 0.4 : 1)
             Text(isLast ? "editor.oneup.last" : "editor.oneup.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+
+/// 段階ごとのボスの動き(1.5.1)。段階1はボスの動きの欄で選んだもの。段階2から、ちがう動きにできる。
+/// 段階が変わると、ボスは前の動きの位置から新しい動きへ、なめらかに移る
+struct PhaseMovePicker: View {
+    @Binding var moves: [Int]?
+    var baseMove: Int
+    var count: Int
+    var idPrefix = "editor.phases.move"
+
+    /// 選べる動き(並びは、ボスの動きの欄と同じ。逆向きは、その次に置く)
+    private static let order = [0, 1, 9, 2, 10, 3, 4, 7, 5, 8, 6]
+    /// 逆向きの動き → もとの動き
+    private static let reverseOf: [Int: Int] = [9: 1, 10: 2, 7: 4, 8: 5]
+
+    static func name(_ m: Int) -> String {
+        if let b = reverseOf[m] { return String(format: L("editor.phases.move.reversed"), L("editor.boss.move.\(b)")) }
+        return L("editor.boss.move.\(m)")
+    }
+
+    private func value(_ i: Int) -> Int {
+        guard i > 0, let ms = moves, !ms.isEmpty else { return baseMove }
+        return ms[min(i, ms.count - 1)]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("editor.phases.move").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
+            ForEach(1..<count, id: \.self) { i in
+                HStack {
+                    Text(String(format: L("play.phase"), i + 1)).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.text)
+                    Spacer()
+                    Menu {
+                        ForEach(Self.order, id: \.self) { m in
+                            Button { set(i, m) } label: {
+                                if value(i) == m { Label(Self.name(m), systemImage: "checkmark") } else { Text(Self.name(m)) }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(Self.name(value(i))).font(.system(size: 13, weight: .heavy)).foregroundStyle(value(i) == baseMove ? GameStyle.text.opacity(0.7) : GameStyle.yellow)
+                            Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 6).padding(.horizontal, 10)
+                        .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
+                    }
+                    .accessibilityIdentifier("\(idPrefix).\(i)")
+                }
+            }
+            Text("editor.phases.move.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 段階 i(0 から)の動きを決める。段階1はいつもボスの動きの欄の値。全部同じなら nil に戻す
+    private func set(_ i: Int, _ m: Int) {
+        gameTap()
+        var list = (0..<count).map { value($0) }
+        list[0] = baseMove
+        list[i] = m
+        moves = list.allSatisfy { $0 == baseMove } ? nil : list
     }
 }

@@ -13,10 +13,11 @@ struct Skin {
     var shipColor: UIColor
     var shipShape: ShipShape
 
-    /// 弾の色(6つ: テーマの5色と、1.4.3 からの黒っぽい暗い色)。暗い色は、背景に溶けないよう明るい縁をつけて描く(SpriteFactory)
+    /// 弾の色(7つ: テーマの5色と、1.4.3 からの黒っぽい暗い色、1.5.1 からの真っ白)。暗い色は、背景に溶けないよう明るい縁をつけて描く(SpriteFactory)
     static func of(_ theme: Theme) -> Skin {
         var s = base(theme)
         s.bulletColors.append(UIColor(hex: darkBullet(theme)))
+        s.bulletColors.append(UIColor(hex: 0xFFFFFF))   // 7つ目: 真っ白(1.5.1。サーバーの palette.ts の7つ目と同じ)
         return s
     }
 

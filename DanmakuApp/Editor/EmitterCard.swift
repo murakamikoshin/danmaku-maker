@@ -282,7 +282,26 @@ struct EmitterCard: View {
                 GameToggle(isOn: Binding(get: { emitter.mir == 1 }, set: { emitter.mir = $0 ? 1 : nil }))
             }
             .accessibilityIdentifier("emitter.mirror.\(index)")
+            // 弾の大きさ(1.5.1): 当たる広さ・光線の太さも同じ倍率で変わる(見た目だけではない)
+            SliderRow(label: "editor.size", value: Binding(get: { Double(emitter.sz ?? 100) }, set: { emitter.sz = Emitter.sanitizedSize(Int($0)) }),
+                      range: Double(Emitter.sizeRange.lowerBound)...Double(Emitter.sizeRange.upperBound), step: Double(Emitter.sizeStep),
+                      onReset: resetter(emitter.sz != nil) { emitter.sz = nil }) { "\(Int($0))%" }
             if advanced {
+                // 発射位置をずらす(1.5.1): 撃つたびに、ボスの位置(決めた場所)のまわりでランダムにずらす
+                SliderRow(label: "editor.jitter", value: Binding(get: { Double(emitter.jr ?? 0) }, set: { emitter.jr = Emitter.sanitizedJitter(Int($0)) }),
+                          range: 0...Double(Emitter.jitterRange.upperBound), step: 10, disabled: positionless,
+                          onReset: resetter(emitter.jr != nil) { emitter.jr = nil }) { $0 < 1 ? L("editor.jitter.off") : "±\(Int($0))px" }
+                // 画面の外でも消さない(1.5.1): 曲がって戻ってくる弾のため。画面の端から少し離れるまで残す
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Image(systemName: "arrow.uturn.backward.circle").font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.pinkColor)
+                        Text("editor.offscreen").font(.system(size: 14, weight: .heavy)).foregroundStyle(GameStyle.text)
+                        Spacer()
+                        GameToggle(isOn: Binding(get: { emitter.om == 1 }, set: { emitter.om = $0 ? 1 : nil }))
+                    }
+                    Text("editor.offscreen.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("emitter.offscreen.\(index)")
                 SliderRow(label: angleLabel, value: $emitter.r, range: -90...90, step: 1, disabled: [.rain, .heart, .lightning, .carpetBomb, .pincer, .whirlwind, .trackLaser].contains(emitter.t),
                           nudge: { emitter.r = min(90, max(-90, emitter.r.rounded() + Double($0))) },
                           onReset: resetter(abs(emitter.r - defaults.r) > 0.001) { emitter.r = defaults.r }) { "\(Int($0))" + (emitter.t == .kitsuneTorii || emitter.t == .reaperDeadline ? "px" : "°") }
@@ -329,7 +348,7 @@ struct EmitterCard: View {
 
     private var bulletBadge: some View {
         ZStack {
-            Circle().fill(Color(Skin.of(look.bullets).bulletColors[min(max(emitter.k, 0), Emitter.darkColor)]))
+            Circle().fill(Color(Skin.of(look.bullets).bulletColors[min(max(emitter.k, 0), Emitter.lastColor)]))
             Circle().fill(Color.white).frame(width: 9, height: 9)
         }
         .frame(width: 22, height: 22)
@@ -396,7 +415,7 @@ private struct ColorSwatches: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ForEach(0...Emitter.darkColor, id: \.self) { j in
+            ForEach(0...Emitter.lastColor, id: \.self) { j in
                 let selected = selection == j
                 Button {
                     gameTap()
