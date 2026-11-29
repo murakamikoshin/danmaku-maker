@@ -97,7 +97,6 @@ final class GameScene: SKScene {
     /// 自機の弾の濃さ(設定の「自機の弾を薄く」で 0.35)
     private let shotAlpha: CGFloat
     private var fxFrame = 0
-    private var fxLastHP = 0
     private var fxLastLife = 0
     private var auraNode: SKNode?
     private var shownWave = -1
@@ -1297,14 +1296,14 @@ extension GameScene {
                 n.run(.sequence([.group([.moveBy(x: 0, y: -18, duration: 0.4), .fadeOut(withDuration: 0.4), .scale(to: 0.2, duration: 0.4)]), .removeFromParent()]))
             }
         }
-        // 被弾の光: ライフかHPが減ったときに、自機の位置に散らす
-        let hp = sim.hp, life = sim.lifeLeft
-        if (hp < fxLastHP || life < fxLastLife), let r = fx.hitSpark {
+        // 被弾の光: 自機のライフ(HP 制なら自機の HP)が減ったときだけ、自機の位置に散らす。
+        // sim.hp はボスの HP なので見ない(以前はボスに弾が当たるたびに自機のまわりが光り、敵の弾が見づらかった)
+        let life = sim.lifeLeft
+        if life < fxLastLife, let r = fx.hitSpark {
             let colors = [RewardArt.uiColor(r), RewardArt.accent(r), .white]
             burst(at: shipNode.position, count: RewardArt.particleCount(r) * 3, colors: colors, speed: 50...160, size: 2...5, life: 0.4...0.8, gravity: 0)
             if r.style == .ring { ring(at: shipNode.position, color: RewardArt.uiColor(r), maxRadius: 60, width: 3, duration: 0.45) }
         }
-        fxLastHP = hp
         fxLastLife = life
     }
 
