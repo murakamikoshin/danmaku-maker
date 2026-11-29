@@ -111,7 +111,7 @@ describe("期間限定のボス(サンタ娘)", () => {
     expect(on).toHaveLength(1);
     const cond = t.conditions.find((c) => c.name === on[0])!;
     // 端末の時計ではなく、サーバーの日時の条件(始まりと終わりの両方、日本時間)
-    expect(cond.expression).toMatch(/^dateTime > dateTime\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', 'Asia\/Tokyo'\) && dateTime <= dateTime\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', 'Asia\/Tokyo'\)$/);
+    expect(cond.expression).toMatch(/^dateTime >= dateTime\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', 'Asia\/Tokyo'\) && dateTime < dateTime\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', 'Asia\/Tokyo'\)$/);
   });
 
   it("範囲外の番号(15)は、まだ受け付けない", () => {
