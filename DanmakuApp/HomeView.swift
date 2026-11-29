@@ -29,6 +29,8 @@ struct HomeView: View {
     @State private var movingEntry: SavedStage?
     @State private var folderPrompt: FolderPrompt?
     @State private var folderMenu: String?
+    /// ステージをドラッグして重ねているフォルダの札("" は「すべて」= フォルダから出す)
+    @State private var dropTarget: String?
     @State private var query = ""
     @State private var searchError = false
     /// 一覧がスクロール中か(世界のステージのプレビュー・タイトルを止める)
@@ -216,6 +218,7 @@ struct HomeView: View {
             HStack(spacing: 8) {
                 Button { gameTap(); mineFolder = "" } label: { Chip(title: L("mystage.folder.all"), selected: current.isEmpty) }
                     .buttonStyle(BounceButtonStyle())
+                    .modifier(FolderDropTarget(folder: nil, target: $dropTarget) { id in saved.move(id: id, toFolder: nil) })
                 ForEach(names, id: \.self) { name in
                     let n = saved.stages.filter { $0.folder == name }.count
                     Button { gameTap(); mineFolder = name } label: {
@@ -226,6 +229,7 @@ struct HomeView: View {
                     }
                     .buttonStyle(BounceButtonStyle())
                     .simultaneousGesture(LongPressGesture().onEnded { _ in gameTap(); folderMenu = name })
+                    .modifier(FolderDropTarget(folder: name, target: $dropTarget) { id in saved.move(id: id, toFolder: name) })
                     .accessibilityIdentifier("mystage.folder.\(name)")
                 }
                 if names.count < LocalStageStore.maxFolders {
@@ -742,14 +746,16 @@ struct MyStageRow: View {
                         }
                         // フォルダ(1.5.1): 入っているフォルダの名前。押すと、移す先を選ぶ
                         Button { gameTap(); onFolder() } label: {
-                            HStack(spacing: 4) {
-                                Image(systemName: entry.folder == nil ? "folder.badge.plus" : "folder.fill").font(.system(size: 10, weight: .heavy))
-                                if let f = entry.folder { Text(f).font(.system(size: 10, weight: .heavy)).lineLimit(1) }
-                                else { Text("mystage.folder.add").font(.system(size: 10, weight: .heavy)) }
+                            HStack(spacing: 5) {
+                                Image(systemName: entry.folder == nil ? "folder.badge.plus" : "folder.fill").font(.system(size: 14, weight: .heavy))
+                                if let f = entry.folder { Text(f).font(.system(size: 13, weight: .heavy)).lineLimit(1) }
+                                else { Text("mystage.folder.add").font(.system(size: 13, weight: .heavy)) }
                             }
-                            .foregroundStyle(GameStyle.text.opacity(0.6))
-                            .padding(.horizontal, 7).padding(.vertical, 2)
-                            .background(Color.white.opacity(0.06), in: PixelRect(cornerRadius: 8))
+                            .foregroundStyle(GameStyle.text.opacity(0.85))
+                            .padding(.horizontal, 12).padding(.vertical, 7)
+                            .frame(minHeight: 32)
+                            .background(Color.white.opacity(0.1), in: PixelRect(cornerRadius: 9))
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("mystage.folder.button")
@@ -759,6 +765,8 @@ struct MyStageRow: View {
                 }
             }
             .buttonStyle(BounceButtonStyle())
+            // 長押しして持ち上げ、上のフォルダの札へドラッグすると、そのフォルダへ移る(1.5.1)。持ち上げている間は、名前だけの小さな札にする
+            .onDrag({ NSItemProvider(object: entry.id.uuidString as NSString) }, preview: { dragPreview })
             HStack(spacing: 8) {
                 action("mystage.edit", "pencil", GameStyle.cyanColor, onEdit)
                 action(entry.isPublished ? "mystage.posted" : (entry.isVerified ? "mystage.publish" : "mystage.publish.unlisted"), "paperplane.fill", GameStyle.pinkColor, onPublish)
@@ -768,6 +776,18 @@ struct MyStageRow: View {
             }
             .padding(.horizontal, 4)
         }
+    }
+
+    /// ドラッグ中に指の下に出す、小さな札(ステージ名だけ)
+    private var dragPreview: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "doc.fill").font(.system(size: 12, weight: .heavy)).foregroundStyle(GameStyle.yellow)
+            Text(entry.displayName).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.text).lineLimit(1)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(maxWidth: 180)
+        .background(GameStyle.night, in: PixelRect(cornerRadius: 10))
+        .overlay(PixelRect(cornerRadius: 10).stroke(GameStyle.yellow.opacity(0.8), lineWidth: 1.5))
     }
 
     private func tag(_ key: LocalizedStringKey, _ color: Color) -> some View {
@@ -1033,5 +1053,33 @@ struct HomePromoCards: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("home.promo.\(id)")
+    }
+}
+
+/// フォルダの札に、マイステージをドラッグで落とせるようにする(1.5.1)。重ねている間は札を光らせて少し大きくする
+struct FolderDropTarget: ViewModifier {
+    /// nil は「すべて」(フォルダから出す)
+    let folder: String?
+    @Binding var target: String?
+    let onDrop: (UUID) -> Void
+
+    private var key: String { folder ?? "" }
+
+    func body(content: Content) -> some View {
+        content
+            .padding(3)
+            .overlay(PixelRect(cornerRadius: 12).stroke(GameStyle.yellow, lineWidth: 2).opacity(target == key ? 1 : 0))
+            .scaleEffect(target == key ? 1.12 : 1)
+            .animation(.easeOut(duration: 0.15), value: target == key)
+            .onDrop(of: ["public.plain-text", "public.utf8-plain-text"], isTargeted: Binding(get: { target == key }, set: { on in
+                if on { target = key } else if target == key { target = nil }
+            })) { providers in
+                guard let p = providers.first else { return false }
+                _ = p.loadObject(ofClass: NSString.self) { obj, _ in
+                    guard let s = obj as? String, let id = UUID(uuidString: s) else { return }
+                    DispatchQueue.main.async { gameTap(); onDrop(id) }
+                }
+                return true
+            }
     }
 }

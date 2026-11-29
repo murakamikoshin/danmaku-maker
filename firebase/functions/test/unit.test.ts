@@ -1472,7 +1472,7 @@ describe("1.5.1: 弾の大きさ・画面の外でも消さない・発射位置
     expect(r.ok && [r.stage.emitters[0]!.sz, r.stage.needs]).toEqual([150, 10]);
     const std = validatePublish(good({ emitters: [em({ sz: 100 })] }));
     expect(std.ok && ["sz" in std.stage.emitters[0]!, std.stage.needs ?? 1]).toEqual([false, 1]);
-    for (const bad of [40, 310, 155, "150"]) expect(validatePublish(good({ emitters: [em({ sz: bad })] }))).toEqual({ ok: false, error: "emitter-range" });
+    for (const bad of [40, 210, 300, 155, "150"]) expect(validatePublish(good({ emitters: [em({ sz: bad })] }))).toEqual({ ok: false, error: "emitter-range" });
   });
   it("画面の外でも消さない(om)は 1 だけ", () => {
     const r = validatePublish(good({ emitters: [em({ om: 1 })] }));

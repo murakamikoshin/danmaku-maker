@@ -266,7 +266,7 @@ export const DARK_COLOR = 5;
 /** 6 は真っ白(1.5.1 から。needs: 10)。これが色の番号の最後(アプリの Emitter.lastColor と同じ) */
 export const WHITE_COLOR = 6;
 /** 弾の大きさ(%)と、発射位置のずれ(px)の範囲(アプリの Emitter.sizeRange / jitterRange と同じ) */
-const SIZE_MIN = 50, SIZE_MAX = 300, JITTER_MIN = 10, JITTER_MAX = 150;
+const SIZE_MIN = 50, SIZE_MAX = 200, JITTER_MIN = 10, JITTER_MAX = 150;
 
 /** ボスの段階の数の標準(3)と上限。1.3.0 から 4・5、1.4.2 から 1(段階なし)・2(needs: 7) */
 export const PHASE_COUNT_MIN = 3, PHASE_COUNT_MAX = 5, PHASE_COUNT_LOW = 1;

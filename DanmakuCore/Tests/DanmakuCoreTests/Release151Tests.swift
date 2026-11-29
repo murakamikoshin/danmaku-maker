@@ -10,7 +10,7 @@ final class Release151Tests: XCTestCase {
         XCTAssertNil(Emitter.sanitizedSize(100))
         XCTAssertNil(Emitter.sanitizedSize(nil))
         XCTAssertEqual(Emitter.sanitizedSize(20), 50)
-        XCTAssertEqual(Emitter.sanitizedSize(999), 300)
+        XCTAssertEqual(Emitter.sanitizedSize(999), 200, "上限は200%(有料の巨大弾と同じ大きさにしない)")
         XCTAssertEqual(Emitter.sanitizedSize(146), 150)
         XCTAssertEqual(Emitter(t: .ring, sz: 120).sz, 120)
     }
@@ -83,7 +83,7 @@ final class Release151Tests: XCTestCase {
             XCTAssertEqual(sim.outcome, .hit, "自機狙いの1発に当たる(大きさ \(sz ?? 100)%)")
             return sim.tick
         }
-        XCTAssertLessThan(hitTick(300), hitTick(nil))
+        XCTAssertLessThan(hitTick(200), hitTick(nil))
         XCTAssertLessThan(hitTick(nil), hitTick(50))
     }
 

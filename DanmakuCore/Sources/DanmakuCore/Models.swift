@@ -666,7 +666,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     }
 
     /// 弾の大きさ(%)の範囲。100 は標準(保存しない)
-    public static let sizeRange = 50...300
+    public static let sizeRange = 50...200
     public static let sizeStep = 10
     public static func sanitizedSize(_ v: Int?) -> Int? {
         guard let v else { return nil }

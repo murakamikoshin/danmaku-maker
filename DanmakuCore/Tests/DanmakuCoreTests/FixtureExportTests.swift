@@ -545,7 +545,7 @@ final class FixtureExportTests: XCTestCase {
             }
         }
         let wideSet: [DanmakuCore.Pattern] = [.ring, .aim, .split, .mine, .bubble, .giantOrb, .chargeBeam, .sweepLaser, .gridLaser, .radialLaser, .boomerang, .meteor]
-        for (z, tag) in [(50, "small"), (150, "big"), (300, "huge")] {
+        for (z, tag) in [(50, "small"), (150, "big"), (200, "huge")] {
             stages.append(("survive-size-\(tag)", Stage(name: "z", mode: .survive, durationSec: 20, emitters: sized(emitters(Array(wideSet.prefix(8)), boss: false), sz: z),
                                                      lifeMode: .hp, lifeCount: 15).sanitized()))
             stages.append(("boss-size-\(tag)", Stage(name: "z", mode: .boss, durationSec: 60, bossHp: 250, bossMove: 2, emitters: sized(emitters(Array(wideSet.suffix(6)), boss: true), sz: z),
