@@ -11,7 +11,14 @@ function panel(parent,cls,r,fill,edge,lw,shadow){const e=el('div','px '+(cls||''
   if(edge&&lw){const i=el('div','in');i.style.cssText=`left:0;top:0;width:${w}px;height:${h}px;background:${fill};clip-path:${stair(w,h,r,lw)};z-index:2`;e.insertBefore(i,ct);
     for(const b of e.querySelectorAll(':scope>.band')){b.style.clipPath=stair(w,h,r,lw);b.style.width=w+'px';b.style.background=`linear-gradient(90deg,${b.dataset.c} 6px,transparent 6px)`;b.style.zIndex=2;e.insertBefore(b,ct)}}});return {e,ct}}
 
-function drawStatus(){(function(){const cv=document.getElementById('status'),c=cv.getContext('2d');c.scale(3,3);
+function drawStatus(){(function(){const cv=document.getElementById('status'),c=cv.getContext('2d');if(window.DEV==='ipad'){cv.width=2048;cv.height=48;cv.style.cssText='width:1024px;height:24px';c.scale(2,2)}else c.scale(3,3);
+if(window.DEV==='ipad'){ // iPad の上の帯(時刻・Wi-Fi・電池)
+  c.fillStyle='#fff';c.font='600 12.5px "Noto Sans CJK JP"';c.textBaseline='middle';c.textAlign='left';c.fillText('9:41',22,12.5);
+  c.save();c.translate(946,17);c.strokeStyle='#fff';c.lineCap='round';c.lineWidth=1.7;for(let i=1;i<=2;i++){c.beginPath();c.arc(0,0,i*3.3+0.5,-Math.PI*0.75,-Math.PI*0.25);c.stroke()}c.beginPath();c.arc(0,-0.5,1.4,0,7);c.fill();c.restore();
+  c.textAlign='right';c.font='500 12px "Noto Sans CJK JP"';c.fillText('100%',985,12.5);
+  c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=1;c.beginPath();c.roundRect(989.5,7,21,10.5,3);c.stroke();c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.roundRect(1012,10.5,1.3,3.5,.7);c.fill();
+  c.fillStyle='#fff';c.beginPath();c.roundRect(991,8.5,18,7.5,1.8);c.fill();return}
+
   c.fillStyle='#fff';c.font='600 17px "Noto Sans CJK JP"';c.textBaseline='middle';c.textAlign='center';c.fillText('9:41',78,33);
   c.fillStyle='#000';c.beginPath();c.roundRect(152,11,126,37,18.5);c.fill();
   c.fillStyle='#fff';for(let i=0;i<4;i++){c.beginPath();c.roundRect(324+i*5,37-(4+i*2.6),3.2,4+i*2.6,1);c.fill()}

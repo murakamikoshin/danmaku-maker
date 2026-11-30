@@ -3,11 +3,11 @@
 <style>
 @font-face{font-family:"Dela";src:url("../../../DanmakuApp/Resources/Fonts/DelaGothicOne-Regular.ttf")}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1290px;height:2796px;overflow:hidden;background:#0A0818}
+html,body{width:var(--w,1290px);height:var(--h,2796px);overflow:hidden;background:#0A0818}
 body{position:relative;font-family:var(--disp);font-weight:var(--dw);color:#fff;--disp:"Dela","Noto Sans CJK JP";--dw:400;--ink:#0A0818;--yellow:#FFD23F;--acc:#FFD23F;--shade:#8E2148}
 canvas{position:absolute;left:0;top:0}
 .px{position:absolute;image-rendering:pixelated}
-.rays{position:absolute;left:0;top:0;width:1290px;height:2796px;pointer-events:none}
+.rays{position:absolute;left:0;top:0;width:var(--w,1290px);height:var(--h,2796px);pointer-events:none}
 .h{position:absolute;white-space:nowrap;line-height:1.12;letter-spacing:-0.01em;color:#fff;z-index:30;transform-origin:left top;transform:rotate(-4deg)}
 .h::before{content:attr(data-t);position:absolute;left:0;top:0;z-index:-1;color:var(--ink);-webkit-text-stroke:var(--sw,26px) var(--ink);stroke-linejoin:round}
 .h::after{content:attr(data-t);position:absolute;left:0;top:0;z-index:-2;color:var(--shade);-webkit-text-stroke:var(--sw,26px) var(--shade);stroke-linejoin:round;transform:translateY(var(--sh,16px))}
@@ -20,11 +20,16 @@ canvas{position:absolute;left:0;top:0}
 .burst{position:absolute;z-index:32;display:grid;place-items:center;text-align:center;color:var(--ink);line-height:1.02}
 .burst svg{position:absolute;left:0;top:0;width:100%;height:100%}.burst div{position:relative}
 .plate{position:absolute;z-index:26;white-space:nowrap;font-size:42px;line-height:1.1;background:#fff;color:var(--ink);padding:8px 20px 11px;box-shadow:6px 6px 0 var(--pc,#B28DFF);transform:translateX(-50%)}
-.fade{position:absolute;left:0;width:1290px;pointer-events:none}
+.fade{position:absolute;left:0;width:var(--w,1290px);pointer-events:none}
+.phone.pad{border-radius:76px;padding:26px;box-shadow:0 0 0 6px #4a4488,0 0 0 16px #0a0818,0 80px 180px rgba(0,0,0,.75),0 0 260px var(--glow,rgba(92,225,230,.45))}.phone.pad img{border-radius:50px}
+.ipad .plate{font-size:60px;padding:10px 28px 14px;box-shadow:9px 9px 0 var(--pc,#B28DFF)}
+.ipad .band{padding:36px 76px 42px 64px;box-shadow:17px 17px 0 rgba(0,0,0,.55)}.ipad .band::after{width:270px;background-size:31px 31px}
 </style></head><body>
 <script src="l10n.js"></script>
 <script>
-const W=1290,H=2796,q=new URLSearchParams(location.search),P=+(q.get('p')||1),LANG=q.get('lang')||'ja',A='../assets/',SCR='../play/out/';
+const q=new URLSearchParams(location.search),P=+(q.get('p')||1),LANG=q.get('lang')||'ja',A='../assets/',SCR='../play/out/';
+const IPAD=q.get('dev')==='ipad',W=IPAD?2048:1290,H=IPAD?2732:2796,MAXW=IPAD?1830:1150;
+if(IPAD){document.documentElement.style.setProperty('--w','2048px');document.documentElement.style.setProperty('--h','2732px');document.body.classList.add('ipad')}
 const T=window.COPY[LANG]||window.COPY.en;
 // 韓国語・中国語は、見出しの書体(Dela Gothic One)に文字がないので、アプリと同じく太いゴシックにする
 if(LANG==='ko')document.body.style.cssText+='--disp:"Noto Sans CJK KR";--dw:900';
@@ -36,21 +41,21 @@ function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return
 function mk(tag,cls,parent,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;(parent||document.body).appendChild(e);return e}
 function canvas(z){const c=mk('canvas');c.width=W;c.height=H;c.style.zIndex=z;return c.getContext('2d')}
 function hexA(hex,a){const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`}
-function stars(ctx,seed,n=280){const r=rng(seed);for(let i=0;i<n;i++){const x=r()*W,y=r()*H,s=r();ctx.fillStyle=`rgba(${190+r()*60|0},${180+r()*60|0},255,${.12+s*.5})`;const d=s>.93?5:s>.7?3:2;ctx.fillRect(x|0,y|0,d,d)}}
+function stars(ctx,seed,n=IPAD?420:280){const r=rng(seed);for(let i=0;i<n;i++){const x=r()*W,y=r()*H,s=r();ctx.fillStyle=`rgba(${190+r()*60|0},${180+r()*60|0},255,${.12+s*.5})`;const d=s>.93?5:s>.7?3:2;ctx.fillRect(x|0,y|0,d,d)}}
 function glow(ctx,x,y,r,col,a){const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,hexA(col,a));g.addColorStop(1,hexA(col,0));ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2)}
-function halftone(ctx,cx,cy,R,col,a=.2,step=34){ctx.fillStyle=hexA(col,a);for(let y=cy-R;y<cy+R;y+=step)for(let x=cx-R+((Math.round((y-cy)/step)&1)?step/2:0);x<cx+R;x+=step){const d=Math.hypot(x-cx,y-cy)/R;if(d>=1)continue;ctx.beginPath();ctx.arc(x,y,(1-d)*step*.48,0,7);ctx.fill()}}
+function halftone(ctx,cx,cy,R,col,a=.2,step=IPAD?50:34){ctx.fillStyle=hexA(col,a);for(let y=cy-R;y<cy+R;y+=step)for(let x=cx-R+((Math.round((y-cy)/step)&1)?step/2:0);x<cx+R;x+=step){const d=Math.hypot(x-cx,y-cy)/R;if(d>=1)continue;ctx.beginPath();ctx.arc(x,y,(1-d)*step*.48,0,7);ctx.fill()}}
 // ゲームの弾と同じ絵(色の円 + 白い芯。大きさは一定)
 function gbullet(ctx,x,y,d,col,a=1){ctx.globalAlpha=a;ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,d/2,0,7);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x,y,d/4,0,7);ctx.fill();ctx.globalAlpha=1}
 function spr(src,x,y,w,z=22,extra=''){const i=mk('img','px');i.src=A+src;i.style.cssText=`left:${x}px;top:${y}px;width:${w}px;z-index:${z};${extra}`;return i}
 const fits=[];
-function head(t,x,y,size,cls='',sw=26,sh=16,rot=-4,maxW=1150){const e=mk('div','h '+cls,null,t);e.dataset.t=e.textContent;e.style.cssText=`left:${x}px;top:${y}px;font-size:${size}px;--sw:${sw}px;--sh:${sh}px;transform:rotate(${rot}deg)`;fits.push(()=>{const w=e.scrollWidth;if(w>maxW){const k=maxW/w;e.style.fontSize=(size*k)+'px';e.style.setProperty('--sw',(sw*Math.max(k,.7))+'px')}});return e}
-function band(t,x,y,size=58,maxW=1080){const e=mk('div','band',null,`<span>${t}</span>`);e.style.cssText=`left:${x}px;top:${y}px;font-size:${size}px`;fits.push(()=>{const w=e.offsetWidth;if(w>maxW)e.style.fontSize=(size*maxW/w)+'px'});return e}
+function head(t,x,y,size,cls='',sw=26,sh=16,rot=-4,maxW=MAXW){const e=mk('div','h '+cls,null,t);e.dataset.t=e.textContent;e.style.cssText=`left:${x}px;top:${y}px;font-size:${size}px;--sw:${sw}px;--sh:${sh}px;transform:rotate(${rot}deg)`;fits.push(()=>{const w=e.scrollWidth;if(w>maxW){const k=maxW/w;e.style.fontSize=(size*k)+'px';e.style.setProperty('--sw',(sw*Math.max(k,.7))+'px')}});return e}
+function band(t,x,y,size=58,maxW=IPAD?1740:1080){const e=mk('div','band',null,`<span>${t}</span>`);e.style.cssText=`left:${x}px;top:${y}px;font-size:${size}px`;fits.push(()=>{const w=e.offsetWidth;if(w>maxW)e.style.fontSize=(size*maxW/w)+'px'});return e}
 function rays(cx,cy,col,a=.08,r=1300,step=9,w=3){const e=mk('div','rays');const m=`radial-gradient(circle at ${cx}px ${cy}px,transparent 180px,#000 420px,transparent ${r}px)`;e.style.cssText=`z-index:2;background:repeating-conic-gradient(from 3deg at ${cx}px ${cy}px,${hexA(col,a)} 0 ${w}deg,transparent ${w}deg ${step}deg);-webkit-mask:${m};mask:${m}`}
 function fade(y,h,from,to,z=12){const e=mk('div','fade');e.style.cssText=`top:${y}px;height:${h}px;z-index:${z};background:linear-gradient(${from},${to})`}
 function burstSVG(n,col){let p='';for(let i=0;i<n*2;i++){const a=i*Math.PI/n-Math.PI/2,r=(i%2?.8:1)*50;p+=(50+Math.cos(a)*r).toFixed(2)+','+(50+Math.sin(a)*r).toFixed(2)+' '}return `<svg viewBox="-6 -6 112 112"><polygon points="${p}" fill="#0A0818" transform="translate(4,5)"/><polygon points="${p}" fill="${col}" stroke="#0A0818" stroke-width="2.5"/></svg>`}
 function burst(html,x,y,size,col=C.yellow,rot=8,n=18){const e=mk('div','burst',null,burstSVG(n,col)+`<div>${html}</div>`);e.style.cssText=`left:${x}px;top:${y}px;width:${size}px;height:${size}px;transform:rotate(${rot}deg)`;return e}
 function accent(n){document.body.style.setProperty('--acc',C[n]);document.body.style.setProperty('--shade',SH[n])}
-function phone(src,x,y,w,rot,glowc){const ph=mk('div','phone');ph.style.cssText=`left:${x}px;top:${y}px;width:${w}px;transform:rotate(${rot}deg);--glow:${glowc}`;const im=mk('img','',ph);im.src=SCR+src;return ph}
+function phone(src,x,y,w,rot,glowc){const ph=mk('div','phone'+(IPAD?' pad':''));ph.style.cssText=`left:${x}px;top:${y}px;width:${w}px;transform:rotate(${rot}deg);--glow:${glowc}`;const im=mk('img','',ph);im.src=SCR+src;return ph}
 function heads(lines,cls2,s1,s2){const e1=head(lines[0],64,250,s1,'',27,17);const e2=head(lines[1],68,250+s1*1.22,s2,cls2,30,20);return [e1,e2]}
 
 /* 1: キービジュアル(ボスの絵は、アプリの絵そのもの。弾は、ゲームの弾と同じ絵を並べた飾り) */
@@ -109,6 +114,57 @@ function p5(){accent('violet');const bg=canvas(1);stars(bg,44,300);glow(bg,800,1
     const col=i%3,row=i/3|0;const cxp=228+col*417,top=1740+row*482;
     const t=mk('div');t.style.cssText=`position:absolute;left:${cxp-186}px;top:${top}px;width:372px;height:400px;z-index:15;background:radial-gradient(circle at 50% 46%,${hexA(c,.34)},rgba(18,15,40,.92) 72%);box-shadow:0 0 0 5px ${c},0 0 0 12px #0A0818,10px 14px 0 12px rgba(0,0,0,.45)`;
     spr(f,cxp-w/2+dx,top+26+dy,w,22,sh+hexA(c,.5)+')');pl(N[n],cxp,top+366,c)})}
-({1:p1,2:p2,3:p3,4:p4,5:p5})[P]();
+
+/* ───────── iPad(2048×2732)。端末の中は、iPad の寸法で再現した画面 ───────── */
+function headsI(lines,cls2,s1,s2){head(lines[0],104,190,s1,'',40,26);head(lines[1],110,190+s1*1.2,s2,cls2,44,30);return 190+s1*1.2+s2*1.12}
+function baseI(seed,ac,g1,g2,g3){accent(ac);const bg=canvas(1);stars(bg,seed);glow(bg,g1[0],g1[1],1700,g1[2],.30);glow(bg,g2[0],g2[1],1000,g2[2],.2);glow(bg,g3[0],g3[1],1100,g3[2],.18);return bg}
+function p1i(){accent('pink');const bg=canvas(1);stars(bg,7,460);const cx=1024,cy=1440;
+  glow(bg,cx,cy,1700,'#FF3B4E',.34);glow(bg,cx,cy-60,950,'#FFB23F',.30);glow(bg,250,2400,1100,'#5C3BFF',.20);glow(bg,1850,2350,1100,'#FF6B9D',.14);
+  halftone(bg,2048,760,950,C.pink,.16);halftone(bg,0,2100,850,C.violet,.16);rays(cx,cy,C.yellow,.085,2100);
+  const b=canvas(8);const cols=['#FF6B9D','#FFD166','#5CE1E6','#B28DFF','#7CF29C'];const arms=10;
+  for(let a=0;a<arms;a++)for(let i=0;i<34;i++){const r=470+i*74,th=a*2*Math.PI/arms+i*0.1+0.2;const x=cx+Math.cos(th)*r,y=cy+Math.sin(th)*r*1.02;if(x<-60||x>W+60||y>2300||y<430)continue;
+    let al=1;if(y<800)al=Math.max(0,(y-430)/370);al*=Math.min(1,(r-430)/220);gbullet(b,x,y,64,cols[a%5],al)}
+  spr('dragon_roar.png',cx-960,cy-760,1920,14,'filter:drop-shadow(0 0 3px #0A0818) drop-shadow(0 34px 56px rgba(0,0,0,.55)) drop-shadow(0 0 100px rgba(255,120,60,.55))');
+  const sh='filter:drop-shadow(0 0 4px #0A0818) drop-shadow(0 20px 30px rgba(0,0,0,.7)) drop-shadow(0 0 48px ';
+  spr('fallen_angel.png',-20,1740,680,16,sh+'rgba(255,90,110,.55))');spr('kitsune.png',600,1930,448,17,sh+'rgba(255,150,60,.55))');
+  spr('ice.png',1010,1930,448,17,sh+'rgba(120,200,255,.6))');spr('reaper.png',1440,1730,560,16,sh+'rgba(110,255,150,.5))');
+  head(T.h1[0],100,170,226,'',40,26);head(T.h1[1],108,446,308,'y',46,32);
+  fade(2180,552,'rgba(10,8,24,0)','rgba(10,8,24,.96) 50%',19);
+  const ic=mk('img');ic.src='../../../DanmakuApp/Assets.xcassets/AppIcon.appiconset/Icon-1024.png';ic.style.cssText='position:absolute;left:150px;top:2400px;width:260px;height:260px;border-radius:58px;z-index:30;box-shadow:0 0 0 7px #fff,0 0 0 17px #0A0818,0 0 110px rgba(255,107,157,.6)';
+  const sub=mk('div','',null,T.sub);sub.style.cssText='position:absolute;left:470px;top:2398px;font-size:62px;line-height:1.1;z-index:30;white-space:nowrap';fits.push(()=>{if(sub.offsetWidth>1420)sub.style.fontSize=(62*1420/sub.offsetWidth)+'px'});
+  head(window.APP.title[LANG]||'Danmaku Maker',464,2480,150,'y',26,15,0,1420);
+  const fr=mk('div');fr.style.cssText='position:absolute;left:470px;top:2676px;width:1420px;height:10px;z-index:30;background:linear-gradient(90deg,#FF6B9D 0 20%,#FFD23F 20% 40%,#5CE1E6 40% 60%,#B28DFF 60% 80%,#7CF29C 80%)'}
+function p2i(){const bg=baseI(21,'cyan',[1100,1900,'#2B6BFF'],[1100,1700,C.cyan],[200,2600,C.violet]);halftone(bg,2048,430,860,C.cyan,.15);halftone(bg,0,2732,950,C.violet,.16);
+  const y=headsI(T.m,'c',250,230);band(T.mb,150,y+44,84);
+  phone('editor_ipad_'+LANG+'.png',144,1040,1760,2,'rgba(92,225,230,.5)');
+  const cjk=['ja','ko','zh-Hans','zh-Hant'].includes(LANG);
+  burst(cjk?`<div style="font-size:46px">${T.bu[0]}</div><div style="font-size:156px;margin-top:2px;letter-spacing:-.03em">${T.bu[1]}<span style="font-size:68px;letter-spacing:0">${T.bu[2]}</span></div><div style="font-size:60px;margin-top:2px">${T.bu[3]}</div>`
+     :`<div style="font-size:50px">${T.bu[0]}</div><div style="font-size:168px;letter-spacing:-.03em">${T.bu[1]}</div><div style="font-size:${T.bu[3].length>8?46:56}px">${T.bu[3]}</div>`,1476,836,560,C.yellow,9,20);
+  fade(2370,362,'rgba(10,8,24,0)','rgba(10,8,24,.96) 70%',27)}
+function p3i(){const bg=baseI(33,'pink',[1024,1850,'#C2338A'],[1000,1700,C.pink],[1900,2600,C.cyan]);halftone(bg,0,460,860,C.pink,.15);halftone(bg,2048,2732,980,C.cyan,.14);
+  const y=headsI(T.w,'p',222,274);band(T.wb,150,y+40,84);
+  phone('world_ipad_'+LANG+'.png',144,1040,1760,-2,'rgba(255,107,157,.5)');
+  fade(2060,672,'rgba(10,8,24,0)','rgba(10,8,24,.97) 52%',27);
+  const nb=mk('div','',null,`<div class="n1" style="font-size:96px;color:#0A0818;background:#FFD23F;display:inline-block;padding:16px 40px 22px;box-shadow:13px 13px 0 rgba(0,0,0,.6)">${T.n1}</div><div class="n2" style="font-size:58px;margin-top:32px;color:#fff;text-shadow:0 6px 0 #0A0818">${T.n2}</div>`);
+  nb.style.cssText='position:absolute;left:120px;top:2456px;z-index:32;line-height:1.1;white-space:nowrap;transform-origin:left top;transform:rotate(-3deg)';
+  fits.push(()=>{for(const [s,sz] of [['.n1',96],['.n2',58]]){const e=nb.querySelector(s);if(e.offsetWidth>1780)e.style.fontSize=(sz*1780/e.offsetWidth)+'px'}})}
+function p4i(){const bg=baseI(44,'orange',[1024,1800,'#FF6B3B'],[1024,1650,C.yellow],[240,2600,C.pink]);halftone(bg,2048,460,860,C.orange,.15);halftone(bg,0,2732,950,C.pink,.14);
+  const y=headsI(T.p,'y',250,290);band(T.pb,150,y+40,84);
+  phone('play_ipad_'+LANG+'.png',404,1010,1240,2,'rgba(255,170,80,.5)');
+  fade(2560,172,'rgba(10,8,24,0)','rgba(10,8,24,.8)',27)}
+function p5i(){accent('violet');const bg=canvas(1);stars(bg,44,460);glow(bg,1300,1250,1400,'#FFB23F',.26);glow(bg,480,1400,1000,'#FF3B5E',.24);glow(bg,1024,2300,1400,'#6B3BFF',.26);
+  halftone(bg,2048,500,880,C.yellow,.13);halftone(bg,0,2100,850,C.violet,.16);rays(1340,1240,C.yellow,.1,1700);
+  const y=headsI(T.b,'y',250,300);band(T.bb,150,y+40,84);
+  const sh='filter:drop-shadow(0 0 4px #0A0818) drop-shadow(0 22px 34px rgba(0,0,0,.7)) drop-shadow(0 0 56px ';
+  spr('fallen_angel.png',60,1030,680,20,sh+'rgba(255,80,100,.6))');spr('fallen_angel_aw.png',770,800,1224,21,sh+'rgba(255,200,80,.75))');
+  const N=window.APP.boss[LANG]||window.APP.boss.en;
+  const pl=(t,x,yy,c,mw=540)=>{const e=mk('div','plate',null,t);e.style.cssText=`left:${x}px;top:${yy}px;--pc:${c}`;fits.push(()=>{if(e.offsetWidth>mw)e.style.fontSize=(60*mw/e.offsetWidth)+'px'});return e};
+  pl(N[5],400,1600,C.pink,600);
+  const aw=burst(`<div class="awt" style="font-size:104px">${T.aw}</div>`,690,1270,330,C.yellow,-10,14);fits.push(()=>{const e=aw.querySelector('.awt');if(e.offsetWidth>246)e.style.fontSize=(104*246/e.offsetWidth)+'px'});
+  [['kitsune.png',6,448,C.orange,0,-6],['ice.png',7,448,C.ice,0,-18],['reaper.png',8,448,C.green,0,-18],['witch.png',9,448,C.cyan,0,-22],['hire.png',12,448,C.pink,0,-58],['dragon_f0.png',13,720,C.red,10,-118]].forEach(([f,n,w,c,dx,dy],i)=>{
+    const col=i%3,row=i/3|0;const cxp=364+col*660,top=1790+row*460;
+    const t=mk('div');t.style.cssText=`position:absolute;left:${cxp-290}px;top:${top}px;width:580px;height:380px;z-index:15;background:radial-gradient(circle at 50% 46%,${hexA(c,.34)},rgba(18,15,40,.92) 72%);box-shadow:0 0 0 7px ${c},0 0 0 17px #0A0818,14px 20px 0 17px rgba(0,0,0,.45)`;
+    spr(f,cxp-w/2+dx,top+dy,w,22,sh+hexA(c,.5)+')');pl(N[n],cxp,top+336,c)})}
+(IPAD?{1:p1i,2:p2i,3:p3i,4:p4i,5:p5i}:{1:p1,2:p2,3:p3,4:p4,5:p5})[P]();
 document.fonts.ready.then(()=>{fits.forEach(f=>f());document.title='done'});
 </script></body></html>

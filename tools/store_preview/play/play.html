@@ -12,7 +12,8 @@ canvas{display:block}
 const q=new URLSearchParams(location.search);const LANG=q.get('lang')||'ja';
 function load(src){return new Promise(r=>{const s=document.createElement('script');s.src=src;s.onload=r;document.head.appendChild(s)})}
 function img(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
-const S=3, PT=v=>v*S;const UIF={ko:'Noto Sans CJK KR','zh-Hans':'Noto Sans CJK SC','zh-Hant':'Noto Sans CJK TC'}[LANG]||'Noto Sans CJK JP';
+const DEV=q.get('dev')==='ipad'?'ipad':'iphone';window.DEV=DEV;
+const S=DEV==='ipad'?2:3, DW=DEV==='ipad'?1024:430, DH=DEV==='ipad'?1366:932, ST=DEV==='ipad'?24:59, SB=DEV==='ipad'?20:34, HB=DEV==='ipad'?316:134;const UIF={ko:'Noto Sans CJK KR','zh-Hans':'Noto Sans CJK SC','zh-Hant':'Noto Sans CJK TC'}[LANG]||'Noto Sans CJK JP';
 const BOSS={5:['fallen_angel',136],6:['kitsune',112],7:['ice',112],8:['reaper',112],9:['witch',112],10:['mech',112],11:['puni',136],12:['hire',112],14:['santa',112]};
 const ORIENTED=new Set([0,1,5,7,9,10,11,13,16,18,22,23,27,30,24,31]); // BulletLook.isOriented(Kind の番号)
 const BCOL=['#FF6B9D','#5CE1E6','#FFD166','#B28DFF','#7CF29C','#2A1838','#FFFFFF'];
@@ -24,6 +25,12 @@ function pixelRect(c,x,y,w,h,r){ // PixelRect(アーケード): 2段の階段の
   c.lineTo(x+2*u,y1-u);c.lineTo(x+u,y1-u);c.lineTo(x+u,y1-2*u);c.lineTo(x,y1-2*u);c.lineTo(x,y+2*u);c.lineTo(x+u,y+2*u);c.lineTo(x+u,y+u);c.lineTo(x+2*u,y+u);c.closePath()}
 function panel(c,x,y,w,h,r,fill,edge,lw=2){pixelRect(c,x,y,w,h,r);c.fillStyle=fill;c.fill();c.save();pixelRect(c,x,y,w,h,r);c.clip();c.lineWidth=lw*2;c.strokeStyle=edge;pixelRect(c,x,y,w,h,r);c.stroke();c.restore()}
 function statusBar(c){ // iOS の上の帯(時刻・電波・Wi-Fi・電池)と、ダイナミックアイランド
+  if(window.DEV==='ipad'){ // iPad の上の帯(時刻・Wi-Fi・電池)
+  c.fillStyle='#fff';c.font='600 12.5px "Noto Sans CJK JP"';c.textBaseline='middle';c.textAlign='left';c.fillText('9:41',22,12.5);
+  c.save();c.translate(946,17);c.strokeStyle='#fff';c.lineCap='round';c.lineWidth=1.7;for(let i=1;i<=2;i++){c.beginPath();c.arc(0,0,i*3.3+0.5,-Math.PI*0.75,-Math.PI*0.25);c.stroke()}c.beginPath();c.arc(0,-0.5,1.4,0,7);c.fill();c.restore();
+  c.textAlign='right';c.font='500 12px "Noto Sans CJK JP"';c.fillText('100%',985,12.5);
+  c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=1;c.beginPath();c.roundRect(989.5,7,21,10.5,3);c.stroke();c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.roundRect(1012,10.5,1.3,3.5,.7);c.fill();
+  c.fillStyle='#fff';c.beginPath();c.roundRect(991,8.5,18,7.5,1.8);c.fill();return}
   c.fillStyle='#fff';c.font='600 17px "Noto Sans CJK JP"';c.textBaseline='middle';c.textAlign='center';c.fillText('9:41',78,33);
   c.fillStyle='#000';c.beginPath();c.roundRect(152,11,126,37,18.5);c.fill();
   c.fillStyle='#fff';for(let i=0;i<4;i++){c.beginPath();c.roundRect(324+i*5,37-(4+i*2.6),3.2,4+i*2.6,1);c.fill()}
@@ -33,21 +40,21 @@ function statusBar(c){ // iOS の上の帯(時刻・電波・Wi-Fi・電池)と�
 (async()=>{
   await load(q.get('f'));await load('bulletart.js');await load('strings.js');await load('stage_names.js');
   const F=window.FRAME, BA=window.BART, T=window.STR[LANG]||window.STR.en;
-  const cv=document.getElementById('c'),c=cv.getContext('2d');c.scale(S,S);
-  c.fillStyle='#0A0818';c.fillRect(0,0,430,932);
+  const cv=document.getElementById('c');cv.width=DW*S;cv.height=DH*S;document.documentElement.style.cssText=document.body.style.cssText=`width:${DW*S}px;height:${DH*S}px`;const c=cv.getContext('2d');c.scale(S,S);
+  c.fillStyle='#0A0818';c.fillRect(0,0,DW,DH);
   statusBar(c);
   // ── 上の帯(PlayView.topBar)
-  const top=59;
+  const top=ST;
   panel(c,16,top+8,36,36,10,'#231F4A','#35306A');
   c.strokeStyle='#EFEAFF';c.lineWidth=2.4;c.lineCap='round';c.beginPath();c.moveTo(29,top+21);c.lineTo(39,top+31);c.moveTo(39,top+21);c.lineTo(29,top+31);c.stroke();
   const title=(window.SNAMES[F.id]&&window.SNAMES[F.id][LANG])||F.name.en;
   c.fillStyle='#EFEAFF';c.font='900 16px "'+UIF+'"';c.textAlign='left';c.textBaseline='middle';c.fillText(title,62,top+26.5);
   const remain=Math.max(0,F.limit-Math.max(0,F.waveT)).toFixed(1);
-  c.font='bold 18px "DejaVu Sans Mono"';const tw=c.measureText(remain).width;const bw=tw+24,bh=31.5,bx=414-bw,by=top+26-bh/2;
+  c.font='bold 18px "DejaVu Sans Mono"';const tw=c.measureText(remain).width;const bw=tw+24,bh=31.5,bx=DW-16-bw,by=top+26-bh/2;
   panel(c,bx,by,bw,bh,8,'#231F4A','#35306A');c.fillStyle='#FFD23F';c.textAlign='center';c.fillText(remain,bx+bw/2,by+bh/2+0.5);
   // ── ゲーム画面(SpriteView。360×540 を、横幅いっぱいに)
-  const hintH=29.1, fy=111+((932-34-hintH-111)-645)/2, f=430/360;
-  c.save();c.translate(0,fy);c.scale(f,f);c.beginPath();c.rect(0,0,360,540);c.clip();
+  const hintH=29.1, availH=DH-SB-hintH-(ST+52), fh=Math.min(availH,DW*1.5), fw=fh/1.5, fx=(DW-fw)/2, fy=ST+52+(availH-fh)/2, f=fw/360; // 画面は、縦横比を保って収まる大きさ(iPad は縦でそろう)
+  c.save();c.translate(fx,fy);c.scale(f,f);c.beginPath();c.rect(0,0,360,540);c.clip();
   c.fillStyle='#0A0818';c.fillRect(0,0,360,540);
   c.fillStyle='#3A3270';for(const s of F.stars)c.fillRect(s.x-s.s/2,s.y-s.s/2,s.s,s.s);
   c.imageSmoothingEnabled=false;
@@ -80,8 +87,8 @@ function statusBar(c){ // iOS の上の帯(時刻・電波・Wi-Fi・電池)と�
   else{c.fillStyle='#FFD23F';c.fillRect(0,0,360*Math.min(1,Math.max(0,F.waveT)/F.limit),5)}
   c.restore();
   // ── 下の説明と、ホームの棒
-  c.fillStyle='rgba(235,235,245,.6)';c.font='500 11px "'+UIF+'"';c.textAlign='center';c.textBaseline='middle';c.fillText(T['play.hint'],215,932-34-hintH/2);
-  c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.roundRect(148,919,134,5,2.5);c.fill();
+  c.fillStyle='rgba(235,235,245,.6)';c.font='500 11px "'+UIF+'"';c.textAlign='center';c.textBaseline='middle';c.fillText(T['play.hint'],DW/2,DH-SB-hintH/2);
+  c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.roundRect((DW-HB)/2,DH-13,HB,5,2.5);c.fill();
   document.title='done'+(skipped?(' skipped='+skipped):'');
 })();
 </script></body></html>

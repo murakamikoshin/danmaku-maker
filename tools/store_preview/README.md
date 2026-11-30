@@ -1,6 +1,7 @@
 # ストア用プレビュー画像(v2)を作る道具
 
-App Store に出す iPhone 用のプレビュー画像(1290×2796)を、10言語ぶん作る。出来上がりは `docs/store_screenshots/v2/iphone/` に入る
+App Store に出すプレビュー画像を、iPhone 用(1290×2796)と iPad 用(2048×2732)で、10言語ぶん作る。
+出来上がりは `docs/store_screenshots/v2/iphone/` と `docs/store_screenshots/v2/ipad/` に入る
 (`<言語>_01_key` キービジュアル / `02_make` つくる / `03_world` みんなの弾幕 / `04_play` あそぶ / `05_boss` ボス)。
 
 ## 大事なこと: 端末の中の画面は「再現」で、実機のキャプチャではない
@@ -21,6 +22,12 @@ App Store に出す iPhone 用のプレビュー画像(1290×2796)を、10言語
 実機の画面に差し替えたくなったら、`play/out/{editor,world,play}_<言語>.png`(1290×2796)を本物のキャプチャで上書きしてから、
 `build.sh` の中のその3枚を書き出す行を飛ばして、ストア画像だけ作り直せばよい。
 
+### iPad 用について
+
+- 3画面は、iPad の寸法(1024×1366pt)で組み直している(一覧やエディタは横幅いっぱい、プレイ画面は縦でそろえて中央)。この並び方は、以前の iPad の実画面(`docs/store_screenshots/ipad/`)と同じ。
+- エディタは、発射台のカードまでしか組んでいない(その下の「発射台を追加」やテストプレイのボタンは、まだ移していない)。画像では、端末の下が切れて見えない位置に置いている。
+- 世界のステージ一覧は、上から数行だけが見える位置に置いている(下の行は、帯と文字で隠れる)。
+
 ## 作り方
 
 要るもの: Google Chrome、Node.js、Python 3(Pillow・numpy)、書体 Noto Sans CJK(JP・KR・SC・TC)。
@@ -28,6 +35,7 @@ App Store に出す iPhone 用のプレビュー画像(1290×2796)を、10言語
 ```
 python3 tools/store_preview/prepare.py          # 絵・文言・弾の絵を、アプリのソースから作り直す
 tools/store_preview/build.sh                    # 10言語ぜんぶ。言語を絞るなら build.sh ja en
+DEV=ipad tools/store_preview/build.sh           # iPad 用
 ```
 
 プレイ画面の瞬間や、一覧のステージを取り直すとき:

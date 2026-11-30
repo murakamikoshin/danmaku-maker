@@ -3,16 +3,17 @@
 <style>
 /* アプリの EditorView + EmitterCard(かんたん・耐えきる・発射台1つ)を、コードの数値どおりに組んだもの。テーマ: アーケード。1px = 1pt */
 @font-face{font-family:"Dela";src:url("../../../DanmakuApp/Resources/Fonts/DelaGothicOne-Regular.ttf")}
+:root{--dw:430px;--dh:932px;--st:59px;--tb:95px;--hb:134px;--cc:4}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:430px;height:932px;overflow:hidden;background:#0A0818;color:#EFEAFF;font-family:"Noto Sans CJK JP",sans-serif;-webkit-font-smoothing:antialiased}
+html,body{width:var(--dw);height:var(--dh);overflow:hidden;background:#0A0818;color:#EFEAFF;font-family:"Noto Sans CJK JP",sans-serif;-webkit-font-smoothing:antialiased}
 .abs{position:absolute}.disp{font-family:"Dela","Noto Sans CJK JP";font-weight:400}.sec{color:rgba(235,235,245,.6)}
 #status{position:absolute;left:0;top:0}
 .px{position:relative}.px>.bg{position:absolute;inset:0}.px>.in{position:absolute}.px>.ct{position:relative}
-#head{position:absolute;left:16px;right:16px;top:67px;height:38px;display:flex;align-items:center;gap:10px}
+#head{position:absolute;left:16px;right:16px;top:calc(var(--st) + 8px);height:38px;display:flex;align-items:center;gap:10px}
 #head .ttl{font-size:19px;line-height:27.5px;white-space:nowrap}
 #head .rv{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:900;color:#FFD23F;opacity:.35;white-space:nowrap}
 #head .sv{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:#7CF29C;white-space:nowrap}
-#scroll{position:absolute;left:16px;top:111px;width:398px}
+#scroll{position:absolute;left:16px;top:calc(var(--st) + 52px);width:calc(var(--dw) - 32px)}
 .pv{margin:4px 0}.pv .ct{padding:6px;display:flex;justify-content:center}
 .card{margin-top:14px}.card>.ct{padding:14px;display:flex;flex-direction:column;gap:14px}
 .hrow{display:flex;align-items:center;height:44px}.hrow .nm{font-size:14px;line-height:20.3px;color:#FFD23F;margin-left:8px}
@@ -22,7 +23,7 @@ html,body{width:430px;height:932px;overflow:hidden;background:#0A0818;color:#EFE
 .sw{display:flex;gap:10px;height:30px;align-items:center}
 .sw i{display:block;width:30px;height:30px;border-radius:50%;position:relative}.sw i::after{content:"";position:absolute;left:8px;top:8px;width:14px;height:14px;border-radius:50%;background:#fff}
 .sw i.on{transform:scale(1.15)}.sw i.on::before{content:"";position:absolute;inset:-5.25px;border-radius:50%;border:2.5px solid #fff}
-.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chips{display:grid;grid-template-columns:repeat(var(--cc),1fr);gap:8px}
 .chip .ct{font-size:13px;font-weight:900;line-height:15.5px;padding:8px 13px;text-align:center;color:rgba(239,234,255,.85);white-space:nowrap}.chip.on .ct{color:#0A0818}
 .srow{display:flex;align-items:center;gap:6px;height:30px}
 .srow .l{width:72px;display:flex;flex-direction:column;gap:2px}
@@ -35,14 +36,17 @@ html,body{width:430px;height:932px;overflow:hidden;background:#0A0818;color:#EFE
 .nb{width:24px;height:26px}.nb .ct{width:24px;height:26px;display:grid;place-items:center}
 .val{width:58px}.val .ct{font-family:"DejaVu Sans Mono";font-weight:700;font-size:12px;line-height:14.5px;padding:4px;text-align:center;color:#EFEAFF}
 .mrow{display:flex;align-items:center;gap:8px;height:30px;font-size:14px;font-weight:900}
-#homebar{position:absolute;left:148px;top:919px;width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
-#fadeb{position:absolute;left:0;top:898px;width:430px;height:34px;background:#0A0818}
+#homebar{position:absolute;left:calc((var(--dw) - var(--hb))/2);top:calc(var(--dh) - 13px);width:var(--hb);height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+#fadeb{position:absolute;left:0;top:calc(var(--dh) - 34px);width:var(--dw);height:34px;background:#0A0818}
 </style></head><body>
 <canvas id="status" width="1290" height="177" style="width:430px;height:59px"></canvas>
 <div id="head"></div><div id="scroll"></div><div id="fadeb"></div><div id="homebar"></div>
 <script src="strings_ed.js"></script><script src="ui.js"></script>
 <script>
-const q=new URLSearchParams(location.search);const LANG=q.get('lang')||'ja';const T=k=>(window.STRE[LANG]&&window.STRE[LANG][k])||window.STRE.en[k]||k;
+const q=new URLSearchParams(location.search);const LANG=q.get('lang')||'ja';
+const DEV=q.get('dev')==='ipad'?'ipad':'iphone';window.DEV=DEV;
+if(DEV==='ipad'){const r=document.documentElement.style;for(const [k,v] of Object.entries({'--dw':'1024px','--dh':'1366px','--st':'24px','--tb':'81px','--hb':'316px','--cc':'12'}))r.setProperty(k,v)}
+const T=k=>(window.STRE[LANG]&&window.STRE[LANG][k])||window.STRE.en[k]||k;
 const CJKF={ko:'Noto Sans CJK KR','zh-Hans':'Noto Sans CJK SC','zh-Hant':'Noto Sans CJK TC'}[LANG];
 if(CJKF){const st=document.createElement('style');st.textContent=`html,body{font-family:"${CJKF}",sans-serif}.disp{font-family:"${CJKF}";font-weight:900}`;document.head.appendChild(st)} // 韓国語・中国語は、アプリと同じく見出しも標準の太字
 const BUL=['#FF6B9D','#5CE1E6','#FFD166','#B28DFF','#7CF29C','#2A1838','#FFFFFF'];
