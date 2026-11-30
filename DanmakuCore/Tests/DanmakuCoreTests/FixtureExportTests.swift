@@ -590,6 +590,30 @@ final class FixtureExportTests: XCTestCase {
             stages.append(("seq-pm", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 15, waves: [w1, w2]).sanitized()))
         }
 
+        // 1.5.2: 耐久の段階(pd)・8色目と9色目(k 7・8)・細かい速さ。ここより前の並びは変えない
+        func pdStage(_ pd: [Int], look: Int? = nil, hp: Int = 150, pm: [Int]? = nil) -> Stage {
+            var st = Stage(name: "pd", mode: .boss, durationSec: 60, bossHp: hp, bossMove: 0,
+                           emitters: sized(emitters([.ring, .aim, .spiral], boss: true), k: 7), lifeMode: .hp, lifeCount: 14, bossLook: look)
+            st.emitters[0].v = 2.37
+            st.phases = pd.count == 3 ? nil : pd.count
+            st.pd = pd; st.pm = pm
+            return st.sanitized()
+        }
+        stages.append(("boss-pd-mid", pdStage([0, 8, 0])))
+        stages.append(("boss-pd-ends", pdStage([5, 0, 6], pm: [0, 4, 6])))
+        stages.append(("boss-pd-5", pdStage([3, 0, 4, 0, 5], hp: 100)))
+        stages.append(("char-pd-angel", pdStage([0, 6, 0], look: BossCharacter.fallenAngel.rawValue)))
+        do {
+            var dp = dragon([.dragonBreath, .dragonRaid, .dragonGlide], i: 0.5, forms: [0, 1, 2])
+            dp.pd = [0, 7, 0]
+            stages.append(("dragon-pd", dp.sanitized()))
+            var w1 = Wave(kind: .boss, durationSec: 40, bossHp: 120, bossMove: 1, emitters: sized(emitters([.ring, .aim], boss: true), k: 8))
+            w1.phases = 2; w1.pd = [4, 0]
+            var w2 = Wave(kind: .boss, durationSec: 60, bossHp: 150, bossMove: 0, emitters: emitters([.aim, .flower], boss: true))
+            w2.pd = [0, 0, 5]
+            stages.append(("seq-pd", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 15, waves: [w1, w2]).sanitized()))
+        }
+
         var cases: [Case] = []
         var seed: UInt64 = 1
         for (name, st) in stages {

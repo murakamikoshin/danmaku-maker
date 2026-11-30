@@ -774,6 +774,7 @@ public struct Simulation {
         hp = specs[0].hp
         rng = Mulberry32(seed: seed)
         salt = seed
+        holdUntil = Double(specs[0].hold(inPhase: 1))
         next = specs[0].emitters.map(\.s)
         shotCount = Array(repeating: 0, count: specs[0].emitters.count)
         resetMooks()
@@ -940,6 +941,7 @@ public struct Simulation {
         resetAimRng()
         hp = spec.hp
         phase = 1
+        holdUntil = Double(spec.hold(inPhase: 1))
         phaseTimeOffset = 0
         moveFrom = nil
         banner = 0
@@ -994,6 +996,8 @@ public struct Simulation {
         invincible = wasInvincible; countsGrazes = wasCounting
     }
 
+    /// 段階が変わったときに、名前の帯を出している(ボスが撃たない)秒数
+    public static let phaseBannerSeconds = 1.2
     /// 段階ごとの動き(1.5.1): 段階が変わったとき、前の動きの位置から新しい動きの位置へ、この秒数でなめらかに移る
     public static let moveBlendSeconds = 1.2
     /// 動きが変わったときの、前の動きと、変わった時刻(場面の経過秒)。nil は移っている途中でない
@@ -1034,6 +1038,23 @@ public struct Simulation {
         if homeDX == 0 && homeDY == 0 { return p }
         // ボスの位置の指定: 動きの中心をずらす。画面の外に出ないよう、端で止める
         return Point(x: min(max(p.x + homeDX, 24), DanmakuConfig.width - 24), y: min(max(p.y + homeDY, 24), DanmakuConfig.height * 0.5))
+    }
+
+    /// 耐久の段階が終わる時刻(場面の経過秒)。段階が変わったとき・場面が始まったときに決める。耐久でない段階では使わない
+    private var holdUntil = 0.0
+    /// 耐久の段階の残り秒数(nil は、いまは耐久の段階ではない)。画面の表示用
+    public var holdLeft: Double? {
+        guard isBoss, spec.hold(inPhase: phase) > 0 else { return nil }
+        return min(Double(spec.hold(inPhase: phase)), max(0, holdUntil - waveT))
+    }
+
+    /// ボスの HP バーの割合(0〜1)。耐久の段階では、残り時間に合わせて次の段階の始まりまで減らす(見た目だけ)。ダメージ勝負はいつも 1
+    public var bossBarRatio: Double {
+        if isDamageRace { return 1 }
+        let total = Double(max(1, spec.hp)), now = Double(max(0, hp))
+        guard let left = holdLeft else { return now / total }
+        let end = Double(spec.hpAtStart(ofPhase: phase + 1))
+        return (end + max(0, now - end) * (left / Double(max(1, spec.hold(inPhase: phase))))) / total
     }
 
     private func phaseOf() -> Int {
@@ -1119,8 +1140,14 @@ public struct Simulation {
                 let oldMove = spec.move(inPhase: phase), newMove = spec.move(inPhase: ph)
                 if oldMove != newMove { moveFrom = oldMove; moveChangeT = waveT }
                 phase = ph
-                if ph > 1 { bullets.removeAll(keepingCapacity: true); banner = 1.2; dragon.abort() }
+                // 耐久の段階: 名前の帯(1.2 秒。撃たない)のあとから数える
+                holdUntil = max(0, waveT) + (ph > 1 ? Simulation.phaseBannerSeconds : 0) + Double(spec.hold(inPhase: ph))
+                if ph > 1 { bullets.removeAll(keepingCapacity: true); banner = Simulation.phaseBannerSeconds; dragon.abort() }
             }
+            // 耐久の段階: ボスに攻撃は効かない。時間がたったら、次の段階の始まりの HP まで減らす(最後の段階なら 0 = 倒した)
+            let holding = spec.hold(inPhase: phase) > 0
+            let floor = holding ? 0 : spec.hpFloor(inPhase: phase)
+            if holding && waveT >= holdUntil { hp = spec.hpAtStart(ofPhase: phase + 1) }
             if banner > 0 { banner -= dt }
             cooldown -= dt
             if firesShots && waveT >= 0 && cooldown <= 0 {
@@ -1141,8 +1168,9 @@ public struct Simulation {
                 let br = bossHitRadius
                 // 吸い込みの間は、ボスに当たらない(口に届いて食べられる)
                 if !dragon.absorbing && dx * dx + dy * dy < br * br {
+                    if holding { continue }   // 耐久の段階: 弾は消えるだけ
                     damageDealt += s.damage
-                    if !isDamageRace { hp -= s.damage }
+                    if !isDamageRace { hp = max(floor, hp - s.damage) }
                     flash = 0.06; continue
                 }
                 shots[w] = s; w += 1

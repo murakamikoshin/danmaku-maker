@@ -17,6 +17,9 @@ jobs:
         run: |
           sudo xcode-select -s /Applications/Xcode_26.6.app
           xcodebuild -version
+      - name: Check localizations (keys used in code, prize names)
+        # 画面にキーの名前がそのまま出るビルドを作らない
+        run: python3 tools/check_localizations.py
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Restore Firebase config

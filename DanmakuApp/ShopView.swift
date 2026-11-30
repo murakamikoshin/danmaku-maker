@@ -491,6 +491,7 @@ private struct CustomImagesCard: View {
                 if cosmetics.ownership.hasCustomImages {
                     ForEach(Array(CustomSlot.allCases.enumerated()), id: \.element) { idx, slot in
                         CustomSlotRow(slot: slot)
+                        if slot == .bullet { CustomBulletColors() }
                         if idx < CustomSlot.allCases.count - 1 { CardDivider() }
                     }
                 } else {
@@ -518,19 +519,51 @@ private struct CustomImagesCard: View {
     }
 }
 
+/// 弾の色ごとの画像(1.5.2)。発射台の弾の色で、画像を使い分けられる。開いたときだけ並べる
+private struct CustomBulletColors: View {
+    @State private var open = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Button { gameTap(); withAnimation(.easeInOut(duration: 0.15)) { open.toggle() } } label: {
+                HStack {
+                    Text("shop.custom.colors").font(.footnote.bold()).foregroundStyle(GameStyle.cyanColor)
+                    Spacer()
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 12).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("shop.custom.colors")
+            if open {
+                Text("shop.custom.colors.note").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14)
+                ForEach(Array(Emitter.colorOrder.enumerated()), id: \.element) { n, k in
+                    CustomSlotRow(slot: .bullet, color: k, title: String(format: L("editor.color"), n + 1))
+                }
+            }
+        }
+    }
+}
+
 private struct CustomSlotRow: View {
     @EnvironmentObject private var cosmetics: CosmeticsStore
     let slot: CustomSlot
+    /// 弾の色ごとの画像なら、その色(nil は共通の画像)
+    var color: Int? = nil
+    var title: String? = nil
     @State private var picking = false
     @State private var failed = false
 
     var body: some View {
         // 画像が変わったら見た目を更新するため、番号を読む
         let _ = cosmetics.customImageRevision
-        let image = CustomImageStore.load(slot)
+        let name = CustomImageStore.name(slot, color: color)
+        let image = CustomImageStore.load(name: name)
+        VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 12) {
             ZStack {
-                Circle().fill(Color.white.opacity(0.08))
+                Circle().fill(color.map { Color(Skin.of(.classic).bulletColors[$0]).opacity(0.35) } ?? Color.white.opacity(0.08))
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill().clipShape(Circle())
                 } else {
@@ -539,13 +572,13 @@ private struct CustomSlotRow: View {
             }
             .frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 2) {
-                Text(LocalizedStringKey(slot.nameKey)).font(.body.weight(.semibold))
+                Text(title ?? L(slot.nameKey)).font(.body.weight(.semibold))
                 if failed { Text("shop.custom.failed").font(.caption).foregroundStyle(.red) }
-                else if image == nil { Text("shop.custom.empty").font(.caption).foregroundStyle(.secondary) }
+                else if image == nil { Text(color == nil ? "shop.custom.empty" : "shop.custom.empty.color").font(.caption).foregroundStyle(.secondary) }
             }
             Spacer()
             if image != nil {
-                Button(role: .destructive) { cosmetics.removeCustomImage(slot) } label: { Image(systemName: "trash") }
+                Button(role: .destructive) { cosmetics.removeCustomImage(slot, color: color) } label: { Image(systemName: "trash") }
                     .buttonStyle(.borderless)
             }
             Button { picking = true } label: {
@@ -554,13 +587,20 @@ private struct CustomSlotRow: View {
                     .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
             }
             .buttonStyle(.borderless)
-            .accessibilityIdentifier("shop.custom.pick.\(slot.rawValue)")
+            .accessibilityIdentifier("shop.custom.pick.\(name)")
+        }
+        if slot == .bullet, image != nil {
+            // 弾の画像の大きさ(見た目だけ)
+            SliderRow(label: "shop.custom.size", value: Binding(get: { Double(CustomImageStore.bulletSize(name: name)) },
+                                                                set: { cosmetics.setCustomBulletSize(Int($0), color: color) }),
+                      range: Double(CustomImageStore.bulletSizeRange.lowerBound)...Double(CustomImageStore.bulletSizeRange.upperBound), step: 10) { "\(Int($0))%" }
+        }
         }
         .padding(14)
         // 写真の選択は PHPicker(iOS 15 でも使える)。iOS 16 からの PhotosPicker と同じ、写真ライブラリの許可が要らない画面
         .sheet(isPresented: $picking) {
             PhotoPickerSheet(isPresented: $picking) { ui in
-                if let ui, cosmetics.setCustomImage(ui, for: slot) { failed = false } else { failed = true }
+                if let ui, cosmetics.setCustomImage(ui, for: slot, color: color) { failed = false } else { failed = true }
             }
             .ignoresSafeArea()
         }

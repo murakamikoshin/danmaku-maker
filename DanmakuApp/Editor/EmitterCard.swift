@@ -266,7 +266,9 @@ struct EmitterCard: View {
             } else {
             SliderRow(label: "editor.count", value: Binding(get: { Double(emitter.c) }, set: { emitter.c = Int($0) }), range: 1...36, step: 1,
                       onReset: resetter(emitter.c != defaults.c) { emitter.c = defaults.c }) { String(Int($0)) }
-            SliderRow(label: "editor.speed", value: $emitter.v, range: 1...5, step: 0.25,
+            // 速さ: スライダーは 0.1 きざみ、− / + で 0.01 ずつ(1.5.2。以前は 0.25 きざみだけ)
+            SliderRow(label: "editor.speed", value: Binding(get: { emitter.v }, set: { emitter.v = ($0 * 100).rounded() / 100 }), range: 1...5, step: 0.1,
+                      nudge: { emitter.v = min(5, max(1, ((emitter.v * 100).rounded() + Double($0)) / 100)) },
                       onReset: resetter(abs(emitter.v - defaults.v) > 0.001) { emitter.v = defaults.v }) { String(format: "%.2f", $0) }
             // 向き: スライダーは 15° きざみ、− / + で 1° ずつ
             SliderRow(label: "editor.rotate", value: Binding(get: { Double(emitter.a) }, set: { emitter.a = Int($0) }),
@@ -414,8 +416,9 @@ private struct ColorSwatches: View {
     private var colors: [UIColor] { Skin.of(theme).bulletColors }
 
     var body: some View {
-        HStack(spacing: 10) {
-            ForEach(0...Emitter.lastColor, id: \.self) { j in
+        // 9色は1行に入らない幅があるので、入らなければ折り返す
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 38), spacing: 4)], spacing: 10) {
+            ForEach(Emitter.colorOrder, id: \.self) { j in
                 let selected = selection == j
                 Button {
                     gameTap()
@@ -432,7 +435,7 @@ private struct ColorSwatches: View {
                     .scaleEffect(selected ? 1.15 : 1)
                 }
                 .buttonStyle(BounceButtonStyle())
-                .accessibilityLabel(Text(String(format: L("editor.color"), j + 1)))
+                .accessibilityLabel(Text(String(format: L("editor.color"), (Emitter.colorOrder.firstIndex(of: j) ?? j) + 1)))
                 .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityIdentifier("emitter.color.\(index).\(j)")
             }

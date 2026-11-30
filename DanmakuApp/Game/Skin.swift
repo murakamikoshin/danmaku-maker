@@ -13,12 +13,27 @@ struct Skin {
     var shipColor: UIColor
     var shipShape: ShipShape
 
-    /// 弾の色(7つ: テーマの5色と、1.4.3 からの黒っぽい暗い色、1.5.1 からの真っ白)。暗い色は、背景に溶けないよう明るい縁をつけて描く(SpriteFactory)
+    /// 弾の色(9つ: テーマの5色、1.4.3 からの黒っぽい暗い色、1.5.1 からの真っ白、1.5.2 からのテーマの6色目・7色目)。暗い色は、背景に溶けないよう明るい縁をつけて描く(SpriteFactory)
     static func of(_ theme: Theme) -> Skin {
         var s = base(theme)
         s.bulletColors.append(UIColor(hex: darkBullet(theme)))
         s.bulletColors.append(UIColor(hex: 0xFFFFFF))   // 7つ目: 真っ白(1.5.1。サーバーの palette.ts の7つ目と同じ)
+        s.bulletColors += extraBullets(theme).map { UIColor(hex: $0) }   // 8つ目と9つ目: テーマの6色目・7色目(1.5.2)
         return s
+    }
+
+    /// テーマの6色目・7色目(1.5.2。サーバーの palette.ts の8つ目と9つ目と同じ値)。虹は、赤・橙・黄・緑・青に、藍・紫を足して七色
+    static func extraBullets(_ theme: Theme) -> [UInt32] {
+        switch theme {
+        case .classic: return [0xFF4D4D, 0x4D7CFF]
+        case .sakura: return [0xC86BFF, 0xFF3D3D]
+        case .ocean: return [0xB28DFF, 0xFF8F7A]
+        case .aurora: return [0xFF5C5C, 0xFFB347]
+        case .gold: return [0xE0583A, 0xA8782A]
+        case .neon: return [0xFF3131, 0x2E5BFF]
+        case .rainbow: return [0x4B5CFF, 0xB56BFF]
+        case .xmas: return [0xFF9EC4, 0xB07BFF]
+        }
     }
 
     /// 黒っぽい暗い色(サーバーの palette.ts の6つ目と同じ値)

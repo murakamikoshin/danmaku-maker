@@ -35,6 +35,16 @@ final class GameScene: SKScene {
 
     private let skin: Skin
     private let bulletTextures: [SKTexture]
+    /// じぶんの画像の弾の大きさの倍率(色ごと。見た目だけ。標準の絵は nil = テクスチャの大きさのまま)
+    private var customBulletScale: [CGFloat?] = []
+    /// 耐久の段階の残り秒数
+    private let holdLabel: SKLabelNode = {
+        let n = SKLabelNode(fontNamed: "DelaGothicOne-Regular")
+        n.fontSize = 15; n.fontColor = Palette.gold; n.zPosition = 8; n.isHidden = true
+        n.verticalAlignmentMode = .top
+        n.position = CGPoint(x: GameScene.W / 2, y: GameScene.H - 12)
+        return n
+    }()
     /// ブーメランの弾の絵(🪃の形。弾の色ごと)
     private let boomerangTextures: [SKTexture]
     private let barTextures: [SKTexture]
@@ -157,10 +167,14 @@ final class GameScene: SKScene {
         skin.shipColor = ship.shipColor; skin.shipShape = ship.shipShape
         self.skin = skin
         // 自分の画像(購入者のみ)。画像がなければ標準の絵に戻る
-        if loadout.customBullet, let t = SpriteFactory.custom(.bullet) {
-            bulletTextures = Array(repeating: t, count: Skin.of(.classic).bulletColors.count)
+        // 弾は、色ごとに別の画像を選べる(1.5.2)。画像のない色は、標準の絵
+        let standardBullets = SpriteFactory.bullets(loadout.bullets)
+        if loadout.customBullet {
+            let own = (0..<standardBullets.count).map { CustomImageStore.bullet(color: $0) }
+            bulletTextures = own.enumerated().map { k, o in o.map { SpriteFactory.customBullet($0.image) } ?? standardBullets[k] }
+            customBulletScale = own.map { $0.map(\.scale) }
         } else {
-            bulletTextures = SpriteFactory.bullets(loadout.bullets)
+            bulletTextures = standardBullets
         }
         boomerangTextures = SpriteFactory.boomerangs(loadout.bullets)
         barTextures = SpriteFactory.bars(loadout.bullets)
@@ -885,7 +899,9 @@ final class GameScene: SKScene {
                     continue
                 }
                 let boomerang = b.drawsAsBoomerang
-                n.texture = boomerang ? boomerangTextures[min(max(b.color, 0), boomerangTextures.count - 1)] : bulletTextures[min(max(b.color, 0), bulletTextures.count - 1)]
+                let ci = min(max(b.color, 0), bulletTextures.count - 1)
+                let own: CGFloat? = boomerang || customBulletScale.isEmpty ? nil : customBulletScale[ci]
+                n.texture = boomerang ? boomerangTextures[min(max(b.color, 0), boomerangTextures.count - 1)] : bulletTextures[ci]
                 // 巨大弾は、当たる範囲に合わせて大きく描く。ブーメランは🪃の形で、くるくる回す
                 // 膨らむ泡など、広さを持つ弾は、当たる広さに合わせて描く
                 let bw = wide / CGFloat(b.scale)   // 弾の大きさを除いた、広さの倍率
@@ -893,8 +909,10 @@ final class GameScene: SKScene {
                 let size = boomerang ? CGSize(width: bd, height: bd)
                     : b.isGiant ? CGSize(width: DanmakuConfig.giantDrawRadius * 2 * b.scale, height: DanmakuConfig.giantDrawRadius * 2 * b.scale)
                     : b.radius > 0 ? CGSize(width: max(12, (b.radius + 4) * 2) * b.scale, height: max(12, (b.radius + 4) * 2) * b.scale)
+                    : own != nil ? CGSize(width: 12 * b.scale, height: 12 * b.scale)
                     : b.scale == 1 ? bulletTextures[0].size() : CGSize(width: bulletTextures[0].size().width * b.scale, height: bulletTextures[0].size().height * b.scale)
-                if n.size != size { n.size = size }
+                let shown = own.map { CGSize(width: size.width * $0, height: size.height * $0) } ?? size   // じぶんの画像の大きさ(見た目だけ)
+                if n.size != shown { n.size = shown }
                 n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14 + CGFloat(i) : 0
                 // 止まった地雷は点滅する(爆発が近いほど速く)
                 if b.mineStopped {
@@ -989,9 +1007,15 @@ final class GameScene: SKScene {
             } else {
                 bossNode.texture = sim.flash > 0 ? bossFlashTexture : bossTexture
             }
-            let ratio = sim.isDamageRace ? 1.0 : max(0, Double(sim.hp)) / Double(max(1, sim.waveBossHp))
-            barFill.size.width = max(0.001, W * CGFloat(ratio))
+            barFill.size.width = max(0.001, W * CGFloat(sim.bossBarRatio))
+            // 耐久の段階: 残り秒数を、HP バーのすぐ下に出す(攻撃が効かないことが分かるように)
+            if let left = sim.holdLeft, sim.waveT >= 0 {
+                if holdLabel.parent == nil { addChild(holdLabel) }
+                holdLabel.isHidden = false
+                holdLabel.text = String(format: L("play.hold"), Int(left.rounded(.up)))
+            } else if !holdLabel.isHidden { holdLabel.isHidden = true }
         } else {
+            if !holdLabel.isHidden { holdLabel.isHidden = true }
             // 発射台の印：撃ち始める0.6秒前から点滅し、撃ち終わったら消す
             var idx = 0
             for m in sim.currentEmitters where !m.isPositionless {

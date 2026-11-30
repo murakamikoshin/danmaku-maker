@@ -191,16 +191,27 @@ export interface SimStage {
   forms?: number[] | null;
   /** 段階ごとのボスの動き。1.5.1 から */
   pm?: number[] | null;
+  /** 耐久の段階の秒数(0 はふつう)。1.5.2 から */
+  pd?: number[] | null;
 }
 
 /** 1つの場面。連戦以外は、ステージ全体が「場面1つ」 */
-interface Spec { boss: boolean; damage: boolean; limit: number; hp: number; move: number; emitters: Emitter[]; size: number; look: number; awaken?: number; forms?: number[]; homeDX: number; homeDY: number; mooks?: number; breakable: boolean; mookHits: number; mooksClear: boolean; bodyHit: boolean; phases: number; oneUp: number; moves?: number[] }
+interface Spec { boss: boolean; damage: boolean; limit: number; hp: number; move: number; emitters: Emitter[]; size: number; look: number; awaken?: number; forms?: number[]; homeDX: number; homeDY: number; mooks?: number; breakable: boolean; mookHits: number; mooksClear: boolean; bodyHit: boolean; phases: number; oneUp: number; moves?: number[]; holds?: number[] }
 /** 段階 phase(1〜)のボスの動き(アプリの WaveSpec.move(inPhase:) と同じ) */
 const moveInPhase = (sp: Spec, phase: number): number => {
   const ms = sp.moves;
   if (!ms || ms.length === 0) return sp.move;
   return ms[Math.min(Math.max(phase, 1), ms.length) - 1]!;
 };
+/** 耐久の段階(アプリの WaveSpec.hold / hpAtStart / hpFloor と同じ) */
+const holdInPhase = (sp: Spec, phase: number): number => (sp.damage || !sp.holds || phase < 1 || phase > sp.holds.length ? 0 : sp.holds[phase - 1]!);
+const hpAtStart = (sp: Spec, phase: number): number => Math.trunc((sp.hp * (sp.phases - phase + 1)) / Math.max(1, sp.phases));
+const hpFloor = (sp: Spec, phase: number): number => {
+  for (let j = phase + 1; j <= sp.phases; j++) if (holdInPhase(sp, j) > 0) return hpAtStart(sp, j);
+  return 0;
+};
+/** 段階が変わったときに、名前の帯を出している(ボスが撃たない)秒数 */
+const PHASE_BANNER_SECONDS = 1.2;
 /** 段階ごとの動きが変わるとき、前の動きの位置から移る秒数(アプリの Simulation.moveBlendSeconds と同じ) */
 const MOVE_BLEND_SECONDS = 1.2;
 /** 倒せる雑魚の体力・当たる半径(アプリの DanmakuConfig.mookHp / Simulation.mookRadius と同じ) */
@@ -216,9 +227,9 @@ const ONE_UP_HEAL = 3, ONE_UP_FALL = 90, ONE_UP_RADIUS = 18;
 
 function specsOf(st: SimStage): Spec[] {
   if (st.mode === "sequence" && st.waves && st.waves.length > 0) {
-    return st.waves.map((w) => ({ boss: w.kind === "boss", damage: false, limit: w.durationSec, hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, size: w.bossSize ?? 1, look: w.bossLook ?? 0, awaken: w.awaken, forms: w.kind === "boss" ? (w.forms ?? undefined) : undefined, homeDX: ((w.bossX ?? 0.5) - 0.5) * W, homeDY: ((w.bossY ?? 0.2) - 0.2) * H, mooks: w.mooks ?? undefined, breakable: w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true, mookHits: mookHitsOf(w.mookHits), mooksClear: w.kind === "survive" && w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true && w.mooksClear === true, bodyHit: w.kind === "boss" && w.bodyHit === true, phases: w.kind === "boss" ? (w.phases ?? 3) : 3, oneUp: w.kind === "boss" ? (w.oneUp ?? 0) : 0, moves: w.kind === "boss" ? (w.pm ?? undefined) : undefined }));
+    return st.waves.map((w) => ({ boss: w.kind === "boss", damage: false, limit: w.durationSec, hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, size: w.bossSize ?? 1, look: w.bossLook ?? 0, awaken: w.awaken, forms: w.kind === "boss" ? (w.forms ?? undefined) : undefined, homeDX: ((w.bossX ?? 0.5) - 0.5) * W, homeDY: ((w.bossY ?? 0.2) - 0.2) * H, mooks: w.mooks ?? undefined, breakable: w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true, mookHits: mookHitsOf(w.mookHits), mooksClear: w.kind === "survive" && w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true && w.mooksClear === true, bodyHit: w.kind === "boss" && w.bodyHit === true, phases: w.kind === "boss" ? (w.phases ?? 3) : 3, oneUp: w.kind === "boss" ? (w.oneUp ?? 0) : 0, moves: w.kind === "boss" ? (w.pm ?? undefined) : undefined, holds: w.kind === "boss" ? (w.pd ?? undefined) : undefined }));
   }
-  return [{ boss: st.mode !== "survive", damage: st.mode === "damage", limit: timeLimitSec(st.mode, st.durationSec), hp: st.bossHp ?? 0, move: st.bossMove ?? 0, emitters: st.emitters, size: st.bossSize ?? 1, look: st.bossLook ?? 0, awaken: st.awaken ?? undefined, forms: st.mode !== "survive" ? (st.forms ?? undefined) : undefined, homeDX: ((st.bossX ?? 0.5) - 0.5) * W, homeDY: ((st.bossY ?? 0.2) - 0.2) * H, mooks: st.mooks ?? undefined, breakable: st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true, mookHits: mookHitsOf(st.mookHits), mooksClear: st.mode === "survive" && st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true && st.mooksClear === true, bodyHit: st.mode !== "survive" && st.bodyHit === true, phases: st.mode !== "survive" ? (st.phases ?? 3) : 3, oneUp: 0, moves: st.mode !== "survive" ? (st.pm ?? undefined) : undefined }];
+  return [{ boss: st.mode !== "survive", damage: st.mode === "damage", limit: timeLimitSec(st.mode, st.durationSec), hp: st.bossHp ?? 0, move: st.bossMove ?? 0, emitters: st.emitters, size: st.bossSize ?? 1, look: st.bossLook ?? 0, awaken: st.awaken ?? undefined, forms: st.mode !== "survive" ? (st.forms ?? undefined) : undefined, homeDX: ((st.bossX ?? 0.5) - 0.5) * W, homeDY: ((st.bossY ?? 0.2) - 0.2) * H, mooks: st.mooks ?? undefined, breakable: st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true, mookHits: mookHitsOf(st.mookHits), mooksClear: st.mode === "survive" && st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true && st.mooksClear === true, bodyHit: st.mode !== "survive" && st.bodyHit === true, phases: st.mode !== "survive" ? (st.phases ?? 3) : 3, oneUp: 0, moves: st.mode !== "survive" ? (st.pm ?? undefined) : undefined, holds: st.mode === "boss" ? (st.pd ?? undefined) : undefined }];
 }
 
 export type Outcome = "playing" | "cleared" | "hit" | "timeUp";
@@ -536,6 +547,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   let shots: Shot[] = [];
   let tick = 0, t = -READY, waveStart = 0;
   let px = W / 2, py = H * 0.85;
+  let holdUntil = holdInPhase(specs[0]!, 1);
   let phase = 1, banner = 0, flash = 0, cooldown = 0, shieldUntil = 0;
   let outcome: Outcome = "playing";
   let invincible = false, countsGrazes = true, grazeCount = 0;
@@ -655,6 +667,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     aimRng = aimRngOf();
     hp = spec().hp;
     phase = 1; banner = 0; flash = 0; cooldown = 0; moveFrom = null;
+    holdUntil = holdInPhase(spec(), 1);
     shieldUntil = Math.max(shieldUntil, tick + Math.round(INTERMISSION / dt));
   };
 
@@ -724,8 +737,14 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         const oldMove = moveInPhase(sp, phase), newMove = moveInPhase(sp, ph);
         if (oldMove !== newMove) { moveFrom = oldMove; moveChangeT = waveT; }
         phase = ph;
-        if (ph > 1) { bullets = []; banner = 1.2; abortDragon(dragon); }
+        // 耐久の段階: 名前の帯のあとから数える(アプリと同じ)
+        holdUntil = Math.max(0, waveT) + (ph > 1 ? PHASE_BANNER_SECONDS : 0) + holdInPhase(sp, ph);
+        if (ph > 1) { bullets = []; banner = PHASE_BANNER_SECONDS; abortDragon(dragon); }
       }
+      // 耐久の段階: ボスに攻撃は効かない。時間がたったら、次の段階の始まりの HP まで減らす(最後の段階なら 0 = 倒した)
+      const holding = holdInPhase(sp, phase) > 0;
+      const floor = holding ? 0 : hpFloor(sp, phase);
+      if (holding && waveT >= holdUntil) hp = hpAtStart(sp, phase + 1);
       if (banner > 0) banner -= dt;
       cooldown -= dt;
       if (!swipe && waveT >= 0 && cooldown <= 0) {
@@ -743,8 +762,9 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         if (hitMook(s)) continue;
         const dx = s.x - bx, dy = s.y - by;
         if (!dragon.absorbing && dx * dx + dy * dy < bossRadius ** 2) {
+          if (holding) continue;   // 耐久の段階: 弾は消えるだけ
           damage += s.damage;
-          if (!sp.damage) hp -= s.damage;
+          if (!sp.damage) hp = Math.max(floor, hp - s.damage);
           flash = 0.06; continue;
         }
         shots[w++] = s;
@@ -1160,13 +1180,13 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   };
 
   /** 状態を丸ごと控える/戻す(ボットが先読みするため)。控えは入れ替わらない値のコピー */
-  type Snap = { wi: number; lifeLeft: number; hp: number; damage: number; defeats: number; next: number[]; shotCount: number[]; mookHP: number[]; bullets: Bullet[]; shots: Shot[]; tick: number; t: number; waveStart: number; px: number; py: number; phase: number; banner: number; flash: number; cooldown: number; shieldUntil: number; outcome: Outcome; grazeCount: number; rng: number; dragon: ReturnType<typeof newDragon>; moveFrom: number | null; moveChangeT: number };
-  const snapshot = (): Snap => ({ wi, lifeLeft, hp, damage, defeats, next: [...next], shotCount: [...shotCount], mookHP: [...mookHP], bullets: bullets.map((b) => ({ ...b })), shots: shots.map((x) => ({ ...x })), tick, t, waveStart, px, py, phase, banner, flash, cooldown, shieldUntil, outcome, grazeCount, rng: rng.state, dragon: cloneDragon(dragon), moveFrom, moveChangeT });
+  type Snap = { wi: number; lifeLeft: number; hp: number; damage: number; defeats: number; next: number[]; shotCount: number[]; mookHP: number[]; bullets: Bullet[]; shots: Shot[]; tick: number; t: number; waveStart: number; px: number; py: number; phase: number; banner: number; flash: number; cooldown: number; shieldUntil: number; outcome: Outcome; grazeCount: number; rng: number; dragon: ReturnType<typeof newDragon>; moveFrom: number | null; moveChangeT: number; holdUntil: number };
+  const snapshot = (): Snap => ({ wi, lifeLeft, hp, damage, defeats, next: [...next], shotCount: [...shotCount], mookHP: [...mookHP], bullets: bullets.map((b) => ({ ...b })), shots: shots.map((x) => ({ ...x })), tick, t, waveStart, px, py, phase, banner, flash, cooldown, shieldUntil, outcome, grazeCount, rng: rng.state, dragon: cloneDragon(dragon), moveFrom, moveChangeT, holdUntil });
   const restore = (c: Snap) => {
     wi = c.wi; lifeLeft = c.lifeLeft; hp = c.hp; damage = c.damage; defeats = c.defeats; next = [...c.next]; shotCount = [...c.shotCount]; mookHP = [...c.mookHP];
     bullets = c.bullets.map((b) => ({ ...b })); shots = c.shots.map((x) => ({ ...x }));
     tick = c.tick; t = c.t; waveStart = c.waveStart; px = c.px; py = c.py; phase = c.phase; banner = c.banner; flash = c.flash; cooldown = c.cooldown;
-    shieldUntil = c.shieldUntil; outcome = c.outcome; grazeCount = c.grazeCount; rng.state = c.rng; grazedThisStep = []; dragon = cloneDragon(c.dragon); moveFrom = c.moveFrom; moveChangeT = c.moveChangeT;
+    shieldUntil = c.shieldUntil; outcome = c.outcome; grazeCount = c.grazeCount; rng.state = c.rng; grazedThisStep = []; dragon = cloneDragon(c.dragon); moveFrom = c.moveFrom; moveChangeT = c.moveChangeT; holdUntil = c.holdUntil;
   };
 
   return {

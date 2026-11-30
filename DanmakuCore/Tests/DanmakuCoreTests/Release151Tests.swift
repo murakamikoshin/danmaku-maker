@@ -53,8 +53,8 @@ final class Release151Tests: XCTestCase {
         XCTAssertNil(s.sanitized().pm)
     }
 
-    func testContentLevelIs10() {
-        XCTAssertEqual(DanmakuConfig.contentLevel, 10)
+    func testContentLevelIsAtLeast10() {
+        XCTAssertGreaterThanOrEqual(DanmakuConfig.contentLevel, 10)   // いまの値は Release152Tests
     }
 
     // MARK: 当たり判定

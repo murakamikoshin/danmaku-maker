@@ -6,9 +6,10 @@ public enum DanmakuConfig {
     /// このアプリが遊べる内容のレベル(1=1.1.2 まで、2=1.2.0〜の新しいボス、3=1.2.1〜の体当たり・2つの段階、4=1.3.0〜の狙い方・4〜5段階・1UP、
     /// 5=1.4.0〜の竜王、6=1.4.1〜の発射台9〜16個、7=1.4.2〜の弾幕パック3・段階なし/2段階のボス・左右からの弾の高さ、
     /// 8=1.4.3〜の暗い色の弾、9=1.5.0〜のサンタ娘(期間限定のボス)、
-    /// 10=1.5.1〜の弾の大きさ・白い弾・画面の外から戻る弾・発射位置のランダム・段階ごとのボスの動き)。
+    /// 10=1.5.1〜の弾の大きさ・白い弾・画面の外から戻る弾・発射位置のランダム・段階ごとのボスの動き、
+    /// 11=1.5.2〜の耐久の段階・8色目と9色目の弾)。
     /// サーバーが、これより高いレベルのステージに needs を付けたら、遊ばせずにアップデートを案内する
-    public static let contentLevel = 10
+    public static let contentLevel = 11
     public static let width = 360.0
     public static let height = 540.0
     /// 固定ステップ（秒）。描画フレームとは無関係に、必ずこの刻みで進める
@@ -376,6 +377,9 @@ public struct Wave: Codable, Equatable, Sendable {
     public var oneUp: Int?
     /// 段階ごとのボスの動き(1.5.1。段階1から順に、動きの番号 0〜10。段階の数と同じ長さ)。nil は全部 bossMove。needs: 10
     public var pm: [Int]?
+    /// 耐久の段階(1.5.2。段階1から順に、耐える秒数。0 はふつうの段階。段階の数と同じ長さ)。nil は全部ふつう。
+    /// 耐久の段階では、ボスに攻撃が効かず、決めた秒数がたつと次の段階へ進む(最後の段階なら倒したことになる)。needs: 11
+    public var pd: [Int]?
 
     /// ボスの段階の数(1〜5)
     public var phaseCount: Int { phases ?? 3 }
@@ -385,6 +389,18 @@ public struct Wave: Codable, Equatable, Sendable {
         guard let v, !v.isEmpty, phases >= 2 else { return nil }
         let f = (0..<phases).map { i in min(max(i < v.count ? v[i] : v[v.count - 1], 0), Simulation.bossMoveCount - 1) }
         return f.allSatisfy { $0 == base } ? nil : f
+    }
+
+    /// 耐久の秒数の範囲(0 はふつうの段階)
+    public static let holdRange = 3...60
+    /// 耐久の段階を整える。段階の数にそろえ(足りなければ 0 で埋める)、範囲に収める。全部 0 なら nil。段階が2つ以上のボスだけ
+    static func sanitizedPhaseHolds(_ v: [Int]?, phases: Int) -> [Int]? {
+        guard let v, !v.isEmpty, phases >= 2 else { return nil }
+        let f = (0..<phases).map { i -> Int in
+            guard i < v.count, v[i] > 0 else { return 0 }
+            return min(max(v[i], holdRange.lowerBound), holdRange.upperBound)
+        }
+        return f.allSatisfy { $0 == 0 } ? nil : f
     }
 
     public init(kind: WaveKind, durationSec: Int, bossHp: Int? = nil, bossMove: Int? = nil, emitters: [Emitter], warning: Bool? = nil, defeat: Int? = nil,
@@ -549,6 +565,7 @@ public struct Wave: Codable, Equatable, Sendable {
         out.oneUp = isBoss ? Wave.sanitizedOneUp(oneUp) : nil
         out.forms = isBoss ? Wave.sanitizedForms(forms, phases: nPh, look: look) : nil
         out.pm = isBoss ? Wave.sanitizedPhaseMoves(pm, phases: nPh, base: mv ?? 0) : nil
+        out.pd = isBoss ? Wave.sanitizedPhaseHolds(pd, phases: nPh) : nil
         out.noCutIn = (isBoss && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out
@@ -730,9 +747,13 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// 弾の色の番号(1.4.3 から)。0〜4 はテーマの色、5 は黒っぽい暗い色。5 を使うステージは needs: 8
     /// (色の番号は乱数の種に入るので、古い版で 4 に丸められると、弾の動きが変わってしまう)
     public static let darkColor = 5
-    /// 6 は真っ白(1.5.1 から。needs: 10)。これが色の番号の最後
+    /// 6 は真っ白(1.5.1 から。needs: 10)
     public static let whiteColor = 6
-    public static let lastColor = whiteColor
+    /// 7・8 は、テーマの色の6色目・7色目(1.5.2 から。needs: 11)。8 が色の番号の最後
+    public static let extraColors = [7, 8]
+    public static let lastColor = 8
+    /// 画面に並べる順(テーマの7色のあとに、暗い色と白)
+    public static let colorOrder = [0, 1, 2, 3, 4, 7, 8, darkColor, whiteColor]
     public static let minInterval = 0.05
     public static let maxInterval = 15.0
 
@@ -871,6 +892,21 @@ struct WaveSpec {
         guard let ms = moves, !ms.isEmpty else { return move }
         return ms[min(max(phase, 1), ms.count) - 1]
     }
+    /// 耐久の段階の秒数(nil は全部ふつうの段階。ダメージ勝負では使わない)
+    var holds: [Int]?
+    /// 段階 phase(1〜)で耐える秒数(0 はふつうの段階)
+    func hold(inPhase phase: Int) -> Int {
+        guard !damage, let h = holds, phase >= 1, phase <= h.count else { return 0 }
+        return h[phase - 1]
+    }
+    /// 段階 phase が始まるときのボスの HP(切り捨て)
+    func hpAtStart(ofPhase phase: Int) -> Int { hp * (phases - phase + 1) / max(1, phases) }
+    /// いまの段階より後ろで、いちばん近い耐久の段階が始まる HP(攻撃で飛ばせないよう、ここより下げない)。なければ 0
+    func hpFloor(inPhase phase: Int) -> Int {
+        guard phase < phases else { return 0 }
+        for j in (phase + 1)...phases where hold(inPhase: j) > 0 { return hpAtStart(ofPhase: j) }
+        return 0
+    }
     /// 専用の絵・動き・当たり判定を持つボス(nil は図形のボス)
     var character: BossCharacter? { BossCharacter.of(look: look) }
     /// キャラクターのボスの大きさの倍率(当たり判定の半径 ÷ 40)。指定がなければ 1。図形のボスは 1
@@ -944,6 +980,8 @@ public struct Stage: Codable, Equatable, Sendable {
     public var forms: [Int]?
     /// 段階ごとのボスの動き(Wave.pm と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。1.5.1 から(needs: 10)
     public var pm: [Int]?
+    /// 耐久の段階(Wave.pd と同じ。ボス戦だけ。ダメージ勝負は時間で段階が進むので付けない。連戦は場面ごと)。1.5.2 から(needs: 11)
+    public var pd: [Int]?
     /// 竜王だけ: 姿が変わるときのカットインを出さない(Wave.noCutIn と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。見た目だけ。1.4.0 から
     public var noCutIn: Bool?
 
@@ -1036,7 +1074,7 @@ public struct Stage: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case name, mode, durationSec, bossHp, bossMove, emitters, formatVersion, lifeMode, lifeCount, bgm
         case themeBullets, themeBackground, themeShip, hideMarkers, waves, bossWarning, bossDefeat, bossSize, mooks, bossLook, mookLook, shot, rewardFx, awaken, previewStart, noPreview, bossX, bossY
-        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm
+        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd
     }
 
     public static func homeShift(_ v: Double?, _ standard: Double, _ size: Double) -> Double { ((v ?? standard) - standard) * size }
@@ -1046,11 +1084,11 @@ public struct Stage: Codable, Equatable, Sendable {
         if mode == .sequence, let ws = waves, !ws.isEmpty {
             return ws.map { w in
                 WaveSpec(boss: w.kind == .boss, damage: false, limit: Double(w.durationSec), hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, warning: w.warning == true, defeat: w.defeatEffect, size: w.bossSize ?? 1, look: w.bossLook ?? 0, mooks: w.mooks, mookLook: w.mookLook ?? 0, mooksBreakable: w.mooks != nil && w.mooksBreakable == true, mookHits: Wave.sanitizedMookHits(w.mookHits) ?? DanmakuConfig.mookHp, mooksClear: w.kind == .survive && w.mooks != nil && w.mooksBreakable == true && w.mooksClear == true, awaken: w.awaken, forms: w.kind == .boss ? w.forms : nil, homeDX: Stage.homeShift(w.bossX, 0.5, DanmakuConfig.width), homeDY: Stage.homeShift(w.bossY, 0.2, DanmakuConfig.height), bodyHit: w.kind == .boss && w.bodyHit == true,
-                         phases: w.kind == .boss ? w.phaseCount : 3, oneUp: w.kind == .boss ? (w.oneUp ?? 0) : 0, moves: w.kind == .boss ? w.pm : nil)
+                         phases: w.kind == .boss ? w.phaseCount : 3, oneUp: w.kind == .boss ? (w.oneUp ?? 0) : 0, moves: w.kind == .boss ? w.pm : nil, holds: w.kind == .boss ? w.pd : nil)
             }
         }
         return [WaveSpec(boss: mode != .survive, damage: mode == .damage, limit: Double(timeLimitSec), hp: bossHp ?? 0, move: bossMove ?? 0, emitters: emitters, warning: bossWarning == true, defeat: bossDefeatEffect, size: bossSize ?? 1, look: bossLook ?? 0, mooks: mooks, mookLook: mookLook ?? 0, mooksBreakable: mooks != nil && mooksBreakable == true, mookHits: Wave.sanitizedMookHits(mookHits) ?? DanmakuConfig.mookHp, mooksClear: mode == .survive && mooks != nil && mooksBreakable == true && mooksClear == true, awaken: awaken, forms: mode != .survive ? forms : nil, homeDX: Stage.homeShift(bossX, 0.5, DanmakuConfig.width), homeDY: Stage.homeShift(bossY, 0.2, DanmakuConfig.height), bodyHit: mode != .survive && bodyHit == true,
-                         phases: mode != .survive ? (phases ?? 3) : 3, moves: mode != .survive ? pm : nil)]
+                         phases: mode != .survive ? (phases ?? 3) : 3, moves: mode != .survive ? pm : nil, holds: mode == .boss ? pd : nil)]
     }
 
     /// 場面 i の竜王で、姿が変わるときのカットインを出さないか(見た目だけ)
@@ -1121,6 +1159,7 @@ public struct Stage: Codable, Equatable, Sendable {
         awaken = try d.decodeIfPresent(Int.self, forKey: .awaken)
         forms = (try? d.decodeIfPresent([Int].self, forKey: .forms)) ?? nil
         pm = (try? d.decodeIfPresent([Int].self, forKey: .pm)) ?? nil
+        pd = (try? d.decodeIfPresent([Int].self, forKey: .pd)) ?? nil
         noCutIn = (try? d.decodeIfPresent(Bool.self, forKey: .noCutIn)) ?? nil
         previewStart = try d.decodeIfPresent(Int.self, forKey: .previewStart)
         noPreview = try d.decodeIfPresent(Bool.self, forKey: .noPreview)
@@ -1172,6 +1211,7 @@ public struct Stage: Codable, Equatable, Sendable {
         try c.encodeIfPresent(awaken, forKey: .awaken)
         try c.encodeIfPresent(forms, forKey: .forms)
         try c.encodeIfPresent(pm, forKey: .pm)
+        try c.encodeIfPresent(pd, forKey: .pd)
         try c.encodeIfPresent(noCutIn, forKey: .noCutIn)
         try c.encodeIfPresent(previewStart, forKey: .previewStart)
         try c.encodeIfPresent(noPreview, forKey: .noPreview)
@@ -1283,6 +1323,7 @@ public struct Stage: Codable, Equatable, Sendable {
         out.phaseInfo = isBossMode ? PhaseInfo.sanitized(phaseInfo, count: nPh) : nil
         out.forms = isBossMode ? Wave.sanitizedForms(forms, phases: nPh, look: look) : nil
         out.pm = isBossMode ? Wave.sanitizedPhaseMoves(pm, phases: nPh, base: mv ?? 0) : nil
+        out.pd = mode == .boss ? Wave.sanitizedPhaseHolds(pd, phases: nPh) : nil
         out.noCutIn = (isBossMode && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out

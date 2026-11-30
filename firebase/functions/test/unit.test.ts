@@ -1440,11 +1440,11 @@ describe("1.4.2: 弾幕パック3・段階なし/2段階・左右からの弾の
 });
 
 describe("1.4.3: 黒っぽい暗い色の弾(色の番号 5)", () => {
-  it("色 5 は置けて needs 8。7 は範囲外(6 は 1.5.1 の白)", () => {
+  it("色 5 は置けて needs 8。9 は範囲外(6 は 1.5.1 の白、7・8 は 1.5.2 の色)", () => {
     const r = validatePublish(good({ emitters: [em({ k: 5 })] }));
     expect(r.ok && r.stage.needs).toBe(8);
     expect(r.ok && r.stage.emitters[0].k).toBe(5);
-    expect(validatePublish(good({ emitters: [em({ k: 7 })] }))).toEqual({ ok: false, error: "emitter-range" });
+    expect(validatePublish(good({ emitters: [em({ k: 9 })] }))).toEqual({ ok: false, error: "emitter-range" });
     const four = validatePublish(good({ emitters: [em({ k: 4 })] }));
     expect(four.ok && (four.stage.needs ?? 1)).toBeLessThan(8);
   });
@@ -1455,9 +1455,9 @@ describe("1.4.3: 黒っぽい暗い色の弾(色の番号 5)", () => {
     expect(r).toMatchObject({ ok: true });
     expect(r.ok && r.stage.needs).toBe(8);
   });
-  it("色の表は、どのテーマも7色(1.5.1 で白が増えた)", () => {
-    expect(PALETTE.length).toBe(7);
-    for (const p of Object.values(THEME_PALETTES)) expect(p.bullets.length).toBe(7);
+  it("色の表は、どのテーマも9色(1.5.2 で2色増えた)", () => {
+    expect(PALETTE.length).toBe(9);
+    for (const p of Object.values(THEME_PALETTES)) expect(p.bullets.length).toBe(9);
   });
 });
 
@@ -1495,5 +1495,27 @@ describe("1.5.1: 弾の大きさ・画面の外でも消さない・発射位置
     expect(validatePublish(good({ pm: [1, 4, 6] })).ok).toBe(false);
     const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 0, emitters: [em()], pm: [0, 5, 6] }] }));
     expect(seq.ok && [seq.stage.waves![0]!.pm, seq.stage.needs]).toEqual([[0, 5, 6], 10]);
+  });
+});
+
+describe("1.5.2: 耐久の段階・8色目と9色目の弾", () => {
+  const boss = (o: object = {}) => good({ mode: "boss", durationSec: 60, bossHp: 400, bossMove: 0, emitters: [em()], ...o });
+  it("色 7・8 は置けて needs 11", () => {
+    for (const k of [7, 8]) {
+      const r = validatePublish(good({ emitters: [em({ k })] }));
+      expect(r.ok && [r.stage.emitters[0]!.k, r.stage.needs]).toEqual([k, 11]);
+    }
+  });
+  it("耐久の段階(pd)は、段階の数と同じ長さの 0 か 3〜60。ボス戦と連戦のボスだけ", () => {
+    const r = validatePublish(boss({ pd: [0, 12, 60] }));
+    expect(r.ok && [r.stage.pd, r.stage.needs]).toEqual([[0, 12, 60], 11]);
+    const none = validatePublish(boss({ pd: [0, 0, 0] }));
+    expect(none.ok && ["pd" in none.stage, (none.stage.needs ?? 1) < 11]).toEqual([false, true]);
+    for (const bad of [[0, 12], [0, 2, 0], [0, 61, 0], [0, 4.5, 0], "5", [0, "5", 0]]) expect(validatePublish(boss({ pd: bad })).ok).toBe(false);
+    expect(validatePublish(boss({ phases: 1, pd: [5] })).ok).toBe(false);
+    expect(validatePublish(good({ pd: [0, 12, 0] })).ok).toBe(false);
+    expect(validatePublish(boss({ mode: "damage", bossHp: undefined, pd: [0, 12, 0] })).ok).toBe(false);
+    const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 0, emitters: [em()], pd: [0, 5, 0] }] }));
+    expect(seq.ok && [seq.stage.waves![0]!.pd, seq.stage.needs]).toEqual([[0, 5, 0], 11]);
   });
 });

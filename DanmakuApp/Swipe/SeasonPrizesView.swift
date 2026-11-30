@@ -50,7 +50,7 @@ struct SeasonPrizesView: View {
                         // 今月だけの限定の自機のお知らせ
                         HStack(spacing: 10) {
                             SkinThumb(id: "ace_\(c)").frame(width: 40, height: 40)
-                            Text(LocalizedStringKey("season.prizes.special.\(c)")).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.ink)
+                            Text(L("season.prizes.special." + c)).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                         }
@@ -68,7 +68,7 @@ struct SeasonPrizesView: View {
                         Spacer(minLength: 0)
                     }
                     .padding(12).background(GameStyle.panelHi, in: PixelRect(cornerRadius: 12))
-                    Text(LocalizedStringKey(shipColor.map { "season.prizes.footer.\($0)" } ?? "season.prizes.footer")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(L(shipColor.map { "season.prizes.footer." + $0 } ?? "season.prizes.footer")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     // いつでも取れる称号(期間なし。一度もらったらずっと使える)
                     Text("season.always.title").font(.display(17)).foregroundStyle(GameStyle.text).padding(.top, 8)
                     Text("season.always.note").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -118,7 +118,7 @@ struct SeasonPrizesView: View {
                     HStack(spacing: 4) {
                         ForEach(shipOrder.suffix(r.ships), id: \.self) { SkinThumb(id: $0).frame(width: 26, height: 26) }
                     }
-                    .accessibilityLabel(Text(String(format: L(shipColor.map { "season.prize.ships.\($0)" } ?? "season.prize.ships"), r.ships)))
+                    .accessibilityLabel(Text(String(format: L(shipColor.map { "season.prize.ships." + $0 } ?? "season.prize.ships"), r.ships)))
                 }
             }
             Spacer(minLength: 0)

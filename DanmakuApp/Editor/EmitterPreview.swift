@@ -101,7 +101,7 @@ struct EmitterPreview: View {
         let bulletImages = SpriteFactory.bulletImages(look.bullets)
         let boomerangImages = SpriteFactory.boomerangImages(look.bullets)
         let own = cosmetics.ownership.hasCustomImages
-        let customBullet = (own && look.customs.bullet) ? CustomImageStore.load(.bullet) : nil
+        let customBullets = (own && look.customs.bullet) ? (0...Emitter.lastColor).map { CustomImageStore.bullet(color: $0) } : []
         let customShip = (own && look.customs.ship) ? CustomImageStore.load(.ship) : nil
         let shipImage = customShip ?? SpriteFactory.shipImage(look.ship)
         let bossImage = (own && look.customs.boss) ? CustomImageStore.load(.boss) : nil
@@ -133,7 +133,7 @@ struct EmitterPreview: View {
                 // 弾
                 for b in engine.bullets {
                     ctx.drawBullet(b, images: bulletImages, boomerangs: boomerangImages, colors: skin.bulletColors,
-                                   time: timeline.date.timeIntervalSinceReferenceDate, custom: customBullet, theme: look.bullets)
+                                   time: timeline.date.timeIntervalSinceReferenceDate, customs: customBullets, theme: look.bullets)
                 }
             }
         }
@@ -308,7 +308,7 @@ extension GraphicsContext {
 extension GraphicsContext {
     /// 弾を1つ描く(エディタの見本・ショップの見本で同じ)。種類ごとに形を変える:
     /// ビームは光線、爆風は予告の円→衝撃、ブーメランは回る🪃、地雷は止まると点滅、巨大弾・膨らむ泡は当たる広さに合わせた大きさ
-    func drawBullet(_ b: Bullet, images: [UIImage], boomerangs: [UIImage], colors: [UIColor], scale s: CGFloat = 1, time: Double, custom: UIImage? = nil, sizeBoost: CGFloat = 1, theme: Theme = .classic) {
+    func drawBullet(_ b: Bullet, images: [UIImage], boomerangs: [UIImage], colors: [UIColor], scale s: CGFloat = 1, time: Double, customs: [(image: UIImage, scale: CGFloat)?] = [], sizeBoost: CGFloat = 1, theme: Theme = .classic) {
         let i = min(max(b.color, 0), colors.count - 1)
         let color = Color(colors[i])
         if b.isBeam { drawBeam(b, color: color, scale: s); return }
@@ -348,7 +348,8 @@ extension GraphicsContext {
             return
         }
         let r: CGFloat = b.isGiant ? DanmakuConfig.giantDrawRadius : max(6, b.radius + 4)
-        let rr = max(r * s * sizeBoost * CGFloat(b.scale), 1.8)   // 弾の大きさ(1.5.1)も、ゲームと同じ倍率
+        let custom = i < customs.count ? customs[i] : nil
+        let rr = max(r * s * sizeBoost * CGFloat(b.scale) * (custom?.scale ?? 1), 1.8)   // 弾の大きさ(1.5.1)も、ゲームと同じ倍率
         let rect = CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)
         var g = self
         if b.mineStopped {
@@ -358,7 +359,7 @@ extension GraphicsContext {
             let br = DanmakuConfig.mineBlastRadius * s
             stroke(Path(ellipseIn: CGRect(x: c.x - br, y: c.y - br, width: br * 2, height: br * 2)), with: .color(.red.opacity(0.35)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
         }
-        g.draw(Image(uiImage: custom ?? images[min(i, images.count - 1)]), in: rect)
+        g.draw(Image(uiImage: custom?.image ?? images[min(i, images.count - 1)]), in: rect)
     }
 
     /// 爆風: 予告の間は赤い点線の円(だんだん濃く)、当たる間は明るい円

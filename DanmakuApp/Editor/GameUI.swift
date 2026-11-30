@@ -500,7 +500,7 @@ struct PatternTiles: View {
                 } label: {
                     VStack(spacing: 3) {
                         PatternIcon(pattern: p, selected: selected).frame(width: 40, height: 40)
-                        Text(LocalizedStringKey(keys[p] ?? "pattern.\(p.rawValue)")).font(.system(size: 10, weight: .heavy))
+                        Text(LocalizedStringKey(keys[p] ?? "pattern." + p.rawValue)).font(.system(size: 10, weight: .heavy))
                             .foregroundStyle(selected ? GameStyle.yellow : GameStyle.text.opacity(0.75))
                             .lineLimit(2).minimumScaleFactor(0.7).multilineTextAlignment(.center)
                     }

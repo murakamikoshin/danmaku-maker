@@ -215,6 +215,12 @@ enum SpriteFactory {
         return texture(img)
     }
 
+    /// 自分の画像の弾。大きくしてもぼやけないよう、2倍(24pt)で作る(表示の大きさは GameScene が決める)
+    static func customBullet(_ src: UIImage) -> SKTexture {
+        let size = CGSize(width: 24, height: 24)
+        return texture(image(size: size) { _ in src.draw(in: CGRect(origin: .zero, size: size)) })
+    }
+
     static func bossTexture(look: Int, size: Int, flash: Bool) -> SKTexture { texture(EnemyArt.bossImage(look: look, size: size, flash: flash)) }
     static func mookTexture(look: Int, size: Int) -> SKTexture { texture(EnemyArt.mookImage(look: look, size: size)) }
 

@@ -73,14 +73,20 @@ final class CosmeticsStore: ObservableObject {
 
     /// 選んだ画像を保存する(使うかどうかは、ステージごとに、作る人が決める)
     @discardableResult
-    func setCustomImage(_ image: UIImage, for slot: CustomSlot) -> Bool {
-        guard ownership.hasCustomImages, CustomImageStore.save(image, for: slot) else { return false }
+    func setCustomImage(_ image: UIImage, for slot: CustomSlot, color: Int? = nil) -> Bool {
+        guard ownership.hasCustomImages, CustomImageStore.save(image, for: slot, color: color) else { return false }
         customImageRevision += 1
         return true
     }
 
-    func removeCustomImage(_ slot: CustomSlot) {
-        CustomImageStore.remove(slot)
+    func removeCustomImage(_ slot: CustomSlot, color: Int? = nil) {
+        CustomImageStore.remove(slot, color: color)
+        customImageRevision += 1
+    }
+
+    /// 弾の画像の大きさ(見た目だけ)
+    func setCustomBulletSize(_ percent: Int, color: Int?) {
+        CustomImageStore.setBulletSize(percent, name: CustomImageStore.name(.bullet, color: color))
         customImageRevision += 1
     }
 
@@ -117,7 +123,7 @@ final class CosmeticsStore: ObservableObject {
         }
         if ownership.hasCustomImages {
             l.customBoss = customs.boss && CustomImageStore.exists(.boss)
-            l.customBullet = customs.bullet && CustomImageStore.exists(.bullet)
+            l.customBullet = customs.bullet && CustomImageStore.hasAnyBullet
             l.customShip = customs.ship && CustomImageStore.exists(.ship)
         }
         return l

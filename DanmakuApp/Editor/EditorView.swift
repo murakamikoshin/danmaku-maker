@@ -93,7 +93,9 @@ struct EditorView: View {
                                 GamePanel(title: "editor.section.phases", tint: GameStyle.pinkColor) {
                                     BossPhaseControls(phases: $model.draft.phases, info: $model.draft.phaseInfo, byTime: model.draft.mode == .damage,
                                                       showNames: advanced, onCountChange: { model.draft.setPhaseCount($0) },
-                                                      moves: $model.draft.pm, baseMove: model.draft.bossMove)
+                                                      moves: $model.draft.pm, baseMove: model.draft.bossMove,
+                                                      holds: model.draft.mode == .boss ? $model.draft.pd : nil,
+                                                      limit: model.draft.duration)
                                 }
                             }
                         }
@@ -1123,7 +1125,8 @@ private struct CustomLookPanel: View {
             Text("editor.custom.note").font(.caption).foregroundStyle(.secondary)
             if cosmetics.ownership.hasCustomImages {
                 ForEach(CustomSlot.allCases) { slot in
-                    let image = CustomImageStore.load(slot)
+                    // 弾は、色ごとの画像だけを入れている場合もある
+                    let image = slot == .bullet ? CustomImageStore.load(.bullet) ?? Emitter.colorOrder.lazy.compactMap { CustomImageStore.bullet(color: $0)?.image }.first : CustomImageStore.load(slot)
                     HStack(spacing: 12) {
                         ZStack {
                             Circle().fill(Color.white.opacity(0.08))
@@ -1373,7 +1376,8 @@ private struct WaveCard: View {
                                   info: Binding(get: { wave.phaseInfo }, set: { model.draft.waves[i].phaseInfo = $0 }),
                                   showNames: advanced, onCountChange: { model.draft.waves[i].setPhaseCount($0) },
                                   idPrefix: "editor.wave.phases.\(i)",
-                                  moves: Binding(get: { wave.pm }, set: { model.draft.waves[i].pm = $0 }), baseMove: wave.bossMove)
+                                  moves: Binding(get: { wave.pm }, set: { model.draft.waves[i].pm = $0 }), baseMove: wave.bossMove,
+                                  holds: Binding(get: { wave.pd }, set: { model.draft.waves[i].pd = $0 }), limit: wave.duration)
                 OneUpPicker(oneUp: Binding(get: { wave.oneUp }, set: { model.draft.waves[i].oneUp = $0 }),
                             isLast: i == model.draft.waves.count - 1, idPrefix: "editor.wave.oneup.\(i)")
                 if advanced {

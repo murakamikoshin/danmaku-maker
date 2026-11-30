@@ -18,6 +18,10 @@ struct BossPhaseControls: View {
     /// 段階ごとのボスの動き(1.5.1)と、段階1の動き(ボスの動きの欄で選んだもの)。nil の欄は出さない
     var moves: Binding<[Int]?>? = nil
     var baseMove = 0
+    /// 耐久の段階(1.5.2)の秒数。nil の欄は出さない(ダメージ勝負は、時間で段階が進むので使わない)
+    var holds: Binding<[Int]?>? = nil
+    /// 制限時間(秒。0 は無制限)。耐久の合計が届いていたら、クリアできないと知らせる
+    var limit = 0
 
     private var count: Int { phases ?? 3 }
 
@@ -36,6 +40,9 @@ struct BossPhaseControls: View {
             }
             if showNames, count >= 2, let moves {
                 PhaseMovePicker(moves: moves, baseMove: baseMove, count: count, idPrefix: "\(idPrefix).move")
+            }
+            if showNames, count >= 2, let holds {
+                PhaseHoldPicker(holds: holds, count: count, limit: limit, idPrefix: "\(idPrefix).hold")
             }
             if showNames {
                 Text("editor.phases.names").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
@@ -190,5 +197,52 @@ struct PhaseMovePicker: View {
         list[0] = baseMove
         list[i] = m
         moves = list.allSatisfy { $0 == baseMove } ? nil : list
+    }
+}
+
+/// 耐久の段階(1.5.2)。決めた秒数を耐えるまで、次の段階へ進まない。その間、ボスに攻撃は効かない
+struct PhaseHoldPicker: View {
+    @Binding var holds: [Int]?
+    var count: Int
+    var limit: Int
+    var idPrefix = "editor.phases.hold"
+
+    private func value(_ i: Int) -> Int {
+        guard let h = holds, i < h.count else { return 0 }
+        return h[i]
+    }
+    private var total: Int { (0..<count).reduce(0) { $0 + value($1) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("editor.phases.hold").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
+            ForEach(0..<count, id: \.self) { i in
+                SliderRow(label: LocalizedStringKey(phaseName(i)), value: Binding(get: { Double(value(i)) }, set: { set(i, Int($0)) }),
+                          range: 0...Double(Wave.holdRange.upperBound), step: 1,
+                          nudge: { d in gameStep(i, d) }) { $0 < 1 ? L("editor.phases.hold.off") : "\(Int($0))\(L("unit.s"))" }
+                    .accessibilityIdentifier("\(idPrefix).\(i)")
+            }
+            if limit > 0 && total >= limit {
+                Label("editor.phases.hold.toolong", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(GameStyle.pinkColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("editor.phases.hold.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func phaseName(_ i: Int) -> String { String(format: L("play.phase"), i + 1) }
+
+    /// − / +: 0(ふつう)の次は、いちばん短い秒数
+    private func gameStep(_ i: Int, _ d: Int) {
+        let v = value(i), lo = Wave.holdRange.lowerBound
+        if v == 0 { if d > 0 { set(i, lo) } } else { set(i, v + d < lo ? 0 : v + d) }
+    }
+
+    /// 段階 i(0 から)の秒数を決める。短すぎる値は、0 かいちばん短い秒数にそろえる。全部 0 なら nil に戻す
+    private func set(_ i: Int, _ v: Int) {
+        let lo = Wave.holdRange.lowerBound
+        var list = (0..<count).map { value($0) }
+        list[i] = v <= 1 ? 0 : min(max(v, lo), Wave.holdRange.upperBound)
+        holds = list.allSatisfy { $0 == 0 } ? nil : list
     }
 }
