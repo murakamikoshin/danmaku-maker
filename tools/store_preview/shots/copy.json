@@ -1,0 +1,362 @@
+{
+ "ja": {
+  "h1": [
+   "あなたの弾幕を、",
+   "世界が遊ぶ。"
+  ],
+  "sub": "弾幕ステージを作って、投稿して、遊ぶ",
+  "m": [
+   "弾幕は、",
+   "自分で作れる。"
+  ],
+  "mb": "パターン・色・速さを選ぶだけ",
+  "bu": [
+   "弾幕パターン",
+   "100",
+   "種",
+   "以上!"
+  ],
+  "w": [
+   "みんなが作った",
+   "弾幕に挑め!"
+  ],
+  "wb": "世界中のステージを遊べる",
+  "n1": "無理ゲーなし!",
+  "n2": "公開されるのは、作者がクリアしたステージだけ",
+  "p": [
+   "指ひとつで、",
+   "避けきれ!"
+  ],
+  "pb": "ドラッグだけのかんたん操作",
+  "b": [
+   "個性派ボスを",
+   "呼び出せ!"
+  ],
+  "bb": "それぞれ専用の技と「覚醒」",
+  "aw": "覚醒"
+ },
+ "en": {
+  "h1": [
+   "Your bullet hell,",
+   "played by the world."
+  ],
+  "sub": "Build stages, publish them, play them",
+  "m": [
+   "Build your own",
+   "bullet hell."
+  ],
+  "mb": "Just pick a pattern, color and speed",
+  "bu": [
+   "Over",
+   "100",
+   "",
+   "patterns!"
+  ],
+  "w": [
+   "Take on stages",
+   "made by players!"
+  ],
+  "wb": "Play stages from around the world",
+  "n1": "No impossible stages!",
+  "n2": "Only stages their creator has cleared get published",
+  "p": [
+   "Dodge it all",
+   "with one finger!"
+  ],
+  "pb": "Just drag. That's it.",
+  "b": [
+   "Summon",
+   "unique bosses!"
+  ],
+  "bb": "Each with its own moves and an Awakening",
+  "aw": "Awaken"
+ },
+ "es": {
+  "h1": [
+   "Tu bullet hell,",
+   "lo juega el mundo."
+  ],
+  "sub": "Crea niveles, publícalos y juégalos",
+  "m": [
+   "Crea tu propio",
+   "bullet hell."
+  ],
+  "mb": "Solo elige patrón, color y velocidad",
+  "bu": [
+   "Más de",
+   "100",
+   "",
+   "patrones"
+  ],
+  "w": [
+   "¡Enfréntate a niveles",
+   "de otros jugadores!"
+  ],
+  "wb": "Juega niveles de todo el mundo",
+  "n1": "¡Sin niveles imposibles!",
+  "n2": "Solo se publican niveles que su creador ha superado",
+  "p": [
+   "¡Esquívalo todo",
+   "con un dedo!"
+  ],
+  "pb": "Solo arrastra, nada más",
+  "b": [
+   "¡Invoca jefes",
+   "únicos!"
+  ],
+  "bb": "Cada uno con sus ataques y su Despertar",
+  "aw": "Despertar"
+ },
+ "de": {
+  "h1": [
+   "Deine Level,",
+   "die Welt spielt sie."
+  ],
+  "sub": "Level bauen, veröffentlichen, spielen",
+  "m": [
+   "Bau deine eigene",
+   "Bullet Hell."
+  ],
+  "mb": "Einfach Muster, Farbe und Tempo wählen",
+  "bu": [
+   "Über",
+   "100",
+   "",
+   "Muster"
+  ],
+  "w": [
+   "Stell dich Leveln",
+   "anderer Spieler!"
+  ],
+  "wb": "Spiele Level aus aller Welt",
+  "n1": "Keine unmöglichen Level!",
+  "n2": "Veröffentlicht wird nur, was der Ersteller selbst geschafft hat",
+  "p": [
+   "Weich allem aus –",
+   "mit einem Finger!"
+  ],
+  "pb": "Einfach ziehen, das ist alles",
+  "b": [
+   "Beschwöre",
+   "einzigartige Bosse!"
+  ],
+  "bb": "Jeder mit eigenen Angriffen und Erwachen",
+  "aw": "Erwacht"
+ },
+ "fr": {
+  "h1": [
+   "Ton bullet hell,",
+   "le monde y joue."
+  ],
+  "sub": "Crée des niveaux, publie-les, joue",
+  "m": [
+   "Crée ton propre",
+   "bullet hell."
+  ],
+  "mb": "Choisis un motif, une couleur, une vitesse",
+  "bu": [
+   "Plus de",
+   "100",
+   "",
+   "motifs"
+  ],
+  "w": [
+   "Affronte les niveaux",
+   "des autres joueurs !"
+  ],
+  "wb": "Joue à des niveaux du monde entier",
+  "n1": "Aucun niveau impossible !",
+  "n2": "Seuls les niveaux terminés par leur créateur sont publiés",
+  "p": [
+   "Esquive tout",
+   "d'un seul doigt !"
+  ],
+  "pb": "Fais glisser, c'est tout",
+  "b": [
+   "Invoque des boss",
+   "uniques !"
+  ],
+  "bb": "Chacun a ses attaques et son Éveil",
+  "aw": "Éveil"
+ },
+ "pt-BR": {
+  "h1": [
+   "Seu bullet hell,",
+   "o mundo joga."
+  ],
+  "sub": "Crie fases, publique e jogue",
+  "m": [
+   "Crie seu próprio",
+   "bullet hell."
+  ],
+  "mb": "É só escolher padrão, cor e velocidade",
+  "bu": [
+   "Mais de",
+   "100",
+   "",
+   "padrões"
+  ],
+  "w": [
+   "Encare as fases",
+   "de outros jogadores!"
+  ],
+  "wb": "Jogue fases do mundo todo",
+  "n1": "Nada de fase impossível!",
+  "n2": "Só são publicadas fases que o criador zerou",
+  "p": [
+   "Desvie de tudo",
+   "com um dedo só!"
+  ],
+  "pb": "É só arrastar",
+  "b": [
+   "Invoque chefes",
+   "únicos!"
+  ],
+  "bb": "Cada um com seus golpes e um Despertar",
+  "aw": "Despertar"
+ },
+ "ru": {
+  "h1": [
+   "Твой буллет-хелл —",
+   "играет весь мир."
+  ],
+  "sub": "Создавай уровни, публикуй и играй",
+  "m": [
+   "Создай свой",
+   "буллет-хелл."
+  ],
+  "mb": "Выбери узор, цвет и скорость",
+  "bu": [
+   "Более",
+   "100",
+   "",
+   "узоров"
+  ],
+  "w": [
+   "Брось вызов уровням",
+   "других игроков!"
+  ],
+  "wb": "Играй в уровни со всего мира",
+  "n1": "Без непроходимых уровней!",
+  "n2": "Публикуются только уровни, пройденные автором",
+  "p": [
+   "Уклоняйся",
+   "одним пальцем!"
+  ],
+  "pb": "Просто веди пальцем",
+  "b": [
+   "Призывай",
+   "уникальных боссов!"
+  ],
+  "bb": "У каждого свои атаки и Пробуждение",
+  "aw": "Пробуждение"
+ },
+ "ko": {
+  "h1": [
+   "당신의 탄막을,",
+   "세계가 플레이한다."
+  ],
+  "sub": "탄막 스테이지를 만들고, 올리고, 즐기자",
+  "m": [
+   "탄막은,",
+   "직접 만들 수 있다."
+  ],
+  "mb": "패턴·색·속도만 고르면 끝",
+  "bu": [
+   "탄막 패턴",
+   "100",
+   "종",
+   "이상!"
+  ],
+  "w": [
+   "모두가 만든",
+   "탄막에 도전하라!"
+  ],
+  "wb": "전 세계의 스테이지를 플레이",
+  "n1": "깰 수 없는 스테이지는 없다!",
+  "n2": "제작자가 클리어한 스테이지만 공개됩니다",
+  "p": [
+   "손가락 하나로",
+   "피해라!"
+  ],
+  "pb": "드래그만 하면 되는 쉬운 조작",
+  "b": [
+   "개성파 보스를",
+   "소환하라!"
+  ],
+  "bb": "각자 전용 기술과 「각성」",
+  "aw": "각성"
+ },
+ "zh-Hans": {
+  "h1": [
+   "你的弹幕，",
+   "全世界来玩。"
+  ],
+  "sub": "制作弹幕关卡，投稿，畅玩",
+  "m": [
+   "弹幕，",
+   "可以自己做。"
+  ],
+  "mb": "只需选择样式、颜色和速度",
+  "bu": [
+   "弹幕样式",
+   "100",
+   "种",
+   "以上！"
+  ],
+  "w": [
+   "挑战大家",
+   "制作的弹幕！"
+  ],
+  "wb": "畅玩来自全世界的关卡",
+  "n1": "没有无解关卡！",
+  "n2": "只有作者亲自通关的关卡才会公开",
+  "p": [
+   "一根手指，",
+   "全部躲开！"
+  ],
+  "pb": "只需拖动的简单操作",
+  "b": [
+   "召唤",
+   "个性Boss！"
+  ],
+  "bb": "各有专属招式与「觉醒」",
+  "aw": "觉醒"
+ },
+ "zh-Hant": {
+  "h1": [
+   "你的彈幕，",
+   "全世界來玩。"
+  ],
+  "sub": "製作彈幕關卡，投稿，暢玩",
+  "m": [
+   "彈幕，",
+   "可以自己做。"
+  ],
+  "mb": "只需選擇樣式、顏色和速度",
+  "bu": [
+   "彈幕樣式",
+   "100",
+   "種",
+   "以上！"
+  ],
+  "w": [
+   "挑戰大家",
+   "製作的彈幕！"
+  ],
+  "wb": "暢玩來自全世界的關卡",
+  "n1": "沒有無解關卡！",
+  "n2": "只有作者親自通關的關卡才會公開",
+  "p": [
+   "一根手指，",
+   "全部躲開！"
+  ],
+  "pb": "只需拖動的簡單操作",
+  "b": [
+   "召喚",
+   "個性Boss！"
+  ],
+  "bb": "各有專屬招式與「覺醒」",
+  "aw": "覺醒"
+ }
+}

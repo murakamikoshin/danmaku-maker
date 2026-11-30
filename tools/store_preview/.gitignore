@@ -1,0 +1,6 @@
+play/out/
+shots/out/
+sim/.src/
+sim/fullsim.cjs
+sim/world_popular.json
+sim/node_modules/

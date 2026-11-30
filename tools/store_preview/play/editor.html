@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>エディタの再現</title>
+<style>
+/* アプリの EditorView + EmitterCard(かんたん・耐えきる・発射台1つ)を、コードの数値どおりに組んだもの。テーマ: アーケード。1px = 1pt */
+@font-face{font-family:"Dela";src:url("../../../DanmakuApp/Resources/Fonts/DelaGothicOne-Regular.ttf")}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:430px;height:932px;overflow:hidden;background:#0A0818;color:#EFEAFF;font-family:"Noto Sans CJK JP",sans-serif;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}.disp{font-family:"Dela","Noto Sans CJK JP";font-weight:400}.sec{color:rgba(235,235,245,.6)}
+#status{position:absolute;left:0;top:0}
+.px{position:relative}.px>.bg{position:absolute;inset:0}.px>.in{position:absolute}.px>.ct{position:relative}
+#head{position:absolute;left:16px;right:16px;top:67px;height:38px;display:flex;align-items:center;gap:10px}
+#head .ttl{font-size:19px;line-height:27.5px;white-space:nowrap}
+#head .rv{display:flex;align-items:center;gap:4px;font-size:11px;font-weight:900;color:#FFD23F;opacity:.35;white-space:nowrap}
+#head .sv{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:700;color:#7CF29C;white-space:nowrap}
+#scroll{position:absolute;left:16px;top:111px;width:398px}
+.pv{margin:4px 0}.pv .ct{padding:6px;display:flex;justify-content:center}
+.card{margin-top:14px}.card>.ct{padding:14px;display:flex;flex-direction:column;gap:14px}
+.hrow{display:flex;align-items:center;height:44px}.hrow .nm{font-size:14px;line-height:20.3px;color:#FFD23F;margin-left:8px}
+.lab{font-size:12px;font-weight:700;line-height:14.5px}
+.blk{display:flex;flex-direction:column;gap:6px}
+.pchip .ct{display:flex;align-items:center;gap:4px;padding:5px 10px;font-size:13px;font-weight:900;line-height:15.5px}
+.sw{display:flex;gap:10px;height:30px;align-items:center}
+.sw i{display:block;width:30px;height:30px;border-radius:50%;position:relative}.sw i::after{content:"";position:absolute;left:8px;top:8px;width:14px;height:14px;border-radius:50%;background:#fff}
+.sw i.on{transform:scale(1.15)}.sw i.on::before{content:"";position:absolute;inset:-5.25px;border-radius:50%;border:2.5px solid #fff}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chip .ct{font-size:13px;font-weight:900;line-height:15.5px;padding:8px 13px;text-align:center;color:rgba(239,234,255,.85);white-space:nowrap}.chip.on .ct{color:#0A0818}
+.srow{display:flex;align-items:center;gap:6px;height:30px}
+.srow .l{width:72px;display:flex;flex-direction:column;gap:2px}
+.srow .rs{display:flex;align-items:center;gap:3px;font-size:9px;font-weight:900;color:#5CE1E6;line-height:11px;padding:2px 0}
+.sl{flex:1;height:30px;position:relative}
+.sl .tr{position:absolute;left:12px;right:12px;top:11px;height:8px;background:#231F4A}
+.sl .fl{position:absolute;left:12px;top:11px;height:8px;background:#FFD23F}
+.kn{position:absolute;top:3px;width:24px;height:24px}
+.vb{display:flex;align-items:center;gap:2px}
+.nb{width:24px;height:26px}.nb .ct{width:24px;height:26px;display:grid;place-items:center}
+.val{width:58px}.val .ct{font-family:"DejaVu Sans Mono";font-weight:700;font-size:12px;line-height:14.5px;padding:4px;text-align:center;color:#EFEAFF}
+.mrow{display:flex;align-items:center;gap:8px;height:30px;font-size:14px;font-weight:900}
+#homebar{position:absolute;left:148px;top:919px;width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+#fadeb{position:absolute;left:0;top:898px;width:430px;height:34px;background:#0A0818}
+</style></head><body>
+<canvas id="status" width="1290" height="177" style="width:430px;height:59px"></canvas>
+<div id="head"></div><div id="scroll"></div><div id="fadeb"></div><div id="homebar"></div>
+<script src="strings_ed.js"></script><script src="ui.js"></script>
+<script>
+const q=new URLSearchParams(location.search);const LANG=q.get('lang')||'ja';const T=k=>(window.STRE[LANG]&&window.STRE[LANG][k])||window.STRE.en[k]||k;
+const CJKF={ko:'Noto Sans CJK KR','zh-Hans':'Noto Sans CJK SC','zh-Hant':'Noto Sans CJK TC'}[LANG];
+if(CJKF){const st=document.createElement('style');st.textContent=`html,body{font-family:"${CJKF}",sans-serif}.disp{font-family:"${CJKF}";font-weight:900}`;document.head.appendChild(st)} // 韓国語・中国語は、アプリと同じく見出しも標準の太字
+const BUL=['#FF6B9D','#5CE1E6','#FFD166','#B28DFF','#7CF29C','#2A1838','#FFFFFF'];
+drawStatus();
+// 発射台の設定(放射。間隔と弾数だけ、初期値 1.00s・16 から変えた状態)
+const E={k:3,x:0.5,y:0.2,i:0.5,c:24,v:2,r:6,a:0,sz:100};
+const I={ // SF Symbols の代わりに描いた、近い形のアイコン
+ x:`<svg width="14" height="14" viewBox="0 0 14 14"><path d="M2.2 2.2l9.6 9.6M11.8 2.2l-9.6 9.6" stroke="#EFEAFF" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+ undo:(c,s=12)=>`<svg width="${s}" height="${s}" viewBox="0 0 12 12"><path d="M4.4 1.6 1.6 4.4l2.8 2.8M1.9 4.4h5.3a3 3 0 0 1 0 6H4.6" fill="none" stroke="${c}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ cloud:`<svg width="15" height="11" viewBox="0 0 15 11"><path d="M4 10.3a3.3 3.3 0 0 1-.5-6.6A4.2 4.2 0 0 1 11.600 4a3.2 3.2 0 0 1-.3 6.300Z" fill="#7CF29C"/><path d="M5.3 6.300 6.900 7.900 9.800 5" fill="none" stroke="#0A0818" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ up:`<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="10" fill="rgba(239,234,255,.6)"/><path d="M6.600 12.800 11 8.400l4.400 4.400" fill="none" stroke="#16132E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ dots:`<svg width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="10" fill="rgba(239,234,255,.6)"/><circle cx="6.300" cy="11" r="1.500" fill="#16132E"/><circle cx="11" cy="11" r="1.500" fill="#16132E"/><circle cx="15.700" cy="11" r="1.500" fill="#16132E"/></svg>`,
+ chev:`<svg width="11" height="7" viewBox="0 0 12 8"><path d="M1.500 1.500 6 6l4.500-4.500" fill="none" stroke="rgba(235,235,245,.6)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ minus:`<svg width="11" height="11" viewBox="0 0 11 11"><path d="M1.500 5.500h8" stroke="#EFEAFF" stroke-width="2" stroke-linecap="round"/></svg>`,
+ plus:`<svg width="11" height="11" viewBox="0 0 11 11"><path d="M1.500 5.500h8M5.500 1.500v8" stroke="#EFEAFF" stroke-width="2" stroke-linecap="round"/></svg>`,
+ mirror:`<svg width="19" height="13" viewBox="0 0 19 13"><path d="M7.700 11.500H1.300L7.700 2.500ZM11.300 11.500h6.400L11.300 2.500Z" fill="none" stroke="#FF6B9D" stroke-width="1.500" stroke-linejoin="round"/><path d="M6.500 1.300h6M7.800 .2 6.500 1.300l1.300 1.100M11.200 .2l1.300 1.100-1.300 1.100" fill="none" stroke="#FF6B9D" stroke-width="1" stroke-linecap="round"/></svg>`};
+// 見出し
+{const h=document.getElementById('head');const b=panel(h,'',10,'#231F4A','#35306A',2);b.e.style.cssText='width:38px;height:38px;flex:none';b.ct.style.cssText='width:38px;height:38px;display:grid;place-items:center';b.ct.innerHTML=I.x;
+ el('div','ttl disp',h,T('editor.title'));el('div','',h).style.flex='1';
+ el('div','rv',h,I.undo('#FFD23F')+T('editor.revert'));el('div','sv',h,I.cloud+T('editor.autosaved'))}
+const S=document.getElementById('scroll');
+// 上に固定される見本(EmitterPreview。360×330 の枠に、この発射台だけを実際の計算で撃たせたもの)
+{const p=panel(S,'pv',14,'#0A0818','#35306A',1);const cv=el('canvas','',p.ct);const W=218.18,H=200;cv.width=Math.round(W*3);cv.height=H*3;cv.style.cssText=`width:${W}px;height:${H}px;display:block;clip-path:${stair(W,H,10)}`;
+ const c=cv.getContext('2d');const s=W/360*3;c.scale(s,s);c.fillStyle='#0A0818';c.fillRect(0,0,360,330);
+ // 自機
+ c.save();c.translate(180-10,290-12);c.fillStyle='#5CE1E6';c.beginPath();c.moveTo(10,1);c.lineTo(18,20);c.lineTo(10,16);c.lineTo(2,20);c.closePath();c.fill();c.fillStyle='#fff';c.beginPath();c.arc(10,12,2.5,0,7);c.fill();c.restore();
+ // 弾: 放射(Simulation.emitCore の .ring と同じ式)。撃ち始めてから 4.2 秒の瞬間
+ const Tm=4.2,sp=E.v*60,cx=E.x*360,cy=E.y*540,d=12*E.sz/100;
+ for(let k=0;k*E.i<=Tm;k++){const age=Tm-k*E.i;for(let j=0;j<E.c;j++){const a=j*2*Math.PI/E.c+k*E.r*Math.PI/180+E.a*Math.PI/180;const x=cx+Math.cos(a)*sp*age,y=cy+Math.sin(a)*sp*age;if(x<-8||x>368||y<-8||y>338)continue;
+   c.fillStyle=BUL[E.k];c.beginPath();c.arc(x,y,d/2,0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(x,y,d/4,0,7);c.fill()}}}
+// 発射台のカード
+const card=panel(S,'card',18,'#16132E','#35306A',1);const C=card.ct;
+{const r=el('div','hrow',C);r.innerHTML=`<svg width="22" height="22"><circle cx="11" cy="11" r="11" fill="${BUL[E.k]}"/><circle cx="11" cy="11" r="4.500" fill="#fff"/></svg><span class="nm disp">${T('editor.emitter').replace(/%(lld|d)/,1)}</span><span style="flex:1"></span><span style="width:44px;height:44px;display:grid;place-items:center">${I.up}</span><span style="width:44px;height:44px;display:grid;place-items:center">${I.dots}</span>`}
+{const r=el('div','',C);r.style.cssText='display:flex;align-items:center';el('div','lab sec',r,T('editor.pattern'));el('div','',r).style.flex='1';const p=panel(r,'pchip',8,'#231F4A');p.ct.innerHTML=`<span>${T('pattern.ring')}</span>`+I.chev}
+{const b=el('div','blk',C);el('div','lab sec',b,T('editor.color.label'));const s=el('div','sw',b);BUL.forEach((c,j)=>{const i=el('i',j===E.k?'on':'',s);i.style.background=c;if(j===5)i.style.boxShadow='inset 0 0 0 2px rgba(217,217,217,.9)'})}
+{const b=el('div','blk',C);el('div','lab sec',b,T('editor.shape.label'));const g=el('div','chips',b);['auto','hook','round','bar'].forEach((k,i)=>{const p=panel(g,'chip'+(i===0?' on':''),8,i===0?'#FFD23F':'#231F4A');p.ct.textContent=T('editor.shape.'+k)})}
+function srow(key,frac,val,nudge,reset){const r=el('div','srow',C);const l=el('div','l',r);el('div','lab sec',l,T(key));if(reset)el('div','rs',l,I.undo('#5CE1E6',9)+T('editor.reset.one'));
+ const s=el('div','sl',r);el('div','tr',s);const f=el('div','fl',s);pending.push(()=>{const w=s.offsetWidth-24;f.style.width=(w*frac)+'px';const k=el('div','kn',s);k.style.left=(w*frac)+'px';
+   k.innerHTML=`<div class="abs" style="left:0;top:3px;width:24px;height:24px;background:rgba(0,0,0,.5);clip-path:${stair(24,24,8)}"></div><div class="abs" style="left:0;top:0;width:24px;height:24px;background:#fff;clip-path:${stair(24,24,8)}"></div><div class="abs" style="left:9px;top:9px;width:6px;height:6px;background:#0A0818"></div>`});
+ const v=el('div','vb',r);const nb=ic=>{if(!nudge){el('div','nb',v);return}const p=panel(v,'nb',7,'#231F4A');p.ct.innerHTML=ic};nb(I.minus);const b=panel(v,'val',8,'#231F4A');b.ct.textContent=val;nb(I.plus)}
+srow('editor.x',E.x,Math.round(E.x*100)+'%');
+srow('editor.y',E.y/0.6,Math.round(E.y*100)+'%');
+srow('editor.interval',(Math.round(E.i/0.05)-1)/65,E.i.toFixed(2)+'s',true,true);
+srow('editor.count',(E.c-1)/35,String(E.c),false,true);
+srow('editor.speed',(E.v-1)/4,E.v.toFixed(2));
+srow('editor.rotate',(E.a+180)/360,E.a+'°',true);
+{const r=el('div','mrow',C);r.innerHTML=I.mirror+`<span>${T('editor.mirror')}</span><span style="flex:1"></span>`;const t=panel(r,'',8,'#231F4A','#35306A',2);t.e.style.cssText='width:52px;height:30px;flex:none';
+ pending.push(()=>{const k=el('div','abs',t.e);k.style.cssText=`left:4px;top:4px;width:22px;height:22px;background:#A49DCB;clip-path:${stair(22,22,6)};z-index:4`;const d=el('div','abs',t.e);d.style.cssText='left:12px;top:12px;width:6px;height:6px;background:#231F4A;z-index:5'})}
+srow('editor.size',(E.sz-50)/150,E.sz+'%');
+document.fonts.ready.then(()=>{pending.forEach(f=>f());pending.length=0;document.title='done'});
+</script></body></html>

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>世界のステージ一覧の再現</title>
+<style>
+/* アプリの HomeView(世界のステージ)を、コードの数値どおりに組んだもの。テーマ: アーケード。1px = 1pt(3倍で書き出す) */
+@font-face{font-family:"Dela";src:url("../../../DanmakuApp/Resources/Fonts/DelaGothicOne-Regular.ttf")}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:430px;height:932px;overflow:hidden;background:#0A0818;color:#EFEAFF;font-family:"Noto Sans CJK JP",sans-serif;-webkit-font-smoothing:antialiased}
+.abs{position:absolute}
+.disp{font-family:"Dela","Noto Sans CJK JP";font-weight:400}
+.sec{color:rgba(235,235,245,.6)}
+#status{position:absolute;left:0;top:0}
+#header{position:absolute;left:16px;top:67px}
+.dots{display:flex;gap:5px;height:9px}.dots i{width:9px;height:9px;border-radius:50%;position:relative;display:block}.dots i::after{content:"";position:absolute;left:2.5px;top:2.5px;width:4px;height:4px;border-radius:50%;background:#fff}
+.logo{position:relative;font-size:26px;line-height:37.6px;margin-top:3px;color:#FFD23F;white-space:nowrap}
+.logo::before{content:attr(data-t);position:absolute;left:0;top:2.6px;color:#9A4A12;z-index:-1}
+#scroll{position:absolute;left:0;top:125px;width:430px;height:712px;overflow:hidden}
+#content{padding:6px 16px 24px;display:flex;flex-direction:column;gap:14px}
+.px{position:relative}.px>.bg{position:absolute;inset:0}.px>.in{position:absolute}.px>.ct{position:relative}
+.tabs .ct{display:flex;gap:4px;padding:4px}
+.tab{flex:1;text-align:center;font-size:13px;line-height:18.8px;padding:9px 4px;color:#A49DCB;white-space:nowrap;position:relative}
+.tab.on{color:#0A0818}
+.filter .ct{display:flex;align-items:center;gap:8px;padding:10px 14px;font-size:14px;line-height:20.3px}
+.filter .act{font-size:12px;font-weight:700;color:#FFD23F}
+.slabel{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:900;line-height:16px;color:rgba(239,234,255,.8)}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.chip .ct{font-size:13px;font-weight:900;line-height:15.5px;padding:8px 13px;text-align:center;color:rgba(239,234,255,.85);white-space:nowrap}
+.chip.on .ct{color:#0A0818}
+.rows{display:flex;flex-direction:column;gap:10px}
+.row{margin-bottom:3px}
+.row .ct{display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px}
+.row .band{position:absolute;left:0;top:0;bottom:0;width:6px}
+.row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.row .ttl{font-size:16px;font-weight:900;line-height:19px;white-space:nowrap;overflow:hidden}
+.row .l2{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;line-height:13px;white-space:nowrap;overflow:hidden}.row .l2>span{overflow:hidden;text-overflow:ellipsis;min-width:0}.row .l2 .badge{flex:none}.row .ttl{text-overflow:ellipsis}
+.badge .ct{font-size:10px;font-weight:900;line-height:12px;padding:2px 7px;color:#0A0818}
+.row .l3{display:flex;gap:12px;font-size:11px;font-weight:700;line-height:13px}
+.row .l3 span{display:flex;align-items:center;gap:4px}
+.ring{min-width:48px;display:flex;flex-direction:column;align-items:center;flex:none}.ring .r{position:relative;width:48px;height:48px}.ring .r b{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:900}
+.ring .cap{font-size:9px;font-weight:700;line-height:11px;margin-top:2px;white-space:nowrap}
+#tabbar{position:absolute;left:0;top:837px;width:430px;height:95px;background:#0D0B1F;border-top:2px solid #35306A;display:flex;padding-top:6px}
+#tabbar .t{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative}
+#tabbar .ic{width:36px;height:36px;display:grid;place-items:center;transform:scale(.94);filter:saturate(0);opacity:.7}
+#tabbar .t.on .ic{transform:scale(1.08);filter:none;opacity:1}
+#tabbar .lb{font-size:11px;font-weight:900;line-height:13px;color:rgba(164,157,203,.7)}
+#tabbar .t.on .lb{color:#FFD23F}
+#tabbar .t.on::before{content:"";position:absolute;top:-8px;width:28px;height:4px;background:#FFD23F}
+#homebar{position:absolute;left:148px;top:919px;width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.55)}
+</style></head><body>
+<canvas id="status" width="1290" height="177" style="width:430px;height:59px"></canvas>
+<div id="header"><div class="dots"></div><div class="logo disp"></div></div>
+<div id="scroll"><div id="content"></div></div>
+<div id="tabbar"></div><div id="homebar"></div>
+<script src="world.js"></script><script src="strings.js"></script>
+<script>
+const q=new URLSearchParams(location.search);const LANG=q.get('lang')||'ja';const T=k=>(window.STR[LANG]&&window.STR[LANG][k])||window.STR.en[k]||k;
+const CJKF={ko:'Noto Sans CJK KR','zh-Hans':'Noto Sans CJK SC','zh-Hant':'Noto Sans CJK TC'}[LANG];
+if(CJKF){const st=document.createElement('style');st.textContent=`html,body{font-family:"${CJKF}",sans-serif}.disp{font-family:"${CJKF}";font-weight:900}`;document.head.appendChild(st)} // 韓国語・中国語は、アプリと同じく見出しも標準の太字
+const BUL=['#FF6B9D','#5CE1E6','#FFD166','#B28DFF','#7CF29C'];
+const SKIN={classic:{c:BUL,bg:'#0A0818',sh:'circle'},sakura:{c:['#FF8FB8','#FFC4DD','#FF5C8A','#FFB38A','#F2E6FF'],bg:'#1A0A14',sh:'circle'},ocean:{c:['#3DD6D0','#5AA9FF','#9FE8FF','#2F6FE0','#7CF2C8'],bg:'#04101F',sh:'bubble'},
+ aurora:{c:['#7CF29C','#B28DFF','#5CE1E6','#E8FF7A','#FF8AE2'],bg:'#07120F',sh:'diamond'},gold:{c:['#FFD54A','#FFB300','#FFF0A0','#FF8F00','#FFE082'],bg:'#1A1405',sh:'star'},
+ neon:{c:['#FF2E93','#00F0FF','#B6FF00','#FF9E00','#9D4DFF'],bg:'#06001A',sh:'diamond'},xmas:{c:['#E83A3A','#3FC46B','#FFD54A','#F4F8FF','#8FD8FF'],bg:'#08141C',sh:'star'},rainbow:{c:['#FF5C5C','#FFB347','#FFF06A','#6CE08A','#6AA8FF'],bg:'#0B0B1E',sh:'circle'}};
+const DARK={classic:'#2A1838',sakura:'#3D1028',ocean:'#0B2238',aurora:'#10261C',gold:'#2E2208',neon:'#1A0A2E',rainbow:'#1C1C2C',xmas:'#2A0C12'};
+const TINT={survive:'#5CE1E6',boss:'#FF6B9D',damage:'#FFD23F',sequence:'#B28DFF'};
+function el(tag,cls,parent,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;if(parent)parent.appendChild(e);return e}
+// PixelRect(アーケード): 2段の階段の角を、多角形で
+function stair(w,h,r,ins=0){const u=r<4?0:Math.min(r>=14?3:(r>=8?2:1.5),Math.min(w,h)/6);const x0=ins,y0=ins,x1=w-ins,y1=h-ins;if(u===0)return `polygon(${x0}px ${y0}px,${x1}px ${y0}px,${x1}px ${y1}px,${x0}px ${y1}px)`;
+  const p=[[x0+2*u,y0],[x1-2*u,y0],[x1-2*u,y0+u],[x1-u,y0+u],[x1-u,y0+2*u],[x1,y0+2*u],[x1,y1-2*u],[x1-u,y1-2*u],[x1-u,y1-u],[x1-2*u,y1-u],[x1-2*u,y1],[x0+2*u,y1],[x0+2*u,y1-u],[x0+u,y1-u],[x0+u,y1-2*u],[x0,y1-2*u],[x0,y0+2*u],[x0+u,y0+2*u],[x0+u,y0+u],[x0+2*u,y0+u]];
+  return 'polygon('+p.map(a=>a[0].toFixed(2)+'px '+a[1].toFixed(2)+'px').join(',')+')'}
+// 板: 塗り + ふち(内側)。shadow は、下にずらした濃い影(hardShadow)
+const pending=[];
+function panel(parent,cls,r,fill,edge,lw,shadow){const e=el('div','px '+(cls||''),parent);const bg=el('div','bg',e);const ct=el('div','ct',e);pending.push(()=>{const w=e.offsetWidth,h=e.offsetHeight;
+  if(shadow){const s=el('div','abs');s.style.cssText=`left:0;top:${shadow}px;width:${w}px;height:${h}px;background:rgba(0,0,0,.55);clip-path:${stair(w,h,r)};z-index:0`;e.insertBefore(s,bg)}
+  bg.style.clipPath=stair(w,h,r);bg.style.background=edge&&lw?edge:fill;bg.style.zIndex=1;ct.style.zIndex=3;
+  if(edge&&lw){const i=el('div','in');i.style.cssText=`left:0;top:0;width:${w}px;height:${h}px;background:${fill};clip-path:${stair(w,h,r,lw)};z-index:2`;e.insertBefore(i,ct);
+    for(const b of e.querySelectorAll(':scope>.band')){b.style.clipPath=stair(w,h,r,lw);b.style.width=w+'px';b.style.background=`linear-gradient(90deg,${b.dataset.c} 6px,transparent 6px)`;b.style.zIndex=2;e.insertBefore(b,ct)}}});return {e,ct}}
+// SF Symbols の代わりに描いた、近い形のアイコン
+const ICON={
+ filter:c=>`<svg width="17" height="17" viewBox="0 0 17 17"><circle cx="8.5" cy="8.5" r="7.6" fill="${c}"/><path d="M4.3 6h8.4M5.8 8.6h5.4M7.3 11.2h2.4" stroke="#16132E" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+ chev:c=>`<svg width="12" height="8" viewBox="0 0 12 8"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ sort:c=>`<svg width="15" height="14" viewBox="0 0 15 14"><path d="M4.2 12V2M1.3 4.8 4.2 1.9l2.9 2.9M10.8 2v10M7.9 9.2l2.9 2.9 2.9-2.9" fill="none" stroke="${c}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+ pad:c=>`<svg width="15" height="11" viewBox="0 0 15 11"><path d="M4.4 1.4h6.2c1.9 0 3 1.6 3.3 4l.3 2.3c.2 1.4-1.5 2.2-2.4 1.1L10.6 7H4.4L3.2 8.8C2.3 9.9.6 9.1.8 7.7l.3-2.3c.3-2.4 1.4-4 3.3-4Z" fill="none" stroke="${c}" stroke-width="1.15"/><path d="M4.6 3.3v2.4M3.4 4.5h2.4" stroke="${c}" stroke-width="1"/><circle cx="10.3" cy="3.8" r=".75" fill="${c}"/><circle cx="11.6" cy="5.1" r=".75" fill="${c}"/></svg>`,
+ flag:c=>`<svg width="12" height="12" viewBox="0 0 12 12"><path d="M1.6 1v10.4" stroke="${c}" stroke-width="1.2" stroke-linecap="round"/><path d="M1.6 1.6h9v5.6h-9z" fill="none" stroke="${c}" stroke-width="1"/><path d="M1.6 1.6h2.25v1.87H1.6zM6.1 1.6h2.25v1.87H6.1zM3.85 3.47H6.1v1.87H3.85zM8.35 3.47h2.25v1.87H8.35zM1.6 5.34h2.25V7.2H1.6zM6.1 5.34h2.25V7.2H6.1z" fill="${c}"/></svg>`,
+ heart:c=>`<svg width="12" height="11" viewBox="0 0 12 11"><path d="M6 9.9C2.6 7.4.9 5.6.9 3.6.9 2.2 2 1.1 3.3 1.1c1.1 0 2.1.6 2.7 1.6.6-1 1.6-1.6 2.7-1.6 1.3 0 2.4 1.1 2.4 2.5 0 2-1.7 3.8-5.1 6.3Z" fill="none" stroke="${c}" stroke-width="1.15" stroke-linejoin="round"/></svg>`,
+ bubble:c=>`<svg width="12" height="11" viewBox="0 0 12 11"><path d="M2.4 1h7.2c.8 0 1.4.6 1.4 1.4v4.2c0 .8-.6 1.4-1.4 1.4H5.3L3 10.1V8h-.6C1.6 8 1 7.4 1 6.6V2.4C1 1.6 1.6 1 2.4 1Z" fill="none" stroke="${c}" stroke-width="1.15" stroke-linejoin="round"/></svg>`};
+// 上の帯
+(function(){const cv=document.getElementById('status'),c=cv.getContext('2d');c.scale(3,3);
+  c.fillStyle='#fff';c.font='600 17px "Noto Sans CJK JP"';c.textBaseline='middle';c.textAlign='center';c.fillText('9:41',78,33);
+  c.fillStyle='#000';c.beginPath();c.roundRect(152,11,126,37,18.5);c.fill();
+  c.fillStyle='#fff';for(let i=0;i<4;i++){c.beginPath();c.roundRect(324+i*5,37-(4+i*2.6),3.2,4+i*2.6,1);c.fill()}
+  c.save();c.translate(357,37);c.strokeStyle='#fff';c.lineCap='round';c.lineWidth=2.1;for(let i=1;i<=2;i++){c.beginPath();c.arc(0,0,i*4.2+0.6,-Math.PI*0.75,-Math.PI*0.25);c.stroke()}c.beginPath();c.arc(0,-0.6,1.7,0,7);c.fill();c.restore();
+  c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=1;c.beginPath();c.roundRect(372.5,26.5,24,12,3.6);c.stroke();c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.roundRect(398,30.5,1.5,4,.8);c.fill();
+  c.fillStyle='#fff';c.beginPath();c.roundRect(374.3,28.3,20.4,8.4,2.2);c.fill()})();
+document.querySelector('.dots').innerHTML=BUL.map(c=>`<i style="background:${c}"></i>`).join('');
+const lg=document.querySelector('.logo');lg.textContent=T('app.title');lg.dataset.t=T('app.title');
+const C=document.getElementById('content');
+// タブ(世界のステージを選択中)
+{const p=panel(C,'tabs',14,'#16132E','#35306A',2);[['home.tab.samples',0],['home.tab.mine',0],['home.tab.world',1]].forEach(([k,on])=>{
+  if(on){const s=panel(p.ct,'',10,'#FFD23F');s.e.style.flex='1';el('div','tab disp on',s.ct,T(k))}else el('div','tab disp',p.ct,T(k))})}
+// 絞り込み(クリア条件=耐えきる で絞り込み中。畳んだ状態)
+{const p=panel(C,'filter',16,'#16132E','#35306A',1);p.ct.innerHTML=ICON.filter('#FFD23F')+`<span class="disp">${T('world.filter.toggle')}</span><span class="act">${T('editor.mode.survive')}</span><span style="flex:1"></span>`+ICON.chev('rgba(239,234,255,.6)')}
+// 並び順
+{const w=el('div','',C);el('div','slabel',w,ICON.sort('rgba(239,234,255,.8)')+T('world.sort.title'));const g=el('div','chips',w);
+ ['popular','new','hard','trending'].forEach((k,i)=>{const p=panel(g,'chip'+(i===0?' on':''),8,i===0?'#FFD23F':'#231F4A');p.ct.textContent=T('world.sort.'+k)})}
+// ステージの行
+function detail(s){let t;if(s.mode==='boss')t=s.durationSec===0?T('detail.boss.unlimited').replace(/%(lld|d)/,s.bossHp||0):T('detail.boss').replace(/%(lld|d)/,s.bossHp||0).replace(/%(lld|d)/,s.durationSec);
+  else if(s.mode==='damage')t=T('detail.damage').replace(/%(lld|d)/,s.durationSec);else if(s.mode==='sequence')t=T('detail.sequence').replace(/%(lld|d)/,s.waves||1).replace(/%(lld|d)/,s.durationSec);else t=T('detail.survive').replace(/%(lld|d)/,s.durationSec);
+  if(s.lifeMode==='hp')t+=' · '+T('detail.life.hp').replace(/%(lld|d)/,s.lifeCount);else if((s.lifeCount||1)>1)t+=' · '+T('detail.life.lives').replace(/%(lld|d)/,s.lifeCount);return t}
+function esc(t){return t.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]))}
+function mini(cv,s){const c=cv.getContext('2d');c.scale(3,3);const sk=SKIN[s.themeBullets]||SKIN.classic,bg=(SKIN[s.themeBackground]||SKIN.classic).bg;c.fillStyle=bg;c.fillRect(0,0,56,56);
+  const k=56/360,cols=sk.c.concat([DARK[s.themeBullets]||DARK.classic,'#FFFFFF']);
+  for(const b of s.bullets){const col=cols[Math.min(Math.max(b.k,0),cols.length-1)];
+    if(b.s===4){const firing=b.age>=1,ft=b.hl>0?b.hl:0.5,len=b.ms>0?b.ms:900;let w,a;if(firing){const f=(b.age-1)/ft;w=(b.r>0?b.r*2:18)*b.sc;a=f>0.75?Math.max(0,(1-f)/0.25):1}else{const p=Math.min(1,b.age);w=1+3*p;a=0.25+0.5*p}
+      c.save();c.globalAlpha=a;c.lineCap='round';c.strokeStyle=col;c.lineWidth=w*k;c.beginPath();c.moveTo(b.x*k,b.y*k);c.lineTo((b.x+b.vx*len)*k,(b.y+b.vy*len)*k);c.stroke();if(firing){c.strokeStyle='#fff';c.lineWidth=w/3*k;c.stroke()}c.restore();continue}
+    if(b.s===8)continue;
+    const r=b.s===6?18:Math.max(6,b.r+4);const rr=Math.max(r*k*1.6*b.sc,1.8);const x=b.x*k,y=b.y*k;c.fillStyle=col;c.beginPath();
+    if(sk.sh==='diamond'){c.moveTo(x,y-rr);c.lineTo(x+rr,y);c.lineTo(x,y+rr);c.lineTo(x-rr,y)}else if(sk.sh==='star'){for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,q=i%2?rr*0.47:rr;c.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q)}}else c.arc(x,y,rr,0,7);
+    c.closePath();c.fill();if(sk.sh!=='bubble'){c.fillStyle='#fff';c.beginPath();c.arc(x,y,rr/2,0,7);c.fill()}}}
+{const R=el('div','rows',C);for(const s of window.WORLD.slice(0,7)){const p=panel(R,'row',16,'#16132E','#35306A',2,3);const b=el('div','band abs',p.e);b.dataset.c=TINT[s.mode];
+  const th=el('div','px',p.ct);th.style.cssText='width:56px;height:56px;flex:none';const cv=el('canvas','',th);cv.width=cv.height=168;cv.style.cssText=`width:56px;height:56px;display:block;clip-path:${stair(56,56,11.76)}`;mini(cv,s);
+  const fr=el('div','abs',th);fr.style.cssText=`inset:0;background:#35306A;clip-path:${stair(56,56,11.76)};z-index:-1`;cv.style.clipPath=stair(56,56,11.76,1);
+  const tx=el('div','tx',p.ct);el('div','ttl',tx,esc(s.name));
+  const l2=el('div','l2 sec',tx);const bd=panel(l2,'badge',5,TINT[s.mode]);bd.ct.textContent=T('badge.'+s.mode);el('span','',l2,esc(detail(s)+' · by '+s.authorName));
+  const c2='rgba(235,235,245,.6)';el('div','l3 sec',tx,`<span>${ICON.pad(c2)}${s.plays}</span><span>${ICON.flag(c2)}${s.clears}</span><span>${ICON.heart(c2)}${s.likes}</span><span>${ICON.bubble(c2)}${s.comments}</span>`);
+  const pc=s.plays>0?Math.round(s.clears/s.plays*100):null;const rg=el('div','ring',p.ct);const L=2*Math.PI*21.5;
+  rg.innerHTML=`<div class="r"><svg width="48" height="48"><circle cx="24" cy="24" r="21.5" fill="none" stroke="#231F4A" stroke-width="5"/>${pc?`<circle cx="24" cy="24" r="21.5" fill="none" stroke="#FFD23F" stroke-width="5" stroke-dasharray="${L*pc/100} ${L}" transform="rotate(-90 24 24)"/>`:''}</svg><b>${pc==null?'—':pc+'%'}</b></div><div class="cap sec">${T('world.clearrate')}</div>`}}
+// 下のタブ
+{const tb=document.getElementById('tabbar');const ship=`<svg width="26" height="31" viewBox="0 0 20 24"><path d="M10 1 18 20 10 16 2 20Z" fill="#5CE1E6"/><circle cx="10" cy="12" r="2.7" fill="#fff"/></svg>`;
+ const card=(c,rot,dx)=>`<div style="position:absolute;left:8px;top:5px;width:20px;height:26px;background:${c};clip-path:${stair(20,26,5)};transform:translateX(${dx}px) rotate(${rot}deg)"></div>`;
+ const swipe=`<div style="position:relative;width:36px;height:36px">${card('#FF6B9D',-8,-3)}${card('#5CE1E6',8,3)}<svg style="position:absolute;left:11px;top:13px" width="14" height="10" viewBox="0 0 14 10"><path d="M2 8 7 3l5 5" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>`;
+ let pts='';for(let i=0;i<12;i++){const a=i*Math.PI/6,r=i%2?14:22;pts+=(24+Math.cos(a)*r).toFixed(2)+','+(24+Math.sin(a)*r).toFixed(2)+' '}
+ const shop=`<svg width="32" height="32" viewBox="0 0 48 48"><path fill-rule="evenodd" fill="#FF6B9D" d="M${pts.trim().split(' ').join('L')}Z M31 24a7 7 0 1 0-14 0a7 7 0 1 0 14 0Z"/></svg>`;
+ let dots='';for(let i=0;i<8;i++){const a=i*Math.PI/4;dots+=`<circle cx="${18+Math.cos(a)*13}" cy="${18+Math.sin(a)*13}" r="4" fill="${BUL[i%5]}"/><circle cx="${18+Math.cos(a)*13}" cy="${18+Math.sin(a)*13}" r="2" fill="#fff"/>`}
+ const set=`<svg width="36" height="36" viewBox="0 0 36 36">${dots}<circle cx="18" cy="18" r="5" fill="#FFD23F"/><circle cx="18" cy="18" r="2.5" fill="#fff"/></svg>`;
+ [['tab.play',ship,1],['tab.swipe',swipe,0],['tab.shop',shop,0],['tab.settings',set,0]].forEach(([k,ic,on])=>{const t=el('div','t'+(on?' on':''),tb);el('div','ic',t,ic);el('div','lb',t,T(k))})}
+document.fonts.ready.then(()=>{pending.forEach(f=>f());document.title='done'});
+</script></body></html>

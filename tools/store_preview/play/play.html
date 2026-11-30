@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>プレイ画面の再現</title>
+<style>
+@font-face{font-family:"Dela";src:url("../../../DanmakuApp/Resources/Fonts/DelaGothicOne-Regular.ttf")}
+html,body{margin:0;background:#0A0818;width:1290px;height:2796px;overflow:hidden}
+canvas{display:block}
+</style></head><body>
+<canvas id="c" width="1290" height="2796"></canvas>
+<script>
+// アプリの PlayView / GameScene / SpriteFactory / BulletArt の描き方を、そのまま移したもの(テーマ: アーケード)。
+// 端末は iPhone 15 Pro Max(430×932pt、3倍)。状態(弾・自機・ボス)は frame.cjs が、アプリと同じ計算で出したもの。
+const q=new URLSearchParams(location.search);const LANG=q.get('lang')||'ja';
+function load(src){return new Promise(r=>{const s=document.createElement('script');s.src=src;s.onload=r;document.head.appendChild(s)})}
+function img(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+const S=3, PT=v=>v*S;const UIF={ko:'Noto Sans CJK KR','zh-Hans':'Noto Sans CJK SC','zh-Hant':'Noto Sans CJK TC'}[LANG]||'Noto Sans CJK JP';
+const BOSS={5:['fallen_angel',136],6:['kitsune',112],7:['ice',112],8:['reaper',112],9:['witch',112],10:['mech',112],11:['puni',136],12:['hire',112],14:['santa',112]};
+const ORIENTED=new Set([0,1,5,7,9,10,11,13,16,18,22,23,27,30,24,31]); // BulletLook.isOriented(Kind の番号)
+const BCOL=['#FF6B9D','#5CE1E6','#FFD166','#B28DFF','#7CF29C','#2A1838','#FFFFFF'];
+function pixelRect(c,x,y,w,h,r){ // PixelRect(アーケード): 2段の階段の角
+  const u=r<4?0:Math.min(r>=14?3:(r>=8?2:1.5),Math.min(w,h)/6);const x1=x+w,y1=y+h;c.beginPath();
+  if(u===0){c.rect(x,y,w,h);return}
+  c.moveTo(x+2*u,y);c.lineTo(x1-2*u,y);c.lineTo(x1-2*u,y+u);c.lineTo(x1-u,y+u);c.lineTo(x1-u,y+2*u);c.lineTo(x1,y+2*u);
+  c.lineTo(x1,y1-2*u);c.lineTo(x1-u,y1-2*u);c.lineTo(x1-u,y1-u);c.lineTo(x1-2*u,y1-u);c.lineTo(x1-2*u,y1);c.lineTo(x+2*u,y1);
+  c.lineTo(x+2*u,y1-u);c.lineTo(x+u,y1-u);c.lineTo(x+u,y1-2*u);c.lineTo(x,y1-2*u);c.lineTo(x,y+2*u);c.lineTo(x+u,y+2*u);c.lineTo(x+u,y+u);c.lineTo(x+2*u,y+u);c.closePath()}
+function panel(c,x,y,w,h,r,fill,edge,lw=2){pixelRect(c,x,y,w,h,r);c.fillStyle=fill;c.fill();c.save();pixelRect(c,x,y,w,h,r);c.clip();c.lineWidth=lw*2;c.strokeStyle=edge;pixelRect(c,x,y,w,h,r);c.stroke();c.restore()}
+function statusBar(c){ // iOS の上の帯(時刻・電波・Wi-Fi・電池)と、ダイナミックアイランド
+  c.fillStyle='#fff';c.font='600 17px "Noto Sans CJK JP"';c.textBaseline='middle';c.textAlign='center';c.fillText('9:41',78,33);
+  c.fillStyle='#000';c.beginPath();c.roundRect(152,11,126,37,18.5);c.fill();
+  c.fillStyle='#fff';for(let i=0;i<4;i++){c.beginPath();c.roundRect(324+i*5,37-(4+i*2.6),3.2,4+i*2.6,1);c.fill()}
+  c.save();c.translate(357,37);c.strokeStyle='#fff';c.lineCap='round';c.lineWidth=2.1;for(let i=1;i<=2;i++){c.beginPath();c.arc(0,0,i*4.2+0.6,-Math.PI*0.75,-Math.PI*0.25);c.stroke()}c.beginPath();c.arc(0,-0.6,1.7,0,7);c.fill();c.restore();
+  c.strokeStyle='rgba(255,255,255,.4)';c.lineWidth=1;c.beginPath();c.roundRect(372.5,26.5,24,12,3.6);c.stroke();c.fillStyle='rgba(255,255,255,.45)';c.beginPath();c.roundRect(398,30.5,1.5,4,.8);c.fill();
+  c.fillStyle='#fff';c.beginPath();c.roundRect(374.3,28.3,20.4,8.4,2.2);c.fill()}
+(async()=>{
+  await load(q.get('f'));await load('bulletart.js');await load('strings.js');await load('stage_names.js');
+  const F=window.FRAME, BA=window.BART, T=window.STR[LANG]||window.STR.en;
+  const cv=document.getElementById('c'),c=cv.getContext('2d');c.scale(S,S);
+  c.fillStyle='#0A0818';c.fillRect(0,0,430,932);
+  statusBar(c);
+  // ── 上の帯(PlayView.topBar)
+  const top=59;
+  panel(c,16,top+8,36,36,10,'#231F4A','#35306A');
+  c.strokeStyle='#EFEAFF';c.lineWidth=2.4;c.lineCap='round';c.beginPath();c.moveTo(29,top+21);c.lineTo(39,top+31);c.moveTo(39,top+21);c.lineTo(29,top+31);c.stroke();
+  const title=(window.SNAMES[F.id]&&window.SNAMES[F.id][LANG])||F.name.en;
+  c.fillStyle='#EFEAFF';c.font='900 16px "'+UIF+'"';c.textAlign='left';c.textBaseline='middle';c.fillText(title,62,top+26.5);
+  const remain=Math.max(0,F.limit-Math.max(0,F.waveT)).toFixed(1);
+  c.font='bold 18px "DejaVu Sans Mono"';const tw=c.measureText(remain).width;const bw=tw+24,bh=31.5,bx=414-bw,by=top+26-bh/2;
+  panel(c,bx,by,bw,bh,8,'#231F4A','#35306A');c.fillStyle='#FFD23F';c.textAlign='center';c.fillText(remain,bx+bw/2,by+bh/2+0.5);
+  // ── ゲーム画面(SpriteView。360×540 を、横幅いっぱいに)
+  const hintH=29.1, fy=111+((932-34-hintH-111)-645)/2, f=430/360;
+  c.save();c.translate(0,fy);c.scale(f,f);c.beginPath();c.rect(0,0,360,540);c.clip();
+  c.fillStyle='#0A0818';c.fillRect(0,0,360,540);
+  c.fillStyle='#3A3270';for(const s of F.stars)c.fillRect(s.x-s.s/2,s.y-s.s/2,s.s,s.s);
+  c.imageSmoothingEnabled=false;
+  // ボス(元の絵の2倍。技の最中は「技中」のコマ)
+  if(F.isBoss&&F.boss&&BOSS[F.look]){const [nm,fw]=BOSS[F.look];const shooting=F.bullets.some(b=>b.age<0.3);
+    const idle=await img(`../../../DanmakuApp/Resources/Bosses/${nm}${F.awakened?'_awakened':''}_idle_sheet.png`);
+    const atk=shooting?await img(`../../../DanmakuApp/Resources/Bosses/${nm}_attack${F.awakened?'_awakened':''}_sheet.png`):null;
+    const sheet=atk||idle;const n=Math.round(sheet.width/fw);const i=atk?Math.floor(F.t/0.1)%n:Math.floor(F.t/(7/60))%n;
+    const vx=30*0.72*Math.cos(Math.max(0,F.waveT)*0.72);
+    c.save();c.translate(F.boss.x,F.boss.y);c.rotate(Math.max(-0.22,Math.min(0.22,vx*0.0018)));c.drawImage(sheet,i*fw,0,fw,112,-fw,-112,fw*2,224);c.restore()}
+  // 自機の弾
+  c.fillStyle='#FFD23F';for(const s of F.shots)c.fillRect(s.x-1.5,s.y-1-5,3,10);
+  // 自機(矢じり。20×24)
+  c.save();c.translate(F.player.x-10,F.player.y-12);c.fillStyle='#5CE1E6';c.beginPath();c.moveTo(10,1);c.lineTo(18,20);c.lineTo(10,16);c.lineTo(2,20);c.closePath();c.fill();c.fillStyle='#fff';c.beginPath();c.arc(10,12,2.5,0,7);c.fill();c.restore();
+  // 弾
+  let skipped=0;
+  for(const b of F.bullets){
+    if(b.s===4||b.s===8){skipped++;continue}
+    if(b.l>=16){const kind=(b.l-16)>>1,aw=(b.l-16)&1;const map=BA.maps[kind],pal=BA.pals[kind][aw]||BA.pals[kind][0];const h=map.length,w=map[0].length;
+      c.save();c.translate(b.x,b.y);if(ORIENTED.has(kind))c.rotate(Math.atan2(b.vy,b.vx)+Math.PI/2);c.scale(b.sc,b.sc);
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){const col=pal[map[j][i]];if(!col)continue;c.fillStyle=col;c.fillRect(i-w/2,j-h/2,1.02,1.02)}
+      c.restore();continue}
+    const d=(b.s===6?36:(b.r>0?Math.max(12,(b.r+4)*2):12))*b.sc, col=BCOL[Math.min(Math.max(b.k,0),BCOL.length-1)];
+    c.fillStyle=col;c.beginPath();c.arc(b.x,b.y,d/2,0,7);c.fill();
+    if(b.k===5){c.strokeStyle='rgba(217,217,217,.9)';c.lineWidth=1.2*d/12;c.beginPath();c.arc(b.x,b.y,d/2*0.9,0,7);c.stroke()}
+    c.fillStyle='#fff';c.beginPath();c.arc(b.x,b.y,d/4,0,7);c.fill()}
+  // 上のバー(ボスは HP、耐えきるは経過)と、段階の区切り
+  c.fillStyle='#332B62';c.fillRect(0,0,360,5);
+  if(F.isBoss){c.fillStyle='#FF6B9D';c.fillRect(0,0,360*Math.max(0,F.hp)/Math.max(1,F.hpMax),5);c.fillStyle='#0A0818';for(let j=1;j<F.phases;j++)c.fillRect(360*j/F.phases-1,0,2,5)}
+  else{c.fillStyle='#FFD23F';c.fillRect(0,0,360*Math.min(1,Math.max(0,F.waveT)/F.limit),5)}
+  c.restore();
+  // ── 下の説明と、ホームの棒
+  c.fillStyle='rgba(235,235,245,.6)';c.font='500 11px "'+UIF+'"';c.textAlign='center';c.textBaseline='middle';c.fillText(T['play.hint'],215,932-34-hintH/2);
+  c.fillStyle='rgba(255,255,255,.55)';c.beginPath();c.roundRect(148,919,134,5,2.5);c.fill();
+  document.title='done'+(skipped?(' skipped='+skipped):'');
+})();
+</script></body></html>
