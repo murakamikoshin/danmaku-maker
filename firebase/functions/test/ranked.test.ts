@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createSim, decodeReplay } from "../src/fullsim.js";
 import { INVASION_MOVES, rankedInvasions, rankedStage, rankedScore, rankedCompare, ratingDelta, rankOf, RANKED_DURATION } from "../src/ranked.js";
-import { encodeReplay, GONE_GRACE_MS, GONE_LAG_MS, MAX_RANKED_REPLAY, opponentGone, queueRowExpired, safeName, SEEDS_PER_WEEK, weekSeeds } from "../src/rankedfns.js";
+import { encodeReplay, GONE_GRACE_MS, GONE_LAG_MS, MAX_RANKED_REPLAY, opponentGone, queueRowExpired, safeName, RANKED_STAGE_VERSION, RANKED_VERSIONS, rankedVersionOf, SEEDS_PER_WEEK, weekSeeds } from "../src/rankedfns.js";
 import { pairKey, PAIR_RATED_PER_DAY } from "../src/abuse.js";
 
 interface Fixture {
@@ -58,6 +58,36 @@ describe("ランク戦: サーバーの計算はアプリ(Swift)と同じ", () =
       const d = decodeReplay(f.replay, 40_000)!;
       expect(d.steps).toBe(f.steps);
       expect(rankedScore(f.seed, d.moves, d.steps)).toEqual({ ticks: f.ticks, grazes: f.grazes });
+    });
+  }
+});
+
+// 1.5.2 までのアプリ(版 2。乱入なし)の照合データ。新しい版を出したあとも、古いアプリと同じ計算のままであること
+const v2: Fixture[] = JSON.parse(readFileSync(new URL("./fixtures/ranked_fixtures_v2.json", import.meta.url), "utf8"));
+describe("弾幕バトル: 古いアプリ(版 2)の計算も残っている", () => {
+  it("受け付ける版は 3 と 2 だけ", () => {
+    expect(RANKED_STAGE_VERSION).toBe(3);
+    expect([...RANKED_VERSIONS].sort()).toEqual([2, 3]);
+    expect([2, 3, 1, 4, "3", undefined, null].map(rankedVersionOf)).toEqual([2, 3, null, null, null, null, null]);
+    expect(v2.length).toBeGreaterThan(0);
+  });
+  it("種は版ごとに別。版 2 の種は、これまでと同じ計算", () => {
+    expect(weekSeeds(2900, "", 2)).not.toEqual(weekSeeds(2900, "", 3));
+    expect(weekSeeds(2900, "", 3)).toEqual(weekSeeds(2900, ""));
+  });
+  it("版 2 には乱入がない", () => {
+    expect(rankedStage(1, 2).emitters.length).toBe(rankedStage(1, 3).emitters.length - 2);
+  });
+  for (const seed of [...new Set(v2.map((f) => f.seed))]) {
+    const f = v2.find((x) => x.seed === seed)!;
+    it(`版 2 の種 ${seed} から同じステージができる`, () => {
+      expect(rankedStage(seed, 2).emitters.map((e) => norm(e as unknown as Record<string, unknown>))).toEqual(f.stage.emitters.map(norm));
+    });
+  }
+  for (const f of v2) {
+    it(`版 2 の種 ${f.seed} 動き${f.style}: 結果が同じ`, () => {
+      const d = decodeReplay(f.replay, 40_000)!;
+      expect(rankedScore(f.seed, d.moves, d.steps, 2)).toEqual({ ticks: f.ticks, grazes: f.grazes });
     });
   }
 });

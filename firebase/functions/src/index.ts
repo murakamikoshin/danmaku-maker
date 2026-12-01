@@ -14,7 +14,8 @@ import { claimFounder as claimFounderFn, countInvitePlays, deviceGateFromEnv, ge
 import { runMonthlyAward, setCrown as setCrownFn, setTitle as setTitleFn } from "./titlesfns.js";
 import { applyPurchaseEvent, buildPool, checkClip, checkMissingClips, getStamina, isMemberToken, refillByAd, submitSwipeRun, swipeRanking as loadSwipeRanking, useDrink, useStamina } from "./swipefns.js";
 import { decodeReplay, isShotType, recentMonth, simulate } from "./fullsim.js";
-import { prepareWeek, RANKED_STAGE_VERSION, rankedBot, rankedClaim, rankedJoin, rankedLeave, rankedStatus, rankedSubmit, sweepRanked } from "./rankedfns.js";
+import type { RankedVersion } from "./ranked.js";
+import { prepareWeek, rankedBot, rankedClaim, rankedJoin, rankedLeave, rankedStatus, rankedSubmit, rankedVersionOf, sweepRanked } from "./rankedfns.js";
 import { renderOgp } from "./ogp.js";
 import { syncLatestVersion } from "./appversion.js";
 import { BOSS_KEYS, PAID_ONLY_BOSSES, bossKeysOf, fetchPurchasedIds, isPaidShip, missingBosses, missingMookPacks, mookPacksOf, ownsShipByPurchase, providerMarks } from "./ownership.js";
@@ -813,12 +814,14 @@ export const searchStages = onCall(async (req) => {
 // ---------- ランク戦(リアルタイム対戦。仕様書「ランク戦 仕様書(リアルタイム対戦)」) ----------
 export const rankedGetStatus = onCall(async (req) => rankedStatus(requireAny(req)));
 /** 弾幕バトルのステージの作り方の版が、アプリとサーバーで同じか(違うと、同じ種でも別のステージになり、結果が黙って食い違う) */
-function requireRankedVersion(req: CallableRequest): void {
-  if ((req.data as { sv?: unknown } | undefined)?.sv !== RANKED_STAGE_VERSION) throw new HttpsError("failed-precondition", "update-required");
+function requireRankedVersion(req: CallableRequest): RankedVersion {
+  const sv = rankedVersionOf((req.data as { sv?: unknown } | undefined)?.sv);
+  if (!sv) throw new HttpsError("failed-precondition", "update-required");
+  return sv;
 }
-export const rankedJoinQueue = onCall(async (req) => { const uid = requireAny(req); requireRankedVersion(req); await assertNotBanned(uid, req, true); return rankedJoin(uid); });
+export const rankedJoinQueue = onCall(async (req) => { const uid = requireAny(req); const sv = requireRankedVersion(req); await assertNotBanned(uid, req, true); return rankedJoin(uid, undefined, sv); });
 export const rankedLeaveQueue = onCall(async (req) => rankedLeave(requireAny(req)));
-export const rankedStartBot = onCall({ memory: "1GiB", timeoutSeconds: 120 }, async (req) => { const uid = requireAny(req); requireRankedVersion(req); await assertNotBanned(uid, req, true); return rankedBot(uid, req.data?.lang); });
+export const rankedStartBot = onCall({ memory: "1GiB", timeoutSeconds: 120 }, async (req) => { const uid = requireAny(req); const sv = requireRankedVersion(req); await assertNotBanned(uid, req, true); return rankedBot(uid, req.data?.lang, undefined, sv); });
 export const rankedSubmitRun = onCall({ memory: "1GiB", timeoutSeconds: 60 }, async (req) => { const uid = requireAny(req); requireRankedVersion(req); await assertNotBanned(uid, req, true); return rankedSubmit(uid, req.data); });
 /**
  * 人同士の対戦で、自分の記録を出したあと相手を待っているときに呼ぶ(「待つのをやめる」ボタンなど)。

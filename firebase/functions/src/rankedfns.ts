@@ -3,7 +3,7 @@ import { getDatabaseWithUrl } from "firebase-admin/database";
 import { FieldValue, getFirestore, type Firestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { createSim, decodeReplay, mulberry } from "./fullsim.js";
-import { RANKED_DURATION, rankedCompare, rankedScore, rankedStage, rankOf, ratingDelta, RATING_START, type RankedScore } from "./ranked.js";
+import { RANKED_DURATION, rankedCompare, rankedScore, rankedStage, rankOf, ratingDelta, RATING_START, type RankedScore, type RankedVersion } from "./ranked.js";
 import { namesFor } from "./rankednames.js";
 import { pairKey, PAIR_RATED_PER_DAY } from "./abuse.js";
 import { validateDisplayName } from "./validate.js";
@@ -53,7 +53,15 @@ const RUN_KEEP_MS = 14 * 86_400_000;
 // ---- 週ごとの種 ----
 
 /** ランク戦のステージの作り方の版。2 = 自機狙いをやめて固定の向き・序盤から手ごたえ(1.3.0 のビルド87から) */
-export const RANKED_STAGE_VERSION = 3;
+export const RANKED_STAGE_VERSION: RankedVersion = 3;
+/** いま受け付けている版(古いアプリも、同じ版どうしで遊べる)。種・待ち行列・ボットの記録は、版ごとに別 */
+export const RANKED_VERSIONS: readonly RankedVersion[] = [3, 2];
+/** アプリが送った版。知らない版なら null */
+export const rankedVersionOf = (v: unknown): RankedVersion | null => RANKED_VERSIONS.find((x) => x === v) ?? null;
+/** 対戦の記録に残した版。書いていない記録は、版 2 だけだったころのもの */
+const matchVersion = (m: FirebaseFirestore.DocumentData): RankedVersion => (m.sv === 3 ? 3 : 2);
+/** ボットの記録の置き場所(版 2 は、これまでと同じ名前) */
+const botDocId = (week: number, i: number, sv: RankedVersion): string => (sv === 2 ? `${week}_${i}` : `v${sv}_${week}_${i}`);
 
 /** 日本時間の月曜 0 時で切り替わる週の番号 */
 export function weekOf(now: number): number {
@@ -67,11 +75,11 @@ export function weekOf(now: number): number {
  * サーバーだけが知る合言葉(環境変数 RANKED_SEED_SALT)を混ぜて、リポジトリの計算から先の週のステージを作って練習できないようにする。
  * 合言葉が無いときは、これまでどおりの計算(公開されているので、先読みはできてしまう)
  */
-export function weekSeeds(week: number, salt: string = process.env.RANKED_SEED_SALT ?? ""): number[] {
+export function weekSeeds(week: number, salt: string = process.env.RANKED_SEED_SALT ?? "", sv: RankedVersion = RANKED_STAGE_VERSION): number[] {
   // ステージの作り方を変えたら RANKED_STAGE_VERSION を上げる。種が変わるので、古い作り方で残した人の記録やボットは使われない
   const base = salt
-    ? createHmac("sha256", salt).update(`ranked-v${RANKED_STAGE_VERSION}-week-${week}`).digest().readUInt32BE(0)
-    : (Math.imul(week, 0x9e3779b1) ^ 0x5eed5eed ^ Math.imul(RANKED_STAGE_VERSION, 0x85ebca6b)) >>> 0;
+    ? createHmac("sha256", salt).update(`ranked-v${sv}-week-${week}`).digest().readUInt32BE(0)
+    : (Math.imul(week, 0x9e3779b1) ^ 0x5eed5eed ^ Math.imul(sv, 0x85ebca6b)) >>> 0;
   const rng = mulberry(base);
   return Array.from({ length: SEEDS_PER_WEEK }, () => Math.floor(rng() * 2 ** 32) >>> 0);
 }
@@ -83,8 +91,8 @@ const DIRS: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, 
 const MOVES: [number, number][] = [[0, 0], ...SPEEDS.flatMap((s) => DIRS.map(([x, y]) => [Math.round(x * s * (x && y ? 0.71 : 1)), Math.round(y * s * (x && y ? 0.71 : 1))] as [number, number]))];
 
 /** 先読みで避け続けるボット。maxTicks まで、または当たるまで。動きは人が出せる速さに抑える */
-export function botRun(seed: number, maxTicks: number, opts = { every: 4, horizon: 24 }): { moves: Int8Array; steps: number } {
-  const sim = createSim(rankedStage(seed), "standard");
+export function botRun(seed: number, maxTicks: number, opts = { every: 4, horizon: 24 }, sv: RankedVersion = RANKED_STAGE_VERSION): { moves: Int8Array; steps: number } {
+  const sim = createSim(rankedStage(seed, sv), "standard");
   const oc = (): string => sim.outcome;
   const moves = new Int8Array(Math.min(maxTicks, MAX_STEPS) * 2);
   let n = 0;
@@ -138,18 +146,18 @@ export function encodeReplay(moves: Int8Array, steps: number): string {
  */
 export async function prepareWeek(now: number, budgetMs = 420_000, log: (m: string) => void = () => {}) {
   const t0 = Date.now();
-  for (const week of [weekOf(now), weekOf(now) + 1]) {
-    const seeds = weekSeeds(week);
+  for (const week of [weekOf(now), weekOf(now) + 1]) for (const sv of RANKED_VERSIONS) {
+    const seeds = weekSeeds(week, undefined, sv);
     for (let i = 0; i < seeds.length; i++) {
       if (Date.now() - t0 > budgetMs) return;
-      const ref = db().doc(`rankedBots/${week}_${i}`);
+      const ref = db().doc(`rankedBots/${botDocId(week, i, sv)}`);
       // 合言葉を変えると種も変わるので、種の違う古い記録は作り直す
       const cur = await ref.get();
       if (cur.exists && cur.get("seed") === seeds[i]) continue;
-      const r = botRun(seeds[i]!, MAX_STEPS);
-      const sc = rankedScore(seeds[i]!, r.moves, r.steps);
-      await ref.set({ week, seed: seeds[i], replay: encodeReplay(r.moves, r.steps), ticks: sc.ticks, grazes: sc.grazes, createdAt: now });
-      log(`ranked bot ${week}_${i}: ${(sc.ticks / 120).toFixed(1)}s`);
+      const r = botRun(seeds[i]!, MAX_STEPS, undefined, sv);
+      const sc = rankedScore(seeds[i]!, r.moves, r.steps, sv);
+      await ref.set({ week, seed: seeds[i], sv, replay: encodeReplay(r.moves, r.steps), ticks: sc.ticks, grazes: sc.grazes, createdAt: now });
+      log(`ranked bot v${sv} ${week}_${i}: ${(sc.ticks / 120).toFixed(1)}s`);
     }
   }
 }
@@ -186,7 +194,8 @@ export async function rankedStatus(uid: string) {
 // ---- 相手を探す ----
 
 /** s: 決まった対戦の始まる時刻。始まったあとは、その行を使わない(消す) */
-interface QueueEntry { r: number; at: number; m?: string; s?: number }
+/** v: ステージの作り方の版(無い行は 2)。違う版の人とは組まない */
+interface QueueEntry { r: number; at: number; m?: string; s?: number; v?: RankedVersion }
 
 /** 待ち行列の行が、もう要らないか(長く待ちすぎ・決まった対戦がもう始まった) */
 export function queueRowExpired(e: QueueEntry | null | undefined, now: number): boolean {
@@ -196,7 +205,7 @@ export function queueRowExpired(e: QueueEntry | null | undefined, now: number): 
 }
 
 /** 待ち行列に入る。待っている人がいればその場でマッチする。{ matchId } が返れば対戦が決まった(無ければ、rq/{uid}/m を待つ) */
-export async function rankedJoin(uid: string, now = Date.now()) {
+export async function rankedJoin(uid: string, now = Date.now(), sv: RankedVersion = RANKED_STAGE_VERSION) {
   // 終わっていないボット戦があれば、先に負けで締める(レートも、そのあとの値で探す)
   await settleOpenBot(uid, now);
   const me = await playerOf(uid);
@@ -210,6 +219,7 @@ export async function rankedJoin(uid: string, now = Date.now()) {
     if (q[uid]?.m) return q;   // もう決まっている(まだ始まっていない)
     let best: string | null = null, bestGap = Infinity;
     for (const [k, e] of Object.entries(q)) {
+      if ((e.v ?? 2) !== sv) continue;
       if (k === uid || e.m || e.at < now - SEARCH_MS - 2000) continue;
       const gap = Math.abs(e.r - me.rating);
       const allowed = 150 + 30 * Math.max(0, (now - e.at) / 1000);
@@ -217,28 +227,28 @@ export async function rankedJoin(uid: string, now = Date.now()) {
     }
     if (best) {
       q[best] = { ...q[best]!, m: newId, s: now + START_DELAY_MS };
-      q[uid] = { r: me.rating, at: now, m: newId, s: now + START_DELAY_MS };
+      q[uid] = { r: me.rating, at: now, m: newId, s: now + START_DELAY_MS, v: sv };
       pick.other = best;
-    } else q[uid] = { r: me.rating, at: q[uid]?.at ?? now };
+    } else q[uid] = { r: me.rating, at: q[uid]?.at ?? now, v: sv };
     return q;
   });
   const after = res.snapshot.child(uid).val() as QueueEntry | null;
   if (!res.committed || !after) throw new HttpsError("aborted", "queue-busy");
   if (after.m && pick.other && after.m === newId) {
-    await createLiveMatch(newId, [pick.other, uid], now);
+    await createLiveMatch(newId, [pick.other, uid], now, sv);
     return { matchId: newId };
   }
   return after.m ? { matchId: after.m } : { waiting: true, searchMs: SEARCH_MS };
 }
 
-async function createLiveMatch(id: string, uids: [string, string], now: number) {
-  const seeds = weekSeeds(weekOf(now));
+async function createLiveMatch(id: string, uids: [string, string], now: number, sv: RankedVersion) {
+  const seeds = weekSeeds(weekOf(now), undefined, sv);
   const seed = seeds[randomInt(0, seeds.length)]!;
   const startAt = now + START_DELAY_MS;
   const info = await Promise.all(uids.map(async (u) => ({ uid: u, ...(await profileOf(u)), rating: (await playerOf(u)).rating })));
   const players: Record<string, { name: string; rating: number; title?: string }> = {};
   for (const p of info) players[p.uid] = { name: p.name, rating: p.rating, ...(p.title ? { title: p.title } : {}) };
-  await db().doc(`rankedMatches/${id}`).set({ kind: "live", players: uids, seed, startAt, status: "playing", info: players, results: {}, createdAt: now });
+  await db().doc(`rankedMatches/${id}`).set({ kind: "live", sv, players: uids, seed, startAt, status: "playing", info: players, results: {}, createdAt: now });
   // 先に待っていた人は rq/{uid}/m を見て対戦を知るので、行は始まる時刻まで残す(始まったら、次に誰かが入るときに消える)
   await rtdb().ref(`rm/${id}/meta`).set({ seed, startAt, players });
 }
@@ -271,7 +281,7 @@ async function settleOpenBot(uid: string, now: number) {
  * 相手が見つからなかった: ボットを相手にする。もし直前に人とマッチしていたら、そちらを返す。
  * 相手の動きは、その種を人が遊んだ検証済みの記録(レートが近いもの)、無ければ自動のボットの記録を、強さに合わせた長さで切ったもの
  */
-export async function rankedBot(uid: string, lang: unknown, now = Date.now()) {
+export async function rankedBot(uid: string, lang: unknown, now = Date.now(), sv: RankedVersion = RANKED_STAGE_VERSION) {
   const live: { id: string | null } = { id: null };
   await rtdb().ref("rq").transaction((cur: Record<string, QueueEntry> | null) => {
     live.id = null;
@@ -293,7 +303,7 @@ export async function rankedBot(uid: string, lang: unknown, now = Date.now()) {
 
   const me = await playerOf(uid);
   const week = weekOf(now);
-  const seeds = weekSeeds(week);
+  const seeds = weekSeeds(week, undefined, sv);
   const idx = randomInt(0, seeds.length);
   const seed = seeds[idx]!;
   const names = namesFor(lang);
@@ -309,18 +319,18 @@ export async function rankedBot(uid: string, lang: unknown, now = Date.now()) {
   } else {
     // 強さ: レートが高いほど長く生き残る。同じレートでも少しばらつかせる
     const target = Math.round(120 * Math.min(RANKED_DURATION, Math.max(12, 25 + (oppRating - 800) * 0.12 + randomInt(-8, 9))));
-    const bot = await db().doc(`rankedBots/${week}_${idx}`).get();
+    const bot = await db().doc(`rankedBots/${botDocId(week, idx, sv)}`).get();
     // 週の記録がまだ無い(または、合言葉を変える前の種の記録)ときは、軽いボットでその長さだけ作る(保存しない)
     const stored = bot.exists && bot.get("seed") === seed ? decodeReplay(bot.get("replay") as string, MAX_STEPS) : null;
-    const full = stored ?? botRun(seed, target, { every: 8, horizon: 16 });
+    const full = stored ?? botRun(seed, target, { every: 8, horizon: 16 }, sv);
     const steps = Math.min(full.steps, target);
-    const sc = rankedScore(seed, full.moves, steps);
+    const sc = rankedScore(seed, full.moves, steps, sv);
     opp = { replay: encodeReplay(full.moves, steps), ticks: sc.ticks, grazes: sc.grazes, name: names[randomInt(0, names.length)]! };
   }
   const id = randomUUID().replace(/-/g, "").slice(0, 20);
   const startAt = now + START_DELAY_MS;
   await db().doc(`rankedMatches/${id}`).set({
-    kind: "bot", players: [uid], seed, startAt, status: "playing", results: {}, createdAt: now,
+    kind: "bot", sv, players: [uid], seed, startAt, status: "playing", results: {}, createdAt: now,
     opp: { name: opp.name, rating: oppRating, ticks: opp.ticks, grazes: opp.grazes },
   });
   await metaRef.set({ bot: id }, { merge: true });
@@ -352,7 +362,7 @@ export async function rankedSubmit(uid: string, data: unknown, now = Date.now())
   });
   const d = decodeReplay(replay, MAX_STEPS);
   if (!d) throw new HttpsError("invalid-argument", "replay-broken");
-  const sc = rankedScore(m.seed as number, d.moves, d.steps);
+  const sc = rankedScore(m.seed as number, d.moves, d.steps, matchVersion(m));
   // 実際に遊んだ時間より早くは送れない(少しの余裕を見る)
   if (now < (m.startAt as number) + (sc.ticks / 120) * 1000 - 5000) throw new HttpsError("failed-precondition", "too-early");
 
