@@ -21,9 +21,10 @@ const adminApp = adminInit({ projectId: "demo-danmaku" }, "ranked-admin");
 const db = adminDb(adminApp);
 const rtdb = getDatabaseWithUrl(RTDB_URL, adminApp);
 
+// アプリと同じく、ステージの作り方の版(sv)を毎回付ける。sv を渡したときは、その版になる
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const call = (name: string, data: unknown = {}) => httpsCallable(fns, name)(data).then((r) => r.data as any);
-const callErr = async (name: string, data: unknown = {}) => { try { await call(name, data); return null; } catch (e) { return (e as { message: string }).message.replace(/ \[\d+\]$/, ""); } };
+const call = (name: string, data: Record<string, unknown> = {}) => httpsCallable(fns, name)({ sv: 3, ...data }).then((r) => r.data as any);
+const callErr = async (name: string, data: Record<string, unknown> = {}) => { try { await call(name, data); return null; } catch (e) { return (e as { message: string }).message.replace(/ \[\d+\]$/, ""); } };
 let n = 0;
 const signUp = async (name: string) => {
   await signOut(auth);
@@ -44,6 +45,29 @@ describe("ランク戦のサーバー", () => {
     const s = await call("rankedGetStatus");
     expect([s.rating, s.games, s.rank]).toEqual([1000, 0, "silver"]);
   });
+
+  it("違う版の人とは組まず、同じ版どうしなら、その版の計算で勝ち負けが決まる", async () => {
+    await rtdb.ref("rq").remove();
+    expect(await callErr("rankedJoinQueue", { sv: 1 })).toBe("update-required");
+    const emailOld = `v2a${Date.now()}@test.dev`;
+    await signOut(auth);
+    await createUserWithEmailAndPassword(auth, emailOld, "password123");
+    expect((await call("rankedJoinQueue", { sv: 2 })).waiting).toBe(true);
+    await signUp("新しい版");
+    expect((await call("rankedJoinQueue", { sv: 3 })).waiting).toBe(true);   // 版 2 の人が待っていても、組まない
+    await signUp("古い版");
+    const id = (await call("rankedJoinQueue", { sv: 2 })).matchId as string;
+    expect(typeof id).toBe("string");
+    const match = (await db.doc(`rankedMatches/${id}`).get()).data()!;
+    expect(match.sv).toBe(2);
+    const rb = right(300), ra = still(300);
+    await call("rankedSubmitRun", { matchId: id, replay: rb.replay, sv: 2 });
+    await signInAs(emailOld);
+    const res = await call("rankedSubmitRun", { matchId: id, replay: ra.replay, sv: 2 });
+    expect(res.me).toEqual(rankedScore(match.seed, ra.moves, ra.steps, 2));
+    expect(res.opp).toEqual(rankedScore(match.seed, rb.moves, rb.steps, 2));
+    await rtdb.ref("rq").remove();
+  }, 60_000);
 
   it("二人が待つとマッチして、二人の記録がそろうと勝ち負けとレートが決まる", async () => {
     await rtdb.ref("rq").remove();
