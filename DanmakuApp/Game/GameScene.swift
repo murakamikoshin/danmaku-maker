@@ -1272,8 +1272,11 @@ extension GameScene {
         }
         node.isHidden = false
         node.position = pos(g.x, g.y)
-        if !g.alive {
+        // 勝ちが決まって止めるときは、相手の「落ちた」がまだ届いていなくても、ここで爆発させる
+        if !g.alive || stopRequested {
             ghostGone = true
+            // 自分が先に落ちて待っている間(画面の裏)は、音も大きな爆発も出さない
+            if !finished || stopRequested { opponentDownFX(at: node.position) }
             if effectsOn {
                 let burst = SKSpriteNode(texture: node.texture, size: node.size)
                 burst.position = node.position; burst.zPosition = 6
@@ -1283,6 +1286,22 @@ extension GameScene {
             }
             node.removeFromParent()
             ghostNode = nil
+        }
+    }
+
+    /// 弾幕バトルで相手が落ちたときの爆発(見た目と音だけ。計算には関わらない)。演出がオフなら、音と振動だけ
+    private func opponentDownFX(at p: CGPoint) {
+        se(.boom)
+        if !isPreview { UINotificationFeedbackGenerator().notificationOccurred(.success) }
+        guard effectsOn else { return }
+        let pink = UIColor(hex: 0xFF6B9D)
+        flashScreen(.white, peak: 0.35, duration: 0.3)
+        ring(at: p, color: .white, maxRadius: 60, width: 5, duration: 0.35)
+        ring(at: p, color: pink, maxRadius: 120, width: 5, duration: 0.6)
+        burst(at: p, count: 40, colors: [pink, UIColor(hex: 0xFFB3D1), UIColor(hex: 0xFFD166), .white], speed: 60...210, size: 3...7, life: 0.5...1.0, gravity: 50)
+        run(after: 0.18) { [weak self] in
+            self?.ring(at: p, color: UIColor(hex: 0xFFD166), maxRadius: 90, width: 3, duration: 0.5)
+            self?.burst(at: p, count: 18, colors: [pink, .white], speed: 40...130, size: 2...5, life: 0.5...0.9, gravity: 40)
         }
     }
 

@@ -194,7 +194,7 @@ struct BattleHomeView: View {
                     .lineLimit(1).minimumScaleFactor(0.6)
             }
             Spacer()
-            if model.phase == .playing {
+            if model.phase == .playing && !model.wonEarly {
                 // 押し間違えで負けないように、2回押して降参する(1回目で「もう一度押すと降参」に変わり、3秒で戻る)。
                 // 確認の画面は出さない(対戦は止められないので、画面の間も弾が進み、重なった画面が押せなくなっていた)。押せる範囲は 44pt
                 Button {
@@ -217,10 +217,7 @@ struct BattleHomeView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                HStack(spacing: 4) {
-                    if model.match?.botMoves != nil { CPUTag() }
-                    Text(model.match?.opponent.name ?? "").font(.system(size: 11, weight: .heavy)).foregroundStyle(GameStyle.pinkColor).lineLimit(1)
-                }
+                Text(model.match?.opponent.name ?? "").font(.system(size: 11, weight: .heavy)).foregroundStyle(GameStyle.pinkColor).lineLimit(1)
                 Group {
                     if model.opponentAlive {
                         Text(String(format: L("battle.time"), String(format: "%.1f", model.opponentTime)))
@@ -258,10 +255,7 @@ struct BattleHomeView: View {
                 Text("battle.found").font(.system(size: 14, weight: .heavy)).foregroundStyle(GameStyle.text)
                 if let m = model.match {
                     VStack(spacing: 4) {
-                        HStack(spacing: 6) {
-                            if m.botMoves != nil { CPUTag() }
-                            Text(m.opponent.name).font(.system(size: 22, weight: .heavy)).foregroundStyle(GameStyle.pinkColor)
-                        }
+                        Text(m.opponent.name).font(.system(size: 22, weight: .heavy)).foregroundStyle(GameStyle.pinkColor)
                         Text(String(format: L("battle.rating"), m.opponent.rating)).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(.secondary)
                     }
                 }
@@ -388,15 +382,5 @@ struct RankEmblem: View {
                 Circle().stroke(GameStyle.night, lineWidth: 3).frame(width: 14, height: 14)
             }
         }
-    }
-}
-
-/// 相手が人ではない(記録の再生・コンピューター)ことを示す印。人の名前に見える相手を、本物の人と誤解しないように
-private struct CPUTag: View {
-    var body: some View {
-        Text(verbatim: "CPU").font(.system(size: 10, weight: .black)).foregroundStyle(GameStyle.ink)
-            .padding(.horizontal, 4).padding(.vertical, 1)
-            .background(GameStyle.cyanColor, in: RoundedRectangle(cornerRadius: 3))
-            .accessibilityLabel(Text("battle.cpu.a11y"))
     }
 }

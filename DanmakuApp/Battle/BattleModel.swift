@@ -175,7 +175,7 @@ final class BattleModel: ObservableObject {
         scene.isPaused = true
         scene.holding = true
         opponentFinalTicks = nil
-        forfeited = false; wonEarly = false
+        forfeited = false; wonEarly = false; revealAt = nil
         self.scene = scene
         if let opp = m.opponentUid, let uid {
             oppHandle = BattleService.observeOpponent(match: m.id, uid: opp) { [weak self] x, y, t, dead in
@@ -253,7 +253,18 @@ final class BattleModel: ObservableObject {
             while botSim!.outcome == .playing && botSim!.tick < moves2.count { botSim!.step(moves2[botSim!.tick]) }
             botDeadTick = botSim!.tick; opponentTime = Double(botSim!.tick) / 120
         }
-        phase = .waiting
+        // 勝ちで止めたときは、相手の爆発を少し見せてから「判定中」「結果」を出す(演出がオフなら、すぐ)。
+        // 記録の送信は待たずに始める(見ている間にアプリを閉じても、勝ちが消えないように)
+        if stoppedAsWinner && CosmeticsStore.shared.effectsOn {
+            revealAt = Date().addingTimeInterval(Self.knockoutShow)
+            Task { [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(Self.knockoutShow * 1_000_000_000))
+                guard let self, self.match?.id == m.id, self.phase == .playing else { return }
+                self.phase = .waiting
+            }
+        } else {
+            phase = .waiting
+        }
         do {
             // 通信が一瞬切れただけで勝ちを失わないよう、記録の送信は少しあけて 3 回まで試す
             var sent: BattleService.Result??
@@ -291,6 +302,19 @@ final class BattleModel: ObservableObject {
 
     private func show(_ r: BattleService.Result) {
         guard !isResult else { return }
+        // 相手の爆発を見せている間に結果が届いたら、見せ終わってから出す
+        if let at = revealAt {
+            revealAt = nil
+            let left = at.timeIntervalSinceNow
+            if left > 0, let id = match?.id {
+                Task { [weak self] in
+                    try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000))
+                    guard let self, self.match?.id == id else { return }
+                    self.show(r)
+                }
+                return
+            }
+        }
         phase = .result(r)
         // 3連勝したら、評価をお願いする(連勝の数は端末に覚える)
         let key = "battle.winStreak"
@@ -313,11 +337,15 @@ final class BattleModel: ObservableObject {
 
     /// 対戦中にやめる(降参)。その時点で落ちた扱い
     func forfeit() {
-        guard phase == .playing else { return }
+        // 勝ちが決まって爆発を見せている間は、降参できない
+        guard phase == .playing, !wonEarly else { return }
         forfeited = true
         scene?.forfeit()
     }
     private var forfeited = false
+    /// 相手の爆発を見せる長さ(秒)と、見せ終わる時刻
+    private static let knockoutShow = 1.1
+    private var revealAt: Date?
     /// 相手が先に落ちたので、その場で勝ちとして終えたか(結果の画面で「相手が先に落ちた」と出す)
     @Published private(set) var wonEarly = false
 
