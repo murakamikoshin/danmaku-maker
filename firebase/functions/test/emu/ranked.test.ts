@@ -8,7 +8,7 @@ import { initializeApp as adminInit } from "firebase-admin/app";
 import { describe, expect, it } from "vitest";
 import { decodeReplay } from "../../src/fullsim.js";
 import { rankedCompare, rankedScore } from "../../src/ranked.js";
-import { encodeReplay, RTDB_URL } from "../../src/rankedfns.js";
+import { encodeReplay, RTDB_URL, weekOf, weekSeeds } from "../../src/rankedfns.js";
 
 process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
 process.env.FIREBASE_DATABASE_EMULATOR_HOST ??= "127.0.0.1:9000";
@@ -23,7 +23,7 @@ const rtdb = getDatabaseWithUrl(RTDB_URL, adminApp);
 
 // アプリと同じく、ステージの作り方の版(sv)を毎回付ける。sv を渡したときは、その版になる
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const call = (name: string, data: Record<string, unknown> = {}) => httpsCallable(fns, name)({ sv: 3, ...data }).then((r) => r.data as any);
+const call = (name: string, data: Record<string, unknown> = {}) => httpsCallable(fns, name, { timeout: 170_000 })({ sv: 3, ...data }).then((r) => r.data as any);
 const callErr = async (name: string, data: Record<string, unknown> = {}) => { try { await call(name, data); return null; } catch (e) { return (e as { message: string }).message.replace(/ \[\d+\]$/, ""); } };
 let n = 0;
 const signUp = async (name: string) => {
@@ -60,6 +60,7 @@ describe("ランク戦のサーバー", () => {
     expect(typeof id).toBe("string");
     const match = (await db.doc(`rankedMatches/${id}`).get()).data()!;
     expect(match.sv).toBe(2);
+    await db.doc(`rankedMatches/${id}`).update({ startAt: Date.now() - 10_000 });
     const rb = right(300), ra = still(300);
     await call("rankedSubmitRun", { matchId: id, replay: rb.replay, sv: 2 });
     await signInAs(emailOld);
@@ -67,7 +68,7 @@ describe("ランク戦のサーバー", () => {
     expect(res.me).toEqual(rankedScore(match.seed, ra.moves, ra.steps, 2));
     expect(res.opp).toEqual(rankedScore(match.seed, rb.moves, rb.steps, 2));
     await rtdb.ref("rq").remove();
-  }, 60_000);
+  }, 300_000);
 
   it("二人が待つとマッチして、二人の記録がそろうと勝ち負けとレートが決まる", async () => {
     await rtdb.ref("rq").remove();
@@ -90,6 +91,7 @@ describe("ランク戦のサーバー", () => {
     expect(meta.players[ua].name).toBe("アリス");
     const match = (await db.doc(`rankedMatches/${id}`).get()).data()!;
     expect([match.kind, match.status, match.players.length]).toEqual(["live", "playing", 2]);
+    await db.doc(`rankedMatches/${id}`).update({ startAt: Date.now() - 10_000 });   // 遊んだ時間より早い提出は断られる(関数が温まっていると、すぐに届く)
 
     // B が先に出す → まだ決まらない
     const rb = right(300), ra = still(300);
@@ -128,9 +130,18 @@ describe("ランク戦のサーバー", () => {
     const mine = still(240);
     const res = await call("rankedSubmitRun", { matchId: bot.matchId, replay: mine.replay });
     expect(res.pending).toBe(false);
-    expect(res.opp).toEqual(opp);
+    expect(res.opp).toEqual({ ticks: opp.ticks, grazes: opp.grazes });   // stopped(途中で止めた印)は中だけで使い、相手の結果には入れない
     expect(Math.abs(res.ratingAfter - 1000)).toBeLessThanOrEqual(13);   // 24 の半分(丸め)
-  }, 120_000);
+  }, 300_000);   // 用意済みの記録が無いので、その場でボットを計算する(遅いマシンでは1分以上)
+
+  // ここから下はボットの強さではなく決まりの確認。本番と同じく、用意済みの記録を置いておく(その場で計算させない)
+  it("週のボットの記録を置く", async () => {
+    const week = weekOf(Date.now());
+    const seeds = weekSeeds(week, "");
+    const r = still(2000);
+    await Promise.all(seeds.map((seed, i) => db.doc(`rankedBots/v3_${week}_${i}`).set({ week, seed, sv: 3, replay: r.replay, ticks: 0, grazes: 0, createdAt: Date.now() })));
+    expect(seeds.length).toBe(20);
+  });
 
   it("結果は最初の1回だけ。相手がいなくなったら rankedClaimWin でその場で決着する。始まった対戦には入り直せない", async () => {
     await rtdb.ref("rq").remove();
@@ -162,6 +173,7 @@ describe("ランク戦のサーバー", () => {
   it("ボット戦は引き直せない: 始まる前に次を頼むと、前のボット戦は負け。5 秒より早くは頼めない。入り直しても負け", async () => {
     const uid = await signUp("ひきなおし");
     const first = await call("rankedStartBot", { lang: "ja" });
+    await db.doc(`rankedMeta/${uid}`).update({ lastBotAt: Date.now() });   // 相手を作るのに5秒以上かかる遅いマシンでも、間隔を空けずに頼んだことにする
     expect(await callErr("rankedStartBot", { lang: "ja" })).toBe("too-fast");
     // まだ始まっていなくても、取り消しではなく負け(来なかった扱い)
     await db.doc(`rankedMeta/${uid}`).update({ lastBotAt: Date.now() - 6000 });
