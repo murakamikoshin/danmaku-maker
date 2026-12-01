@@ -166,6 +166,7 @@ final class BattleModel: ObservableObject {
         let stage = RankedStage.stage(seed: m.seed)
         let loadout = CosmeticsStore.shared.forPlay(stage: stage, isTest: false)
         let scene = GameScene(stage: stage, loadout: loadout, effects: CosmeticsStore.shared.effectsOn)
+        scene.invasions = RankedStage.invasions(seed: m.seed)
         if m.botMoves != nil { botSim = Simulation(stage: stage) }
         remote = nil; botDeadTick = nil; opponentAlive = true; opponentTime = 0; myTime = 0; lastSent = -100
         scene.ghostPosition = { [weak self] in self?.ghost() }
@@ -348,6 +349,12 @@ final class BattleModel: ObservableObject {
     private var revealAt: Date?
     /// 相手が先に落ちたので、その場で勝ちとして終えたか(結果の画面で「相手が先に落ちた」と出す)
     @Published private(set) var wonEarly = false
+
+    /// この対戦で、自分が出会った(乱入してきた)ボス。新しい順
+    var metInvaders: [BossCharacter] {
+        guard let m = match else { return [] }
+        return RankedStage.invasions(seed: m.seed).filter { $0.start <= myTime }.map(\.boss).reversed()
+    }
 
     /// 結果から入口へ戻る
     func backToTitle() {

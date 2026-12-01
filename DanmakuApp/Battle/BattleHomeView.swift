@@ -8,6 +8,9 @@ struct BattleHomeView: View {
     @StateObject private var model = BattleModel()
     @EnvironmentObject private var ads: AdsService
     @EnvironmentObject private var purchases: PurchaseService
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    @EnvironmentObject private var seasons: SeasonConfig
+    @State private var showBossShop = false
     @Environment(\.scenePhase) private var scenePhase
     /// 結果から進む途中(広告の表示待ち)。二度押しで2回進まないように
     @State private var leaving = false
@@ -287,9 +290,12 @@ struct BattleHomeView: View {
             }
             .padding(20).gamePanel(radius: 18)
         case .result(let r):
+            let offer = model.metInvaders.first { !cosmetics.ownership.has($0) }
             BattleResultCard(result: r, opponent: model.match?.opponent.name ?? "", wonEarly: model.wonEarly,
+                             invader: offer, openShop: { gameTap(); showBossShop = true },
                              again: { leave(showAd: true) { model.start() } }, quit: { leave(showAd: false) {} })
                 .padding(.horizontal, 20)
+                .sheet(isPresented: $showBossShop) { ShopView(initialTab: .bosses, focus: offer.map { seasons.shopFocus(for: $0) }) }
         default:
             EmptyView()
         }
@@ -302,6 +308,9 @@ private struct BattleResultCard: View {
     let opponent: String
     /// 相手が先に落ちたので、その場で勝ちとして終えた(秒数がほぼ同じに見えるので、理由を一言出す)
     var wonEarly = false
+    /// 乱入してきた、まだ持っていないボス(ショップへの案内を出す)
+    var invader: BossCharacter?
+    var openShop: () -> Void = {}
     let again: () -> Void
     let quit: () -> Void
 
@@ -329,6 +338,16 @@ private struct BattleResultCard: View {
             .foregroundStyle(GameStyle.text)
             if BattleService.rankOf(result.ratingBefore) != result.rank {
                 Text(LocalizedStringKey("battle.rank." + result.rank)).font(.display(18)).foregroundStyle(RankEmblem.color(result.rank))
+            }
+            if let invader {
+                Button(action: openShop) {
+                    Label(String(format: L("battle.result.invader"), L("enemy.boss.\(invader.rawValue)")), systemImage: "crown.fill")
+                        .font(.system(size: 13, weight: .bold)).foregroundStyle(GameStyle.cyanColor)
+                        .lineLimit(2).minimumScaleFactor(0.7)
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("battle.result.invader")
             }
             HStack(spacing: 10) {
                 Button { gameTap(); quit() } label: {

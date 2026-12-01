@@ -1,6 +1,6 @@
-import { createSim, type SimStage } from "./fullsim.js";
+import { createSim, mulberry, type SimStage } from "./fullsim.js";
 import { generateStage, GEN_MAX_HARD } from "./swipegen.js";
-import type { Emitter } from "./validate.js";
+import type { Emitter, Pattern } from "./validate.js";
 
 /**
  * ランク戦(リアルタイム対戦)のステージと、勝ち負けの決め方。アプリの RankedStage の移植。
@@ -14,14 +14,47 @@ export const RANKED_DURATION = RANKED_SEGMENT_SEC * RANKED_SEGMENTS;
 export const rankedHard = (k: number): number => Math.min(GEN_MAX_HARD, 300 + k * 63);
 export const rankedSegmentSeed = (seed: number, k: number): number => ((seed >>> 0) + Math.imul(k, 0x9e3779b1)) >>> 0;
 
+// ---- ボスの乱入(アプリの RankedStage.invasions と同じ計算・同じ並び) ----
+export const INVASION_SEGMENTS = [4, 8];
+export const INVASION_SHOT_DELAY = 1.5;
+export const INVASION_SHOT_END = 9;
+export const INVASION_RESUME = 9.5;
+/** [技, 間隔, 数, 速さ, r]。ボスごと(堕天使・九尾の巫女・雪の女王・死神・深海の魔女・機神・金魚姫) */
+export const INVASION_MOVES: readonly (readonly (readonly [Pattern, number, number, number, number])[])[] = [
+  [["angelTwin", 0.1, 4, 2.3, 10], ["angelFeather", 0.5, 7, 3.8, 0]],
+  [["kitsuneBarrier", 0.65, 12, 2.0, 0], ["kitsuneSunshower", 0.05, 8, 2.2, 0], ["kitsuneTorii", 0.45, 22, 1.4, 60]],
+  [["iceCage", 0.85, 6, 2.0, 0], ["iceIcicles", 0.85, 6, 1.0, 0], ["iceMirror", 0.35, 5, 3.0, 0]],
+  [["reaperRiver", 0.15, 5, 2.4, 0]],
+  [["witchBubbles", 0.75, 4, 1.2, 0], ["witchTentacles", 0.05, 8, 2.0, 0], ["witchMaelstrom", 0.05, 5, 1.9, 0]],
+  [["mechGatling", 0.05, 2, 3.4, 0], ["mechGrid", 0.4, 6, 2.4, 0], ["mechOverload", 0.3, 24, 1.2, 0]],
+  [["hireYoyo", 1.2, 6, 2.2, 0], ["hireHanabi", 0.6, 1, 4.0, 0], ["hireRipple", 0.5, 14, 1.5, 0]],
+];
+
+export function rankedInvasions(seed: number): Emitter[] {
+  const rng = mulberry(((seed >>> 0) ^ 0x1b0b55ed) >>> 0);
+  const pick = (n: number): number => Math.min(n - 1, Math.floor(rng() * n));
+  const n = INVASION_MOVES.length;
+  const first = pick(n);
+  const second = (first + 1 + pick(n - 1)) % n;
+  return [first, second].map((b, j) => {
+    const moves = INVASION_MOVES[b]!;
+    const [t, i, c, v, r] = moves[pick(moves.length)]!;
+    const start = INVASION_SEGMENTS[j]! * RANKED_SEGMENT_SEC;
+    return { t, x: 0.5, y: 0.2, s: start + INVASION_SHOT_DELAY, e: start + INVASION_SHOT_END, i, c, v, r, k: 0, ph: 0, aim: 1 } as Emitter;
+  });
+}
+
 export function rankedStage(seed: number): SimStage {
   const emitters: Emitter[] = [];
   for (let k = 0; k < RANKED_SEGMENTS; k++) {
     const part = generateStage(rankedSegmentSeed(seed, k), rankedHard(k));
     const start = k * RANKED_SEGMENT_SEC;
     // 自機狙いをやめて、固定の向きに撃つ(二人とも同じ弾をよける。アプリの RankedStage と同じ)
-    for (const e of part.emitters) emitters.push({ ...e, s: e.s + start, e: start + RANKED_SEGMENT_SEC, aim: 1 } as Emitter);
+    // 乱入の間は、ふだんの弾幕を休む
+    const from = INVASION_SEGMENTS.includes(k) ? start + INVASION_RESUME : 0;
+    for (const e of part.emitters) emitters.push({ ...e, s: Math.max(e.s + start, from), e: start + RANKED_SEGMENT_SEC, aim: 1 } as Emitter);
   }
+  emitters.push(...rankedInvasions(seed));
   return { mode: "survive", durationSec: RANKED_DURATION, emitters, lifeMode: "lives", lifeCount: 1 };
 }
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createSim, decodeReplay } from "../src/fullsim.js";
-import { rankedStage, rankedScore, rankedCompare, ratingDelta, rankOf, RANKED_DURATION } from "../src/ranked.js";
+import { INVASION_MOVES, rankedInvasions, rankedStage, rankedScore, rankedCompare, ratingDelta, rankOf, RANKED_DURATION } from "../src/ranked.js";
 import { encodeReplay, GONE_GRACE_MS, GONE_LAG_MS, MAX_RANKED_REPLAY, opponentGone, queueRowExpired, safeName, SEEDS_PER_WEEK, weekSeeds } from "../src/rankedfns.js";
 import { pairKey, PAIR_RATED_PER_DAY } from "../src/abuse.js";
 
@@ -27,7 +27,10 @@ const norm = (e: Record<string, unknown>) => ({
 
 describe("ランク戦: サーバーの計算はアプリ(Swift)と同じ", () => {
   it("照合データがある", () => {
-    expect(fixtures.length).toBe(32);
+    expect(fixtures.length).toBe(48);
+    // 乱入の技が、照合データに全部入っている
+    const used = new Set(fixtures.flatMap((f) => rankedInvasions(f.seed).map((e) => e.t)));
+    expect([...INVASION_MOVES.flat().map((m) => m[0])].filter((t) => !used.has(t))).toEqual([]);
     expect(Math.max(...fixtures.map((f) => f.ticks))).toBeGreaterThan(1500);
   });
 

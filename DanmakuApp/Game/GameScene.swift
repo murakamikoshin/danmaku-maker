@@ -19,6 +19,13 @@ final class GameScene: SKScene {
     /// 弾幕バトルの相手の自機(薄く出す)。毎フレーム聞く。nil なら出さない。alive が false になると弾けて消える
     var ghostPosition: (() -> (x: Double, y: Double, alive: Bool)?)?
     private var ghostNode: SKSpriteNode?
+    /// 弾幕バトルで乱入してくるボス(絵だけ。当たり判定はない。弾は、ステージの発射台が撃つ)
+    var invasions: [RankedStage.Invasion] = []
+    private var invasionWarned = Set<Int>()
+    private var invasionNode: SKSpriteNode?
+    private var invasionIndex: Int?
+    private var invasionArt: BossSprites.Art?
+    private let invasionLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     private var ghostGone = false
 
     private var moves: [Move] = []
@@ -831,6 +838,7 @@ final class GameScene: SKScene {
         }
         shipNode.position = pos(sim.player.x, sim.player.y)
         renderGhost()
+        renderInvasion()
         renderMooks()
         if effectsOn { renderRewardFX() }
         shipNode.alpha = sim.isShielded ? (Int(now * 10) % 2 == 0 ? 0.35 : 1) : 1
@@ -1287,6 +1295,62 @@ extension GameScene {
             node.removeFromParent()
             ghostNode = nil
         }
+    }
+
+    /// 乱入してくるボス: 警告 → 上から現れて名前を出す → 専用の技 → 上へ去る。見た目だけで、計算には関わらない
+    private func renderInvasion() {
+        guard !invasions.isEmpty else { return }
+        let t = sim.t
+        for (k, v) in invasions.enumerated() where !invasionWarned.contains(k) && t >= v.start - 1.2 && t < v.start {
+            invasionWarned.insert(k)
+            if effectsOn { warningLeft = 1.2; warningSoundPending = true }
+        }
+        guard let k = invasions.firstIndex(where: { t >= $0.start && t < $0.leave + 0.6 }) else {
+            if let n = invasionNode { n.removeFromParent(); invasionNode = nil; invasionIndex = nil; invasionArt = nil }
+            if !invasionLabel.isHidden { invasionLabel.isHidden = true }
+            return
+        }
+        let v = invasions[k]
+        if invasionIndex != k {
+            invasionNode?.removeFromParent()
+            invasionNode = nil
+            invasionIndex = k
+            invasionArt = BossSprites.art(v.boss, awakened: false)
+            if let art = invasionArt {
+                let n = SKSpriteNode(texture: art.frames[0], size: art.size)
+                n.zPosition = 1.6   // 弾より奥
+                addChild(n)
+                invasionNode = n
+            }
+            invasionLabel.text = L("enemy.boss.\(v.boss.rawValue)")
+            invasionLabel.fontSize = 20
+            invasionLabel.fontColor = Palette.gold
+            invasionLabel.zPosition = 8
+            if invasionLabel.parent == nil { addChild(invasionLabel) }
+        }
+        let homeY = RankedStage.invasionY * Double(GameScene.H)
+        let off = -(Double(invasionArt?.size.height ?? 100) / 2 + 10)
+        // 現れる(1.2秒で減速しながら)・去る(0.6秒で加速しながら)
+        var y = homeY
+        if t < v.start + 1.2 { let p = (t - v.start) / 1.2; y = off + (homeY - off) * (1 - (1 - p) * (1 - p)) }
+        if t > v.leave { let p = min(1, (t - v.leave) / 0.6); y = homeY + (off - homeY) * p * p }
+        if let n = invasionNode, let art = invasionArt {
+            n.position = pos(RankedStage.invasionX * Double(GameScene.W), y)
+            let action: BossSprites.Action?
+            let from: Double
+            if t >= v.shotStart && t < v.shotEnd { action = .attack; from = v.shotStart }
+            else if t >= v.shotStart - 0.48 && t < v.shotStart { action = .windup; from = v.shotStart - 0.48 }
+            else if t >= v.shotEnd && t < v.shotEnd + 0.24 { action = .recover; from = v.shotEnd }
+            else { action = nil; from = 0 }
+            if let a = action, let set = art.actions[a], !set.frames.isEmpty {
+                let i = Int(max(0, t - from) / (a == .attack ? art.attackFrameDuration : art.actionFrameDuration))
+                n.texture = set.frames[a == .attack ? i % set.frames.count : min(i, set.frames.count - 1)]
+            } else {
+                n.texture = art.frames[art.frameIndex(at: max(0, t))]
+            }
+        }
+        invasionLabel.position = pos(Double(GameScene.W) / 2, homeY + 90)
+        invasionLabel.isHidden = t > v.start + 2.2
     }
 
     /// 弾幕バトルで相手が落ちたときの爆発(見た目と音だけ。計算には関わらない)。演出がオフなら、音と振動だけ

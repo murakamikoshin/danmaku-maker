@@ -53,7 +53,7 @@ const RUN_KEEP_MS = 14 * 86_400_000;
 // ---- 週ごとの種 ----
 
 /** ランク戦のステージの作り方の版。2 = 自機狙いをやめて固定の向き・序盤から手ごたえ(1.3.0 のビルド87から) */
-export const RANKED_STAGE_VERSION = 2;
+export const RANKED_STAGE_VERSION = 3;
 
 /** 日本時間の月曜 0 時で切り替わる週の番号 */
 export function weekOf(now: number): number {

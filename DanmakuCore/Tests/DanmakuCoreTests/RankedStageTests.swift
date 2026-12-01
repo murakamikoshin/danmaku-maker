@@ -10,13 +10,15 @@ final class RankedStageTests: XCTestCase {
         XCTAssertEqual(st.lifeMode, .lives)
         XCTAssertEqual(st.lifeCount, 1)
         // 区切りが進むほど、発射台が多い(難しい)
-        func count(_ k: Int) -> Int { st.emitters.filter { Int($0.s) / RankedStage.segmentSeconds == k }.count }
+        // 最後の2つは、ボスの乱入の技
+        let normal = Array(st.emitters.dropLast(RankedStage.invasionSegments.count))
+        func count(_ k: Int) -> Int { normal.filter { Int($0.s) / RankedStage.segmentSeconds == k }.count }
         XCTAssertLessThanOrEqual(count(0), count(11))
         XCTAssertEqual(RankedStage.hard(segment: 0), 300)
         XCTAssertEqual(RankedStage.hard(segment: 11), 993)
         XCTAssertTrue(st.emitters.allSatisfy { $0.aim == 1 }, "自機狙いにしない(二人が同じ弾をよける)")
         // どの発射台も、自分の区切りの中で始まって終わる
-        for e in st.emitters {
+        for e in normal {
             let k = Int(e.s) / RankedStage.segmentSeconds
             XCTAssertEqual(e.e, Double((k + 1) * RankedStage.segmentSeconds))
             XCTAssertLessThan(e.s, e.e)
@@ -43,6 +45,64 @@ final class RankedStageTests: XCTestCase {
                     return out
                 }
                 XCTAssertEqual(shoot(px: W * 0.15, py: H * 0.9), shoot(px: W * 0.85, py: H * 0.6), "seed \(seed) \(m.t)")
+            }
+        }
+    }
+
+    /// ボスの乱入: 2回・別のボス・いつでも売っているボスだけ・その間はふだんの弾幕が休む
+    func testInvasions() {
+        var seen = Set<BossCharacter>()
+        for seed: UInt32 in 0..<300 {
+            let inv = RankedStage.invasions(seed: seed &* 2_654_435_761)
+            XCTAssertEqual(inv.map(\.start), [60, 120])
+            XCTAssertNotEqual(inv[0].boss, inv[1].boss)
+            for v in inv {
+                seen.insert(v.boss)
+                XCTAssertTrue(v.boss.purchasable && v.boss.season == nil && v.boss != .dragon)
+                XCTAssertEqual(v.emitter.t.bossCharacter, v.boss, "そのボスの専用の技")
+            }
+        }
+        XCTAssertEqual(seen.count, RankedStage.invasionMoves.count, "どのボスも出る")
+        let st = RankedStage.stage(seed: 12345)
+        let inv = RankedStage.invasions(seed: 12345)
+        XCTAssertEqual(Array(st.emitters.suffix(2)), inv.map(\.emitter))
+        for v in inv {
+            XCTAssertFalse(st.emitters.dropLast(2).contains { $0.s >= v.start && $0.s < v.leave }, "乱入の間は、ふだんの弾幕を撃たない")
+        }
+    }
+
+    /// 乱入の技も、自機の位置に左右されない(画面の外へ出るまで、枝分かれも含めて比べる)
+    func testInvasionMovesDoNotDependOnPlayer() {
+        let W = DanmakuConfig.width, H = DanmakuConfig.height
+        for (_, moves) in RankedStage.invasionMoves {
+            for m in moves {
+                let e = Emitter(t: m.t, x: 0.5, y: 0.2, s: 0, e: 7.5, i: m.i, c: m.c, v: m.v, r: m.r, aim: 1)
+                func run(_ px: Double, _ py: Double) -> [Bullet] {
+                    var bs: [Bullet] = [], trace: [Bullet] = []
+                    var rng = Mulberry32(seed: 9), ar = Mulberry32(seed: 3)
+                    var next = 0.0, k = 0
+                    for s in 0..<(12 * 120) {
+                        while Double(s) / 120 >= next && next < 7.5 {
+                            Simulation.emitAimed(e, shot: k, cx: W / 2, cy: H * 0.2, px: px, py: py, aimRng: &ar, rng: &rng, into: &bs)
+                            k += 1; next += m.i
+                        }
+                        var keep: [Bullet] = []
+                        for var b in bs {
+                            switch b.advance(dt: DanmakuConfig.step, width: W, playerX: px, playerY: py) {
+                            case .burst: keep += b.fragments()
+                            case .gone: break
+                            case .alive:
+                                if b.isDormant || b.isBeam || b.isBlast || (b.x > -80 && b.x < W + 80 && b.y > -80 && b.y < H + 80) { keep.append(b) }
+                            }
+                        }
+                        bs = keep
+                        if s % 12 == 0 { trace += bs }
+                    }
+                    return trace
+                }
+                let a = run(W * 0.15, H * 0.9)
+                XCTAssertFalse(a.isEmpty, "\(m.t)")
+                XCTAssertEqual(a, run(W * 0.85, H * 0.6), "\(m.t)")
             }
         }
     }
@@ -119,7 +179,7 @@ final class RankedStageTests: XCTestCase {
     func testExportFixtures() throws {
         guard let path = ProcessInfo.processInfo.environment["EXPORT_RANKED_FIXTURES"] else { throw XCTSkip("書き出し先が無いので飛ばす") }
         var out: [Fixture] = []
-        let seeds: [UInt32] = [1, 42, 777, 9_999, 123_456, 0xDEAD_BEEF, 0xFFFF_FFFF, 31_337]
+        let seeds: [UInt32] = [1, 42, 777, 9_999, 123_456, 0xDEAD_BEEF, 0xFFFF_FFFF, 31_337, 12, 14, 72, 2_009]   // 後ろの4つは、乱入の技が全部入るように
         var rs: UInt64 = 10
         for seed in seeds {
             let st = RankedStage.stage(seed: seed)
