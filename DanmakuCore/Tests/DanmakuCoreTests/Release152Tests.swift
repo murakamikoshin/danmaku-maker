@@ -119,6 +119,45 @@ final class Release152Tests: XCTestCase {
         XCTAssertEqual(sim.outcome, .cleared)
     }
 
+    // MARK: 光線の予告・照射の秒数、発射台の名前
+
+    func testBeamTimesAreRoundedAndOnlyForBeamPatterns() {
+        XCTAssertNil(Emitter.sanitizedBeamCharge(1))
+        XCTAssertEqual(Emitter.sanitizedBeamCharge(0.1), 0.3)
+        XCTAssertEqual(Emitter.sanitizedBeamCharge(9), 3)
+        XCTAssertEqual(Emitter.sanitizedBeamFire(0.649), 0.6)
+        XCTAssertTrue(Emitter.beamPatterns.contains(.chargeBeam))
+        XCTAssertFalse(Emitter.beamPatterns.contains(.ring))
+        func kept(_ t: DanmakuCore.Pattern) -> Emitter { Stage(name: "b", mode: .survive, durationSec: 20, emitters: [Emitter(t: t, bc: 2, bf: 1.5)]).sanitized().emitters[0] }
+        XCTAssertEqual(kept(.chargeBeam).bc, 2); XCTAssertEqual(kept(.chargeBeam).bf, 1.5)
+        XCTAssertNil(kept(.ring).bc, "光線を撃たないパターンには付けない"); XCTAssertNil(kept(.ring).bf)
+    }
+
+    func testBeamFiresAfterChargeAndLastsForFireTime() {
+        let st = Stage(name: "b", mode: .survive, durationSec: 20, emitters: [Emitter(t: .chargeBeam, s: 0, e: 0.5, i: 15, bc: 0.4, bf: 1.2)], lifeMode: .hp, lifeCount: 20).sanitized()
+        var sim = Simulation(stage: st)
+        sim.invincible = true
+        var first: Double?, start: Double?, end: Double?
+        while sim.waveT < 6 {
+            sim.step(.zero)
+            if first == nil, sim.bullets.contains(where: \.isBeam) { first = sim.waveT }
+            if start == nil, sim.bullets.contains(where: \.beamFiring) { start = sim.waveT }
+            if start != nil, end == nil, !sim.bullets.contains(where: \.isBeam) { end = sim.waveT }
+        }
+        XCTAssertEqual(start! - first!, 0.4, accuracy: 0.02)
+        XCTAssertEqual(end! - start!, 1.2, accuracy: 0.02)
+    }
+
+    func testEmitterMemoStaysInDraftButNotInStage() throws {
+        var m = Emitter(t: .ring)
+        m.nm = "追尾の輪"
+        let back = try JSONDecoder().decode(Emitter.self, from: JSONEncoder().encode(m))
+        XCTAssertEqual(back.nm, "追尾の輪", "下書きには残る")
+        XCTAssertNil(Stage(name: "n", mode: .survive, durationSec: 20, emitters: [m]).sanitized().emitters[0].nm, "ステージ(投稿・クリア確認)には入らない")
+        let w = Wave(kind: .boss, durationSec: 60, bossHp: 200, bossMove: 0, emitters: [m])
+        XCTAssertNil(Stage(name: "n", mode: .sequence, durationSec: 0, emitters: [], waves: [w]).sanitized().waves![0].emitters[0].nm)
+    }
+
     func testSpeedKeepsTwoDecimals() {
         XCTAssertEqual(Stage(name: "v", mode: .survive, durationSec: 20, emitters: [Emitter(t: .ring, v: 2.37)]).sanitized().emitters[0].v, 2.37, "細かい速さ(0.01 刻み)が丸められない")
     }

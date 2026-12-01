@@ -86,8 +86,8 @@ function baseHitDistanceSquared(b: Bullet): number {
 }
 
 /** チャージビームが (px, py) に当たるか。撃っている間だけ、出る場所から向きのほうへ伸びる光線に触れると当たる(1本で1回だけ) */
-export function beamHits(b: { x: number; y: number; vx: number; vy: number; age: number; bounces: number; maxSpeed?: number }, px: number, py: number): boolean {
-  if (b.age < BEAM_CHARGE || b.bounces <= 0) return false;
+export function beamHits(b: { x: number; y: number; vx: number; vy: number; age: number; bounces: number; maxSpeed?: number; bc?: number }, px: number, py: number): boolean {
+  if (b.age < (b.bc ?? BEAM_CHARGE) || b.bounces <= 0) return false;
   const rx = px - b.x, ry = py - b.y;
   const along = rx * b.vx + ry * b.vy;
   const len = b.maxSpeed ?? 0;
@@ -288,6 +288,8 @@ function hashEmitters(h: Fnv, list: Emitter[]) {
 interface Follow { pts: readonly number[]; ox: number; oy: number; cs: number; sn: number; scale: number }
 interface Bullet {
   x: number; y: number; vx: number; vy: number; color: number; turn: number; homeLeft: number; accel: number; maxSpeed: number; bounces: number; script: number; age: number; follow?: Follow;
+  /** 光線の予告の秒数(発射台の bc。1.5.2。なければ BEAM_CHARGE) */
+  bc?: number;
   /** 重力弾・膨らむ泡・地雷・爆風だけが使う(ない弾は 0 と同じ)。アプリの Bullet と同じ意味 */
   gravity?: number; radius?: number; grow?: number; growMax?: number; fuse?: number;
   /** スワイプ弾幕: もうかすった弾(1発で1回だけ数える) */
@@ -681,6 +683,15 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       cx += o.dx; cy += o.dy;
     }
     fireAimed(m, idx, cx, cy, awakened, s);
+    // 光線の予告・照射の秒数(1.5.2)。狙いを合わせる時間(u0)も、予告と同じ割合(アプリと同じ)
+    if (m.bc !== undefined || m.bf !== undefined) {
+      for (let j = before; j < bullets.length; j++) {
+        const b = bullets[j]!;
+        if (b.script !== BEAM_SCRIPT) continue;
+        if (m.bc !== undefined) { b.bc = m.bc; if (b.u0) b.u0 *= m.bc / BEAM_CHARGE; }
+        if (m.bf !== undefined) b.homeLeft = m.bf;
+      }
+    }
     // 弾の大きさ・画面の外でも消さない(1.5.1)。撃った弾にだけ付ける(アプリと同じ)
     if (m.sz !== undefined || m.om === 1) {
       const sc = (m.sz ?? 100) / 100, wide = m.om === 1;
@@ -912,9 +923,9 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       } else if (b.script === BEAM_SCRIPT) {
         // チャージビーム: 動かない。ためて、撃って、消える。当たっても光線は消えない。なぎ払いは、撃っている間だけ首を振る
         b.age += dt;
-        if (b.age >= BEAM_CHARGE + (b.homeLeft > 0 ? b.homeLeft : BEAM_FIRE)) continue;
+        if (b.age >= (b.bc ?? BEAM_CHARGE) + (b.homeLeft > 0 ? b.homeLeft : BEAM_FIRE)) continue;
         if ((b.u0 ?? 0) > 0 && b.age < (b.u0 ?? 0)) lockBeam(b, px, py);
-        if (b.turn !== 0 && b.age >= BEAM_CHARGE) {
+        if (b.turn !== 0 && b.age >= (b.bc ?? BEAM_CHARGE)) {
           const na = Math.atan2(b.vy, b.vx) + b.turn * dt;
           b.vx = Math.cos(na); b.vy = Math.sin(na);
         }

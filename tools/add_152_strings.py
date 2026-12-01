@@ -5,6 +5,21 @@ import json, pathlib
 P = pathlib.Path(__file__).resolve().parent.parent / 'DanmakuApp/Localizable.xcstrings'
 L = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'pt-BR', 'ru', 'zh-Hans', 'zh-Hant']
 TEXT = {
+    'a11y.type': ['Tippen, um eine Zahl einzugeben', 'Tap to type a number', 'Toca para escribir un número', 'Touchez pour saisir un nombre', '押すと、数字を入力できます', '누르면 숫자를 입력할 수 있어요', 'Toque para digitar um número', 'Нажмите, чтобы ввести число', '点按可输入数字', '點按可輸入數字'],
+    'editor.emitters.list': ['Emitterliste', 'Emitter list', 'Lista de emisores', 'Liste des émetteurs', '発射台の一覧', '발사기 목록', 'Lista de emissores', 'Список излучателей', '发射器列表', '發射器列表'],
+    'editor.emitters.foldall': ['Alle einklappen', 'Fold all', 'Plegar todo', 'Tout replier', 'ぜんぶ畳む', '모두 접기', 'Recolher tudo', 'Свернуть все', '全部收起', '全部收起'],
+    'editor.emitters.openall': ['Alle ausklappen', 'Open all', 'Abrir todo', 'Tout déplier', 'ぜんぶ開く', '모두 펼치기', 'Abrir tudo', 'Развернуть все', '全部展开', '全部展開'],
+    'editor.emitter.memo': ['Name (für dich, bis 12 Zeichen)', 'Name (just for you, up to 12)', 'Nombre (solo para ti, hasta 12)', 'Nom (pour vous, 12 max.)', '名前(自分用のメモ。12文字まで)', '이름(나만 보는 메모, 12자까지)', 'Nome (só para você, até 12)', 'Имя (для себя, до 12)', '名称(自用备注,最多12字)', '名稱(自用備註,最多12字)'],
+    'editor.beam.charge': ['Vorwarnung', 'Warning time', 'Tiempo de aviso', 'Durée d’alerte', '予告の長さ', '예고 시간', 'Tempo de aviso', 'Предупреждение', '预警时间', '預警時間'],
+    'editor.beam.fire': ['Strahldauer', 'Firing time', 'Duración del rayo', 'Durée du tir', '照射の長さ', '발사 시간', 'Duração do raio', 'Длительность луча', '照射时间', '照射時間'],
+    'editor.beam.fire.auto': ['Standard', 'Default', 'Normal', 'Standard', '標準', '기본', 'Padrão', 'Обычная', '标准', '標準'],
+    'editor.beam.note': [
+        'Zeit von der Warnlinie bis zum Schuss und wie lange der Laser bleibt.', 'How long the warning line shows before the laser fires, and how long the laser stays.',
+        'Tiempo desde la línea de aviso hasta el disparo y cuánto dura el láser.', 'Durée entre la ligne d’alerte et le tir, puis durée du laser.',
+        'レーザーの予告線が出てから撃つまでの時間と、撃っている時間です。', '레이저 예고선이 나온 뒤 발사까지의 시간과 발사하는 시간이에요.',
+        'Tempo da linha de aviso até o disparo e quanto o laser dura.', 'Время от линии предупреждения до выстрела и длительность лазера.',
+        '激光从预警线出现到发射的时间,以及照射的时间。', '雷射從預警線出現到發射的時間,以及照射的時間。',
+    ],
     'play.hold': ['Ausharren %lld s', 'Endure %lld s', 'Resiste %lld s', 'Tenez %lld s', '耐久 あと%lld秒', '버티기 %lld초', 'Resista %lld s', 'Держитесь %lld с', '坚持 %lld秒', '堅持 %lld秒'],
     'editor.phases.hold': ['Ausharr-Phasen', 'Endurance phases', 'Fases de resistencia', 'Phases d’endurance', '耐久の段階', '버티기 단계', 'Fases de resistência', 'Фазы на выживание', '坚持阶段', '堅持階段'],
     'editor.phases.hold.off': ['Aus', 'Off', 'No', 'Non', 'なし', '없음', 'Não', 'Нет', '无', '無'],
@@ -31,7 +46,7 @@ TEXT = {
     'shop.custom.colors.note': [
         'Je Kugelfarbe ein eigenes Bild. Farben ohne Bild nutzen das Kugelbild oben.', 'Use a different image for each bullet color. Colors without one use the bullet image above.',
         'Usa una imagen distinta por color. Los colores sin imagen usan la de arriba.', 'Une image par couleur. Les couleurs sans image utilisent celle du dessus.',
-        '発射台の「弾の色」ごとに、ちがう画像を使えます。選んでいない色は、上の「弾」の画像になります。', '발사대의 탄 색깔마다 다른 이미지를 쓸 수 있어요. 고르지 않은 색은 위의 탄 이미지가 돼요.',
+        '発射台の「弾の色」ごとに、ちがう画像を使えます。選んでいない色は、上の「弾」の画像になります。', '발사기의 탄 색깔마다 다른 이미지를 쓸 수 있어요. 고르지 않은 색은 위의 탄 이미지가 돼요.',
         'Use uma imagem diferente por cor. Cores sem imagem usam a de cima.', 'Своя картинка для каждого цвета. Цвета без картинки используют картинку выше.',
         '每种子弹颜色可使用不同图片。未选择的颜色使用上方的子弹图片。', '每種子彈顏色可使用不同圖片。未選擇的顏色使用上方的子彈圖片。',
     ],

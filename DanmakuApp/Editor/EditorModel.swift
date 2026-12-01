@@ -91,7 +91,7 @@ extension Emitter {
         let d = Emitter.make(t, end: e)
         i = d.i; c = d.c; v = d.v; r = d.r
         a = 0; k = 0; sh = nil; aim = nil; mir = nil; yr = nil
-        sz = nil; om = nil; jr = nil
+        sz = nil; om = nil; jr = nil; bc = nil; bf = nil
     }
 
     /// パターンを変えたとき、位置・タイミング・色は残して、弾の設定だけ初期値に戻す
@@ -104,6 +104,7 @@ extension Emitter {
         // 位置を使わないパターンは、発射位置をずらせない。竜王の大技は、弾の設定を使わない
         if Emitter.positionless.contains(p) { jr = nil }
         if p.dragonMove != nil { sz = nil; om = nil; jr = nil }
+        if !Emitter.beamPatterns.contains(p) { bc = nil; bf = nil }   // 光線を撃たないパターンでは使わない
         // 狙い方が効かないパターンでは外す(雨のように、ランダムだけ効くものは固定を外す)
         switch aimSupport {
         case .none: aim = nil

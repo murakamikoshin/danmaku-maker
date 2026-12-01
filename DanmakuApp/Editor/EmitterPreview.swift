@@ -271,7 +271,7 @@ struct BeamLook {
     init(_ b: Bullet) {
         if b.beamFiring {
             // 撃っている間: 太い光線。終わりぎわに薄くなって消える
-            let f = (b.age - DanmakuConfig.beamCharge) / b.beamFireTime
+            let f = (b.age - b.charge) / b.beamFireTime
             firing = true
             // 発射台の「弾の大きさ」(1.5.1)で、光線も同じ倍率で太くなる(当たる太さと同じ)
             width = (b.radius > 0 ? CGFloat(b.radius * 2) : 18) * CGFloat(b.scale)

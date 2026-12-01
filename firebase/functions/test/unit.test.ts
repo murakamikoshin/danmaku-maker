@@ -1506,6 +1506,17 @@ describe("1.5.2: 耐久の段階・8色目と9色目の弾", () => {
       expect(r.ok && [r.stage.emitters[0]!.k, r.stage.needs]).toEqual([k, 11]);
     }
   });
+  it("光線の予告(bc)と照射(bf)は 0.1 刻み。予告の 1 秒は保存しない", () => {
+    const r = validatePublish(good({ emitters: [em({ t: "chargeBeam", bc: 0.4, bf: 1.2 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.bc, r.stage.emitters[0]!.bf, r.stage.needs]).toEqual([0.4, 1.2, 11]);
+    const std = validatePublish(good({ emitters: [em({ t: "chargeBeam", bc: 1 })] }));
+    expect(std.ok && ["bc" in std.stage.emitters[0]!, (std.stage.needs ?? 1) < 11]).toEqual([false, true]);
+    for (const bad of [{ bc: 0.2 }, { bc: 3.1 }, { bc: 0.45 }, { bc: "1" }, { bf: 0 }, { bf: 3.5 }, { bf: 0.55 }]) expect(validatePublish(good({ emitters: [em({ t: "chargeBeam", ...bad })] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("発射台の名前(nm。作る人のメモ)は、保存しない", () => {
+    const r = validatePublish(good({ emitters: [em({ nm: "メモ" })] }));
+    expect(r.ok && "nm" in r.stage.emitters[0]!).toBe(false);
+  });
   it("耐久の段階(pd)は、段階の数と同じ長さの 0 か 3〜60。ボス戦と連戦のボスだけ", () => {
     const r = validatePublish(boss({ pd: [0, 12, 60] }));
     expect(r.ok && [r.stage.pd, r.stage.needs]).toEqual([[0, 12, 60], 11]);

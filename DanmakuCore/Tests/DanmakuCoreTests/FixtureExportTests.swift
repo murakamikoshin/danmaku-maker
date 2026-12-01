@@ -614,6 +614,21 @@ final class FixtureExportTests: XCTestCase {
             stages.append(("seq-pd", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 15, waves: [w1, w2]).sanitized()))
         }
 
+        // 光線の予告・照射の秒数(bc・bf)。光線を撃つパターン全部で、サーバーと一致するか
+        func beamStage(_ ts: [DanmakuCore.Pattern], look: Int?, bc: Double, bf: Double) -> Stage {
+            let list = emitters(ts, boss: true).map { m -> Emitter in var e = m; e.bc = bc; e.bf = bf; return e }
+            return Stage(name: "l", mode: .boss, durationSec: 60, bossHp: 400, bossMove: 1, emitters: list, lifeMode: .hp, lifeCount: 14, bossLook: look).sanitized()
+        }
+        let laserPatterns = DanmakuCore.Pattern.allCases.filter { Emitter.beamPatterns.contains($0) }
+        let freeBeams = laserPatterns.filter { $0.bossCharacter == nil }
+        for (k, i) in stride(from: 0, to: freeBeams.count, by: 4).enumerated() {
+            stages.append(("beam-time-\(i)", beamStage(Array(freeBeams[i..<min(i + 4, freeBeams.count)]), look: nil, bc: k % 2 == 0 ? 0.4 : 2.2, bf: k % 2 == 0 ? 1.3 : 0.3)))
+        }
+        for c in BossCharacter.allCases {
+            let own = laserPatterns.filter { $0.bossCharacter == c }
+            if !own.isEmpty { stages.append(("beam-time-char-\(c.rawValue)", beamStage(own, look: c.rawValue, bc: 0.6, bf: 0.9))) }
+        }
+
         var cases: [Case] = []
         var seed: UInt64 = 1
         for (name, st) in stages {

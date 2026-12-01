@@ -547,7 +547,8 @@ public struct Wave: Codable, Equatable, Sendable {
                     path: m.t == .custom ? PathData.sanitized(m.path) : nil,
                     sh: Emitter.sanitizedShape(m.sh), mir: m.mir == 1 ? 1 : nil, aim: Emitter.sanitizedAim(m.aim, pattern: Wave.allowedPattern(m.t, look: look)),
                     yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
-                    sz: m.sz, om: m.om, jr: m.jr)
+                    sz: m.sz, om: m.om, jr: m.jr,
+                    bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil)
         }
         var out = Wave(kind: kind, durationSec: d, bossHp: hp, bossMove: mv, emitters: isBoss ? Array(ems) : Wave.fixedTiming(Array(ems), limit: d), warning: (isBoss && warning == true) ? true : nil,
                     defeat: isBoss ? Wave.sanitizedDefeat(defeat) : nil,
@@ -664,10 +665,16 @@ public struct Emitter: Codable, Equatable, Sendable {
     public var om: Int?
     /// 発射位置を、撃つたびにランダムにずらす半径(px。1.5.1 から): nil = ずらさない。10〜150 の 10 刻み。ボスの位置・決めた場所のまわりに散らす。needs: 10
     public var jr: Int?
+    /// 光線(レーザー)の、予告線が出てから撃つまでの秒数(1.5.2 から): nil = 1 秒(これまでと同じ)。0.3〜3 の 0.1 刻み。needs: 11
+    public var bc: Double?
+    /// 光線を撃っている秒数(1.5.2 から): nil = パターンの標準。0.1〜3 の 0.1 刻み。needs: 11
+    public var bf: Double?
+    /// 発射台の名前(1.5.2。作る人のメモ。下書きにだけ残り、sanitized() で外れるので、遊ぶステージや投稿には入らない)
+    public var nm: String?
 
     public init(t: Pattern, x: Double = 0.5, y: Double = 0.2, s: Double = 0, e: Double = 30,
                 i: Double = 1, c: Int = 16, v: Double = 2, r: Double = 0, k: Int = 0, ph: Int = 0, p: Int = 0, a: Int = 0, path: [Double]? = nil, sh: Int? = nil, mir: Int? = nil, aim: Int? = nil, yr: Int? = nil,
-                sz: Int? = nil, om: Int? = nil, jr: Int? = nil) {
+                sz: Int? = nil, om: Int? = nil, jr: Int? = nil, bc: Double? = nil, bf: Double? = nil) {
         self.t = t; self.x = x; self.y = y; self.s = s; self.e = e
         self.i = i; self.c = c; self.v = v; self.r = r; self.k = k; self.ph = ph; self.p = p; self.a = a
         self.path = path
@@ -680,7 +687,39 @@ public struct Emitter: Codable, Equatable, Sendable {
         self.sz = free ? Emitter.sanitizedSize(sz) : nil
         self.om = free && om == 1 ? 1 : nil
         self.jr = free && !Emitter.positionless.contains(t) ? Emitter.sanitizedJitter(jr) : nil
+        self.bc = free ? Emitter.sanitizedBeamCharge(bc) : nil
+        self.bf = free ? Emitter.sanitizedBeamFire(bf) : nil
     }
+
+    /// 光線の予告・照射の秒数の範囲。0.1 刻み。予告は 1 秒(標準)なら保存しない
+    public static let beamChargeRange = 0.3...3.0
+    public static let beamFireRange = 0.1...3.0
+    public static func sanitizedBeamCharge(_ v: Double?) -> Double? {
+        guard let v, v.isFinite else { return nil }
+        let r = (min(max(v, beamChargeRange.lowerBound), beamChargeRange.upperBound) * 10).rounded() / 10
+        return r == DanmakuConfig.beamCharge ? nil : r
+    }
+    public static func sanitizedBeamFire(_ v: Double?) -> Double? {
+        guard let v, v.isFinite else { return nil }
+        return (min(max(v, beamFireRange.lowerBound), beamFireRange.upperBound) * 10).rounded() / 10
+    }
+    /// 光線を撃つパターン(予告・照射の秒数を決められるもの)。一度だけ、実際に撃たせて調べる
+    public static let beamPatterns: Set<Pattern> = {
+        var found: Set<Pattern> = []
+        for t in Pattern.allCases where t.dragonMove == nil && t != .custom {
+            let m = Emitter(t: t, c: 8)
+            search: for awakened in [false, true] {
+                for shot in 0..<8 {
+                    var rng = Mulberry32(seed: 1), out: [Bullet] = []
+                    Emit.emit(m, shot: shot, cx: 180, cy: 108, px: 180, py: 459, rng: &rng, into: &out, awakened: awakened, salt: 0)
+                    if out.contains(where: { $0.isBeam }) { found.insert(t); break search }
+                }
+            }
+        }
+        return found
+    }()
+    /// 発射台の名前の長さ(文字)
+    public static let maxMemo = 12
 
     /// 弾の大きさ(%)の範囲。100 は標準(保存しない)
     public static let sizeRange = 50...200
@@ -804,7 +843,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// ボス戦で、好きな場所から出すか
     public var firesFromPoint: Bool { p == 1 }
 
-    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr }
+    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr, bc, bf, nm }
 
     /// 出す場所が標準(ボス)のときは、データに入れない(これまでの投稿と同じ形のまま)
     public func encode(to encoder: Encoder) throws {
@@ -823,6 +862,9 @@ public struct Emitter: Codable, Equatable, Sendable {
         if let sz = Emitter.sanitizedSize(sz) { try c.encode(sz, forKey: .sz) }
         if om == 1 { try c.encode(1, forKey: .om) }
         if let jr = Emitter.sanitizedJitter(jr) { try c.encode(jr, forKey: .jr) }
+        if let bc = Emitter.sanitizedBeamCharge(bc) { try c.encode(bc, forKey: .bc) }
+        if let bf = Emitter.sanitizedBeamFire(bf) { try c.encode(bf, forKey: .bf) }
+        if let nm, !nm.isEmpty { try c.encode(nm, forKey: .nm) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -848,6 +890,9 @@ public struct Emitter: Codable, Equatable, Sendable {
         sz = Emitter.sanitizedSize((try? d.decodeIfPresent(Int.self, forKey: .sz)) ?? nil)
         om = (try? d.decodeIfPresent(Int.self, forKey: .om)).flatMap { $0 == 1 ? 1 : nil }
         jr = Emitter.positionless.contains(t) ? nil : Emitter.sanitizedJitter((try? d.decodeIfPresent(Int.self, forKey: .jr)) ?? nil)
+        bc = Emitter.sanitizedBeamCharge((try? d.decodeIfPresent(Double.self, forKey: .bc)) ?? nil)
+        bf = Emitter.sanitizedBeamFire((try? d.decodeIfPresent(Double.self, forKey: .bf)) ?? nil)
+        nm = (try? d.decodeIfPresent(String.self, forKey: .nm)) ?? nil
     }
 }
 
@@ -1286,7 +1331,8 @@ public struct Stage: Codable, Equatable, Sendable {
                     path: m.t == .custom ? PathData.sanitized(m.path) : nil,
                     sh: Emitter.sanitizedShape(m.sh), mir: m.mir == 1 ? 1 : nil, aim: Emitter.sanitizedAim(m.aim, pattern: Wave.allowedPattern(m.t, look: look)),
                     yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
-                    sz: m.sz, om: m.om, jr: m.jr)
+                    sz: m.sz, om: m.om, jr: m.jr,
+                    bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil)
         }
         // 耐久: 標準(ライフ1)は未指定に揃える。サーバーの検証と同じ丸め方
         let lm = effectiveLifeMode, lc = effectiveLifeCount

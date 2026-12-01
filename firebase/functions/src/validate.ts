@@ -50,6 +50,9 @@ export interface Emitter {
   om?: 1;
   /** 発射位置を撃つたびにずらす半径(px。1.5.1 から): 10〜150 の 10 刻み(needs: 10) */
   jr?: number;
+  /** 光線の予告の秒数(0.3〜3 の 0.1 刻み。1 は入れない)と、照射の秒数(0.1〜3 の 0.1 刻み)。1.5.2 から(needs: 11) */
+  bc?: number;
+  bf?: number;
 }
 
 /** ボスの段階の名前と必殺技(見た目だけ。アプリの PhaseInfo と同じ) */
@@ -276,6 +279,13 @@ const HOLD_MIN = 3, HOLD_MAX = 60;
 /** 弾の大きさ(%)と、発射位置のずれ(px)の範囲(アプリの Emitter.sizeRange / jitterRange と同じ) */
 const SIZE_MIN = 50, SIZE_MAX = 200, JITTER_MIN = 10, JITTER_MAX = 150;
 
+/** 0.1 刻みの数か(範囲の中)。そうでなければ null */
+const tenths = (v: unknown, lo: number, hi: number): number | null => {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  const r = Math.round(v * 10) / 10;
+  return Math.abs(r - v) < 1e-9 && r >= lo && r <= hi ? r : null;
+};
+
 /** ボスの段階の数の標準(3)と上限。1.3.0 から 4・5、1.4.2 から 1(段階なし)・2(needs: 7) */
 export const PHASE_COUNT_MIN = 3, PHASE_COUNT_MAX = 5, PHASE_COUNT_LOW = 1;
 /** 撃つ段階の値を、段階の番号の一覧にする(アプリの Emitter.phases(of:) と同じ)。0 や形の正しくない値は [] */
@@ -411,6 +421,10 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     if (om === null) return { ok: false, error: "emitter-range" };
     const jr = item.jr === undefined || item.jr === null ? 0 : int(item.jr, JITTER_MIN, JITTER_MAX);
     if (jr === null || jr % 10 !== 0) return { ok: false, error: "emitter-range" };
+    // 光線の予告・照射の秒数(1.5.2)。0.1 刻み。予告の 1 秒は標準なので捨てる(アプリの sanitizedBeamCharge / sanitizedBeamFire と同じ)
+    const bc = item.bc === undefined || item.bc === null ? 1 : tenths(item.bc, 0.3, 3);
+    const bf = item.bf === undefined || item.bf === null ? 0 : tenths(item.bf, 0.1, 3);
+    if (bc === null || bf === null) return { ok: false, error: "emitter-range" };
     // 描いた軌道は、custom のときだけ付き、custom には必ず付く
     const isCustom = item.t === "custom";
     const path = isCustom ? validatePath(item.path) : null;
@@ -418,7 +432,7 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     if (opts.survive && fp === 1) return { ok: false, error: "emitter-point" };
     if (opts.survive && ph !== 0) return { ok: false, error: "emitter-range" };
     if (opts.survive && (s! >= opts.limit || e! <= s!)) return { ok: false, error: "emitter-timing" };
-    list.push({ t: item.t as Pattern, x: r2(x!), y: r2(y!), s: r2(s!), e: r2(e!), i: r2(i!), c: c!, v: r2(v!), r: Math.round(r!), k: k!, ph: ph!, ...(fp === 1 ? { p: 1 as const } : {}), ...(ang !== 0 ? { a: ang! } : {}), ...(path ? { path } : {}), ...(sh ? { sh: sh as 1 | 2 | 3 } : {}), ...(mir === 1 ? { mir: 1 as const } : {}), ...(aim ? { aim: aim as 1 | 2 } : {}), ...(yr ? { yr: yr as 1 | 2 } : {}), ...(sz !== 100 ? { sz } : {}), ...(om === 1 ? { om: 1 as const } : {}), ...(jr ? { jr } : {}) });
+    list.push({ t: item.t as Pattern, x: r2(x!), y: r2(y!), s: r2(s!), e: r2(e!), i: r2(i!), c: c!, v: r2(v!), r: Math.round(r!), k: k!, ph: ph!, ...(fp === 1 ? { p: 1 as const } : {}), ...(ang !== 0 ? { a: ang! } : {}), ...(path ? { path } : {}), ...(sh ? { sh: sh as 1 | 2 | 3 } : {}), ...(mir === 1 ? { mir: 1 as const } : {}), ...(aim ? { aim: aim as 1 | 2 } : {}), ...(yr ? { yr: yr as 1 | 2 } : {}), ...(sz !== 100 ? { sz } : {}), ...(om === 1 ? { om: 1 as const } : {}), ...(jr ? { jr } : {}), ...(bc !== 1 ? { bc } : {}), ...(bf ? { bf } : {}) });
   }
   return { ok: true, list };
 }
@@ -704,8 +718,8 @@ export function validatePublish(input: unknown): Validated {
   // 弾の大きさ・白い弾・画面の外でも消さない・発射位置のずれ・段階ごとの動き(1.5.1〜)は 10(古い版は読み飛ばして、違う動きになる)
   const uses151 = allEms.some((m) => m.sz !== undefined || m.om !== undefined || m.jr !== undefined || m.k === WHITE_COLOR)
     || bPm.v !== undefined || (waves ?? []).some((w) => w.pm !== undefined);
-  // 耐久の段階・8色目と9色目の弾(1.5.2〜)は 11
-  const uses152 = allEms.some((m) => m.k > WHITE_COLOR) || bPd.v !== undefined || (waves ?? []).some((w) => w.pd !== undefined);
+  // 耐久の段階・8色目と9色目の弾・光線の予告と照射の秒数(1.5.2〜)は 11
+  const uses152 = allEms.some((m) => m.k > WHITE_COLOR || m.bc !== undefined || m.bf !== undefined) || bPd.v !== undefined || (waves ?? []).some((w) => w.pd !== undefined);
   const needs = uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
     : contentLevelOf(bBossLook.v, waves, bSize.v, { bossMove, bossX: bHx.v, bossY: bHy.v, ...(input.mooksBreakable === true && bMooks.v !== undefined ? { mooksBreakable: true as const } : {}) });
   // 自機の絵の ID(形だけ確かめる)

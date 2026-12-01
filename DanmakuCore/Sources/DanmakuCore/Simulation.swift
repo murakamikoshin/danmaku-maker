@@ -41,6 +41,8 @@ public struct Bullet: Equatable, Sendable {
     public var scale: Double = 1
     /// 画面の外へ出ても、Emitter.wideMargin px 離れるまで消さない(発射台の om。1.5.1)
     public var wideCull = false
+    /// 光線の、予告線が出てから撃つまでの秒数(発射台の bc。1.5.2)
+    public var charge: Double = DanmakuConfig.beamCharge
     /// 堕天使の技だけが使う、予備の数値(羽・破片・閉じる輪。意味は印ごとに違う)
     public var u0: Double = 0
     public var u1: Double = 0
@@ -165,9 +167,9 @@ public struct Bullet: Equatable, Sendable {
 
     public var isBeam: Bool { script == Bullet.beamScript }
     /// ビームが撃たれている(当たる)ところか。ためている間は当たらない
-    public var beamFiring: Bool { isBeam && age >= DanmakuConfig.beamCharge }
+    public var beamFiring: Bool { isBeam && age >= charge }
     /// ためている間の進み具合(0〜1)
-    public var beamChargeProgress: Double { isBeam ? min(1, age / DanmakuConfig.beamCharge) : 0 }
+    public var beamChargeProgress: Double { isBeam ? min(1, age / charge) : 0 }
 
     /// ビームが (px, py) に当たるか。光線は出る場所から向きのほうへ、画面の外まで伸びる
     public func beamHits(_ px: Double, _ py: Double) -> Bool {
@@ -227,7 +229,7 @@ extension Bullet {
         if isBeam {
             // チャージビームは動かない。ためて、撃って、消える。なぎ払いは、撃っている間だけ首を振る
             age += dt
-            if age >= DanmakuConfig.beamCharge + beamFireTime { return .gone }
+            if age >= charge + beamFireTime { return .gone }
             if u0 > 0 && age < u0 {
                 // 照準: ためている間、自機のほうへなめらかに向きを合わせる(u0 秒で固定)
                 let want = atan2(playerY - y, playerX - x)
@@ -238,7 +240,7 @@ extension Bullet {
                 let na = cur + diff * Bullet.lockLerp
                 vx = cos(na); vy = sin(na)
             }
-            if turn != 0 && age >= DanmakuConfig.beamCharge {
+            if turn != 0 && age >= charge {
                 let na = atan2(vy, vx) + turn * dt
                 vx = cos(na); vy = sin(na)
             }
@@ -825,6 +827,13 @@ public struct Simulation {
             cx += o.dx; cy += o.dy
         }
         defer {
+            // 光線の予告・照射の秒数(1.5.2)。狙いを合わせる時間(u0)も、予告と同じ割合でのばす・縮める
+            if m.bc != nil || m.bf != nil {
+                for j in before..<out.count where out[j].isBeam {
+                    if let c = m.bc { out[j].charge = c; out[j].u0 *= c / DanmakuConfig.beamCharge }
+                    if let f = m.bf { out[j].homeLeft = f }
+                }
+            }
             // 弾の大きさ・画面の外でも消さない(1.5.1)。撃った弾にだけ付ける(サーバーの fire と同じ)
             if m.sz != nil || m.om == 1 {
                 let sc = m.bulletScale, wide = m.om == 1

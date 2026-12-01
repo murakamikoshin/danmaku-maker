@@ -9,6 +9,9 @@ struct EditorView: View {
     @State private var proceedToPublish = false
     @State private var confirmRevert = false
     @State private var collapsedCards: Set<Int> = []
+    /// 発射台の一覧(1.5.2)と、連戦の場面の中のカードを一度に畳む・開く合図
+    @State private var showEmitterList = false
+    @State private var fold = EmitterFold()
 
     /// 発射台のカードに渡す値。削除した直後は、消える途中のカードが「もう無い番号」を読みに来て落ちていた(要望: 削除ボタンで強制終了)。
     /// 番号が無いときは最後に読んだ値を返し、書き込みは捨てる
@@ -128,6 +131,7 @@ struct EditorView: View {
                                             duration: model.draft.duration == 0 ? 180 : model.draft.duration, canDelete: model.draft.emitters.count > 1,
                                             onDelete: { model.removeEmitter(at: i); collapsedCards = [] },
                                             externalCollapsed: collapsedBinding(i), showPreview: false)
+                                    .id(EmitterListSheet.cardID(i))
                             } header: {
                                 if !collapsedCards.contains(i) {
                                     EmitterPreview(emitter: safeEmitter(i).wrappedValue, isBoss: model.draft.mode != .survive, look: PreviewLook(draft: model.draft))
@@ -175,6 +179,43 @@ struct EditorView: View {
             .compatDismissKeyboardOnScroll()
             // パターンを選んで一覧が畳まれたとき、そのカードの位置へ戻すのに使う
             .environment(\.editorScroller, scroller)
+            .environment(\.emitterFold, fold)
+            // 発射台の一覧を開くボタン(2つ以上あるとき)。どこまでスクロールしていても、すぐ行けるように右下に置く
+            .overlay(alignment: .bottomTrailing) {
+                if EmitterListSheet.count(model.draft) >= 2 {
+                    Button { gameTap(); showEmitterList = true } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "list.bullet").font(.system(size: 14, weight: .heavy))
+                            Text("\(EmitterListSheet.count(model.draft))").font(.system(size: 14, weight: .heavy, design: .monospaced))
+                        }
+                        .foregroundStyle(GameStyle.ink).padding(.vertical, 12).padding(.horizontal, 14)
+                        .background(KeyCap(fill: GameStyle.yellow, radius: 14, depth: 3)).padding(.bottom, 3)
+                    }
+                    .buttonStyle(BounceButtonStyle())
+                    .padding(.trailing, 14).padding(.bottom, 14)
+                    .accessibilityLabel(Text("editor.emitters.list"))
+                    .accessibilityIdentifier("editor.emitters.list")
+                }
+            }
+            .sheet(isPresented: $showEmitterList) {
+                EmitterListSheet(draft: model.draft, foldAll: { on in
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        collapsedCards = on ? Set(model.draft.emitters.indices) : []
+                        fold = EmitterFold(version: fold.version + 1, collapsed: on)
+                    }
+                }, jump: { wave, e in
+                    showEmitterList = false
+                    if wave == nil { collapsedCards.remove(e) }
+                    let id = wave.map { EmitterListSheet.cardID($0, e) } ?? EmitterListSheet.cardID(e)
+                    // 面が閉じてから動かす。まだ作られていない場面は、先に場面まで動かす
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        if let wave { scroller.scrollTo(EmitterListSheet.waveID(wave), anchor: .top) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + (wave == nil ? 0 : 0.15)) {
+                            withAnimation(.easeInOut(duration: 0.25)) { scroller.scrollTo(id, anchor: UnitPoint(x: 0.5, y: wave == nil ? 0.25 : 0.1)) }
+                        }
+                    }
+                })
+            }
             }
         }
         .background(GameStyle.night.ignoresSafeArea())
@@ -688,7 +729,16 @@ struct SliderRow: View {
     var nudge: ((Int) -> Void)? = nil
     /// あれば、名前の下に「初期値に戻す」の小さなボタンを出す(初期値から変えたときだけ渡す)
     var onReset: (() -> Void)? = nil
+    /// キーボードで打つときの刻み(nil は step)と、画面の数字との倍率(%で出す位置は 100)
+    var typeStep: Double? = nil
+    var typeScale = 1.0
+    /// 値が目盛りの番号のとき(発射間隔)の、打ち込みの始めの値と、打った値の入れ方
+    var typedValue: Double? = nil
+    var onType: ((Double) -> Void)? = nil
     let format: (Double) -> String
+    @State private var typing = false
+    @State private var typed = ""
+    @FocusState private var typeFocused: Bool
 
     var body: some View {
         // − / + のある行とない行で、スライダーの左右の端と値の枠の位置をそろえる(ない行は、ボタンの場所を空けておく)
@@ -718,13 +768,66 @@ struct SliderRow: View {
         .opacity(disabled ? 0.35 : 1)
     }
 
-    private var valueBox: some View {
-        Text(format(value))
-            .font(.system(size: 12, weight: .bold, design: .monospaced))
-            .lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.vertical, 4).padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
-            .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
+    /// 値の枠。押すと、キーボードで数字を打てる(1.5.2)
+    @ViewBuilder private var valueBox: some View {
+        if typing {
+            TextField("", text: $typed)
+                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                .multilineTextAlignment(.center)
+                .keyboardType(.numbersAndPunctuation)   // 「確定」のキーがある(マイナスの角度も打てる)
+                .submitLabel(.done)
+                .autocorrectionDisabled(true)
+                .focused($typeFocused)
+                .onSubmit { commitTyped() }
+                .onChange(of: typeFocused) { f in if !f { commitTyped() } }
+                .padding(.vertical, 4).padding(.horizontal, 4)
+                .frame(maxWidth: .infinity)
+                .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
+                .overlay(PixelRect(cornerRadius: 8).stroke(GameStyle.yellow, lineWidth: 1.5))
+                .accessibilityIdentifier("slider.type")
+        } else {
+            Button {
+                gameTap()
+                let v = typedValue ?? value * typeScale
+                typed = String(format: "%g", (v * 100).rounded() / 100)
+                typing = true
+                DispatchQueue.main.async { typeFocused = true }
+            } label: {
+                Text(format(value))
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .foregroundStyle(GameStyle.text)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.vertical, 4).padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity)
+                    .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(format(value)))
+            .accessibilityHint(Text("a11y.type"))
+            .accessibilityIdentifier("slider.value")
+        }
+    }
+
+    /// 打った数字を入れる。範囲の外は端に、刻みの間は近い値にそろえる。数字でなければ、元のまま
+    private func commitTyped() {
+        guard typing else { return }
+        typing = false
+        guard let raw = SliderRow.parse(typed) else { return }
+        if let onType { onType(raw); return }
+        let st = typeStep ?? step, v = min(range.upperBound, max(range.lowerBound, raw / typeScale))
+        let snapped = range.lowerBound + ((v - range.lowerBound) / st).rounded() * st
+        let out = min(range.upperBound, max(range.lowerBound, (snapped * 1000).rounded() / 1000))
+        if out != value { value = out }
+    }
+
+    /// 全角の数字・カンマの小数点も読む。単位などの文字は読み飛ばす
+    static func parse(_ s: String) -> Double? {
+        let half = s.applyingTransform(.fullwidthToHalfwidth, reverse: false) ?? s
+        let t = half.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: "−", with: "-").replacingOccurrences(of: "ー", with: "-")
+            .filter { $0.isASCII && ($0.isNumber || $0 == "." || $0 == "-") }
+        guard let v = Double(t), v.isFinite else { return nil }
+        return v
     }
 
     private func nudgeButton(_ image: String, _ dir: Int, _ action: @escaping (Int) -> Void) -> some View {
@@ -1339,6 +1442,7 @@ private struct WaveCard: View {
                 EmitterCard(index: e, emitter: safeWaveEmitter(e),
                             isBoss: wave.kind == .boss, phaseCount: wave.phases ?? 3, look: look, advanced: advanced, duration: wave.duration,
                             canDelete: wave.emitters.count > 1, onDelete: { model.removeEmitter(e, fromWave: waveID) })
+                    .id(EmitterListSheet.cardID("\(waveID)", e))
             }
             AddButton(enabled: wave.emitters.count < DanmakuConfig.maxEmitters) { model.addEmitter(toWave: waveID) }
             PasteButton(enabled: wave.emitters.count < DanmakuConfig.maxEmitters) { model.pasteEmitter($0, toWave: waveID) }
@@ -1358,6 +1462,7 @@ private struct WaveCard: View {
         .padding(14)
         .background(GameStyle.panel, in: PixelRect(cornerRadius: 20))
         .overlay(PixelRect(cornerRadius: 20).stroke(GameStyle.violet.opacity(0.5), lineWidth: 1.5))
+        .id(EmitterListSheet.waveID("\(waveID)"))
     }
 
     @ViewBuilder private var bossControls: some View {
@@ -1428,5 +1533,101 @@ private struct WaveCard: View {
         .buttonStyle(BounceButtonStyle())
         .opacity(enabled ? 1 : 0.3)
         .disabled(!enabled)
+    }
+}
+
+/// 連戦の場面の中の発射台のカードを、一度に畳む・開く合図
+struct EmitterFold: Equatable { var version = 0; var collapsed = false }
+private struct EmitterFoldKey: EnvironmentKey { static let defaultValue = EmitterFold() }
+extension EnvironmentValues {
+    var emitterFold: EmitterFold {
+        get { self[EmitterFoldKey.self] }
+        set { self[EmitterFoldKey.self] = newValue }
+    }
+}
+
+/// 発射台の一覧(1.5.2)。色・名前・パターン・間隔・撃つ段階をまとめて見て、押すとそのカードへ移る
+struct EmitterListSheet: View {
+    let draft: Draft
+    let foldAll: (Bool) -> Void
+    /// 場面(連戦のとき)と、発射台の番号
+    let jump: (String?, Int) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    static func cardID(_ e: Int) -> String { "emitter.card.\(e)" }
+    static func cardID(_ wave: String, _ e: Int) -> String { "emitter.card.\(wave).\(e)" }
+    static func waveID(_ wave: String) -> String { "wave.card.\(wave)" }
+    static func count(_ d: Draft) -> Int { d.mode == .sequence ? d.waves.reduce(0) { $0 + $1.emitters.count } : d.emitters.count }
+
+    var body: some View {
+        CompatNavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        foldButton("editor.emitters.foldall", "rectangle.compress.vertical", true)
+                        foldButton("editor.emitters.openall", "rectangle.expand.vertical", false)
+                    }
+                    if draft.mode == .sequence {
+                        ForEach(Array(draft.waves.enumerated()), id: \.element.id) { n, w in
+                            Text(String(format: L("editor.wave.title"), n + 1)).font(.display(14)).foregroundStyle(GameStyle.yellow).padding(.top, 8)
+                            ForEach(Array(w.emitters.enumerated()), id: \.offset) { e, m in row(m, e, wave: "\(w.id)", boss: w.kind == .boss) }
+                        }
+                    } else {
+                        ForEach(Array(draft.emitters.enumerated()), id: \.offset) { e, m in row(m, e, wave: nil, boss: draft.mode != .survive) }
+                    }
+                }
+                .padding(16)
+            }
+            .background(GameStyle.night.ignoresSafeArea())
+            .navigationTitle(Text("editor.emitters.list"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button { dismiss() } label: { Image(systemName: "xmark") } } }
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func foldButton(_ key: LocalizedStringKey, _ symbol: String, _ on: Bool) -> some View {
+        Button { gameTap(); foldAll(on); dismiss() } label: {
+            Label(key, systemImage: symbol).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.text)
+                .lineLimit(1).minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 10))
+        }
+        .buttonStyle(BounceButtonStyle())
+    }
+
+    private func row(_ m: Emitter, _ e: Int, wave: String?, boss: Bool) -> some View {
+        let colors = Skin.of(draft.themeBullets).bulletColors
+        return Button { gameTap(); jump(wave, e) } label: {
+            HStack(spacing: 12) {
+                Text("\(e + 1)").font(.system(size: 15, weight: .heavy, design: .monospaced)).foregroundStyle(GameStyle.yellow).frame(width: 24)
+                ZStack {
+                    Circle().fill(Color(colors[min(max(m.k, 0), colors.count - 1)]))
+                    if Skin.isDark(colors[min(max(m.k, 0), colors.count - 1)]) { Circle().stroke(Color(white: 0.85), lineWidth: 1.5) }
+                }
+                .frame(width: 18, height: 18)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.nm.flatMap { $0.isEmpty ? nil : $0 } ?? L("pattern." + m.t.rawValue)).font(.system(size: 15, weight: .heavy)).foregroundStyle(GameStyle.text)
+                    Text(detail(m, boss: boss)).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 10).padding(.horizontal, 12)
+            .background(GameStyle.panel, in: PixelRect(cornerRadius: 12))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(BounceButtonStyle())
+        .accessibilityIdentifier("editor.emitters.row.\(e)")
+    }
+
+    private func detail(_ m: Emitter, boss: Bool) -> String {
+        var parts: [String] = []
+        if m.nm?.isEmpty == false { parts.append(L("pattern." + m.t.rawValue)) }
+        parts.append(IntervalScale.label(m.i))
+        if m.t.dragonMove == nil { parts.append("×\(m.c)"); parts.append("→\(String(format: "%.2f", m.v))") }
+        let ph = Emitter.phases(of: m.ph).sorted()
+        if boss && !ph.isEmpty { parts.append(ph.map { String(format: L("play.phase"), $0) }.joined(separator: "・")) }
+        return parts.joined(separator: "  ")
     }
 }

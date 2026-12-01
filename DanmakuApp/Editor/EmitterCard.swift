@@ -76,6 +76,7 @@ struct EmitterCard: View {
     /// カードの中にプレビューを出すか(連戦の場面は、場面ごとのカードの中)
     var showPreview = true
     @State private var localCollapsed = false
+    @Environment(\.emitterFold) private var fold
     private var collapsed: Bool {
         get { externalCollapsed?.wrappedValue ?? localCollapsed }
         nonmutating set { if let b = externalCollapsed { b.wrappedValue = newValue } else { localCollapsed = newValue } }
@@ -121,7 +122,12 @@ struct EmitterCard: View {
             HStack {
                 HStack(spacing: 8) {
                     bulletBadge
-                    Text(String(format: L("editor.emitter"), index + 1)).font(.display(14)).foregroundStyle(GameStyle.yellow)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(String(format: L("editor.emitter"), index + 1)).font(.display(14)).foregroundStyle(GameStyle.yellow)
+                        if collapsed, let nm = emitter.nm, !nm.isEmpty {
+                            Text(nm).font(.system(size: 12, weight: .heavy)).foregroundStyle(GameStyle.text).lineLimit(1)
+                        }
+                    }
                 }
                 Spacer()
                 Button { gameTap(); withAnimation(.easeInOut(duration: 0.2)) { collapsed.toggle() } } label: {
@@ -162,6 +168,15 @@ struct EmitterCard: View {
             }
             if !collapsed {
             if showPreview { EmitterPreview(emitter: emitter, isBoss: isBoss, look: look) }
+            // 発射台の名前(1.5.2。自分用のメモ。一覧と、畳んだカードに出る)
+            TextField("", text: Binding(get: { emitter.nm ?? "" }, set: { v in
+                let cut = String(v.replacingOccurrences(of: "\n", with: " ").prefix(Emitter.maxMemo))
+                emitter.nm = cut.isEmpty ? nil : cut
+            }), prompt: Text("editor.emitter.memo"))
+                .textFieldStyle(.plain).font(.system(size: 13, weight: .semibold))
+                .padding(.vertical, 8).padding(.horizontal, 10)
+                .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
+                .accessibilityIdentifier("emitter.memo.\(index)")
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -235,8 +250,8 @@ struct EmitterCard: View {
                         }
                     }
                     if emitter.firesFromPoint && !positionless {
-                        SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05) { "\(Int($0 * 100))%" }
-                        SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05) { "\(Int($0 * 100))%" }
+                        SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+                        SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("editor.phase").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
@@ -244,23 +259,24 @@ struct EmitterCard: View {
                         Text("editor.phase.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
-                    SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, disabled: positionless) { "\(Int($0 * 100))%" }
-                    SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05, disabled: positionless) { "\(Int($0 * 100))%" }
-                    SliderRow(label: "editor.start", value: $emitter.s, range: 0...Double(duration), step: 0.5) { String(format: "%g%@", $0, L("unit.s")) }
+                    SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+                    SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+                    SliderRow(label: "editor.start", value: $emitter.s, range: 0...Double(duration), step: 0.5, typeStep: 0.01) { String(format: "%g%@", $0, L("unit.s")) }
                     SliderRow(label: "editor.end", value: Binding(get: { min(emitter.e, Double(duration)) }, set: { emitter.e = $0 }),
-                              range: 0...Double(duration), step: 0.5) { $0 >= Double(duration) ? L("editor.until.end") : String(format: "%g%@", $0, L("unit.s")) }
+                              range: 0...Double(duration), step: 0.5, typeStep: 0.01) { $0 >= Double(duration) ? L("editor.until.end") : String(format: "%g%@", $0, L("unit.s")) }
                 }
             } else if !isBoss && !positionless {
                 // かんたん: 生き残りの発射台は、位置だけ選べる(時間は、最初から最後まで)
-                SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05) { "\(Int($0 * 100))%" }
-                SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05) { "\(Int($0 * 100))%" }
+                SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+                SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
             }
             // 間隔: 2 秒までは 0.05 秒きざみ(これまでと同じ)、それより先は 0.5 秒きざみで 15 秒まで(1本のスライダーのまま)
             // − / + で 0.01 秒ずつ細かく決められる(スライダーの目盛りの間の値も使える)
             SliderRow(label: "editor.interval", value: Binding(get: { Double(IntervalScale.index(emitter.i)) }, set: { emitter.i = IntervalScale.seconds(Int($0)) }),
                       range: 0...Double(IntervalScale.maxIndex), step: 1,
                       nudge: { emitter.i = IntervalScale.nudged(emitter.i, by: $0) },
-                      onReset: resetter(abs(emitter.i - defaults.i) > 0.001) { emitter.i = defaults.i }) { _ in IntervalScale.label(emitter.i) }
+                      onReset: resetter(abs(emitter.i - defaults.i) > 0.001) { emitter.i = defaults.i },
+                      typedValue: emitter.i, onType: { emitter.i = IntervalScale.nudged($0, by: 0) }) { _ in IntervalScale.label(emitter.i) }
             if isDragonMove {
                 Text("editor.dragon.interval.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
@@ -269,12 +285,12 @@ struct EmitterCard: View {
             // 速さ: スライダーは 0.1 きざみ、− / + で 0.01 ずつ(1.5.2。以前は 0.25 きざみだけ)
             SliderRow(label: "editor.speed", value: Binding(get: { emitter.v }, set: { emitter.v = ($0 * 100).rounded() / 100 }), range: 1...5, step: 0.1,
                       nudge: { emitter.v = min(5, max(1, ((emitter.v * 100).rounded() + Double($0)) / 100)) },
-                      onReset: resetter(abs(emitter.v - defaults.v) > 0.001) { emitter.v = defaults.v }) { String(format: "%.2f", $0) }
+                      onReset: resetter(abs(emitter.v - defaults.v) > 0.001) { emitter.v = defaults.v }, typeStep: 0.01) { String(format: "%.2f", $0) }
             // 向き: スライダーは 15° きざみ、− / + で 1° ずつ
             SliderRow(label: "editor.rotate", value: Binding(get: { Double(emitter.a) }, set: { emitter.a = Int($0) }),
                       range: -180...180, step: 15, disabled: !emitter.canRotate,
                       nudge: { emitter.a = min(180, max(-180, emitter.a + $0)) },
-                      onReset: resetter(emitter.a != 0) { emitter.a = 0 }) { "\(Int($0))°" }
+                      onReset: resetter(emitter.a != 0) { emitter.a = 0 }, typeStep: 1) { "\(Int($0))°" }
             // 左右反転(線対称): 発射位置・向き・回る向きを、画面の左右で反転して撃つ。
             // 向きの設定のすぐ下に置く(「くわしく」の奥の、弾の形と撃つ場所のあいだにあって、見つけにくかった)
             HStack {
@@ -284,6 +300,18 @@ struct EmitterCard: View {
                 GameToggle(isOn: Binding(get: { emitter.mir == 1 }, set: { emitter.mir = $0 ? 1 : nil }))
             }
             .accessibilityIdentifier("emitter.mirror.\(index)")
+            // 光線の予告・照射の秒数(1.5.2): 光線を撃つパターンだけ
+            if Emitter.beamPatterns.contains(emitter.t) {
+                SliderRow(label: "editor.beam.charge", value: Binding(get: { emitter.bc ?? DanmakuConfig.beamCharge }, set: { emitter.bc = Emitter.sanitizedBeamCharge($0) }),
+                          range: Emitter.beamChargeRange, step: 0.1,
+                          nudge: { emitter.bc = Emitter.sanitizedBeamCharge((emitter.bc ?? DanmakuConfig.beamCharge) + Double($0) * 0.1) },
+                          onReset: resetter(emitter.bc != nil) { emitter.bc = nil }) { String(format: "%.1f%@", $0, L("unit.s")) }
+                SliderRow(label: "editor.beam.fire", value: Binding(get: { emitter.bf ?? DanmakuConfig.beamFire }, set: { emitter.bf = Emitter.sanitizedBeamFire($0) }),
+                          range: Emitter.beamFireRange, step: 0.1,
+                          nudge: { emitter.bf = Emitter.sanitizedBeamFire((emitter.bf ?? DanmakuConfig.beamFire) + Double($0) * 0.1) },
+                          onReset: resetter(emitter.bf != nil) { emitter.bf = nil }) { emitter.bf == nil ? L("editor.beam.fire.auto") : String(format: "%.1f%@", $0, L("unit.s")) }
+                Text("editor.beam.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             // 弾の大きさ(1.5.1): 当たる広さ・光線の太さも同じ倍率で変わる(見た目だけではない)
             SliderRow(label: "editor.size", value: Binding(get: { Double(emitter.sz ?? 100) }, set: { emitter.sz = Emitter.sanitizedSize(Int($0)) }),
                       range: Double(Emitter.sizeRange.lowerBound)...Double(Emitter.sizeRange.upperBound), step: Double(Emitter.sizeStep),
@@ -317,6 +345,7 @@ struct EmitterCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("emitter.card.\(index)")
         .sheet(item: $shopFocus) { ShopView(focus: $0.id) }
+        .onChange(of: fold) { f in if externalCollapsed == nil { localCollapsed = f.collapsed } }
         .gameDialog("editor.reset.title", isPresented: $confirmReset, message: "editor.reset.message") {
             [GameDialogAction(title: "editor.reset.do", role: .destructive) { withAnimation(.easeInOut(duration: 0.2)) { emitter.resetSettings() } }, .cancel()]
         }
