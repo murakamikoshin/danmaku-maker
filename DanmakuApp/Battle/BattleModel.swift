@@ -97,6 +97,8 @@ final class BattleModel: ObservableObject {
     func start() {
         guard let uid, phase == .title || isResult else { return }
         cleanup()
+        // 前の対戦の相手を消す(残っていると、次の「相手が見つかった」で、新しい相手が届くまで前の相手の名前が一瞬出た)
+        match = nil
         phase = .searching(left: Self.searchSeconds)
         searchGen += 1
         let gen = searchGen
@@ -171,7 +173,6 @@ final class BattleModel: ObservableObject {
         remote = nil; botDeadTick = nil; opponentAlive = true; opponentTime = 0; myTime = 0; lastSent = -100
         scene.ghostPosition = { [weak self] in self?.ghost() }
         scene.onStep = { [weak self] sim in self?.step(sim) }
-        scene.onTime = { [weak self] t in self?.myTime = max(0, t) }
         scene.onFinish = { [weak self] sim, moves in Task { @MainActor in await self?.finish(sim: sim, moves: moves) } }
         scene.isPaused = true
         scene.holding = true
@@ -212,6 +213,10 @@ final class BattleModel: ObservableObject {
 
     /// 自機が 1 ステップ進むごと: ボットを同じ歩調で進める・自分の位置を送る(1 秒に 10 回)
     private func step(_ sim: Simulation) {
+        // 自分の時間は、相手と同じく「経過したステップ ÷ 120」(1.5.4)。ゲーム画面の onTime は残り時間(耐えきるステージでは減っていく)なので使わない
+        // 画面は 0.1 秒単位なので、変わったときだけ更新する(1ステップごとに画面を描き直さない)
+        let mine = (Double(sim.tick) / 12).rounded(.down) / 10
+        if mine != myTime { myTime = mine }
         // ボットは、自分と同じ歩調で 1 ステップ進める(その場で書き換えて、毎回の複製を避ける)
         if let moves = match?.botMoves, botSim != nil, botDeadTick == nil {
             let t = botSim!.tick

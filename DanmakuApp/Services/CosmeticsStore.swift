@@ -52,6 +52,7 @@ final class CosmeticsStore: ObservableObject {
         hitDotOn = defaults.bool(forKey: "cosmetics.hitDotOn")
         shipFxOn = defaults.object(forKey: "cosmetics.shipFxOn") as? Bool ?? true
         dimShots = defaults.bool(forKey: "cosmetics.dimShots")
+        battleGhostOn = defaults.object(forKey: "cosmetics.battleGhostOn") as? Bool ?? true
         ownership.adPatterns = AdPatternStore.load(defaults).unlocked
         ownership.freeBosses = Set((defaults.stringArray(forKey: Self.freeBossesKey) ?? []).compactMap { k in BossCharacter.allCases.first { $0.productKey == k } })
         ownedSkins = (defaults.stringArray(forKey: Self.skinsOwnedKey) ?? []).filter(ShipSkin.isValid)
@@ -99,6 +100,8 @@ final class CosmeticsStore: ObservableObject {
     @Published var shipFxOn: Bool { didSet { defaults.set(shipFxOn, forKey: "cosmetics.shipFxOn") } }
     /// 自機の弾を薄く描く(ボスを撃っている間も、敵の弾が見やすい)。見た目だけ(1.5.1)
     @Published var dimShots: Bool { didSet { defaults.set(dimShots, forKey: "cosmetics.dimShots") } }
+    /// 弾幕バトルで、相手の自機を薄く出す(オフでも、相手が落ちたときの爆発は出る)。見た目だけ(1.5.4)
+    @Published var battleGhostOn: Bool { didSet { defaults.set(battleGhostOn, forKey: "cosmetics.battleGhostOn") } }
 
     /// ステージの見た目を表示するか(見づらいときに、標準に戻せる)。遊ぶ人の設定
     @Published var showStageLook: Bool { didSet { defaults.set(showStageLook, forKey: "cosmetics.showStageLook") } }

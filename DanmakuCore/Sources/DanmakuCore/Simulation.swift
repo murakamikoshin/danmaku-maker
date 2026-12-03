@@ -43,6 +43,8 @@ public struct Bullet: Equatable, Sendable {
     public var wideCull = false
     /// 光線の、予告線が出てから撃つまでの秒数(発射台の bc。1.5.2)
     public var charge: Double = DanmakuConfig.beamCharge
+    /// 逆再生の弾(発射台の rv。1.5.4): 発射台に戻り着くまでの残り秒数(0 は、ふつうの弾)。戻り着いたら消える
+    public var revLeft: Double = 0
     /// 堕天使の技だけが使う、予備の数値(羽・破片・閉じる輪。意味は印ごとに違う)
     public var u0: Double = 0
     public var u1: Double = 0
@@ -68,6 +70,37 @@ public struct Bullet: Equatable, Sendable {
     public static let swayScript = 15
 
     public var isRing: Bool { script == Bullet.ringScript }
+
+    /// 逆再生できる弾の印(ふつうの弾・止まる・分裂・時差・ブーメラン・巨大・蛇行・ジグザグ)。光線・爆風・地雷・ボスの技の弾は、そのまま撃つ
+    static let reversibleScripts: Set<Int> = [0, 1, 2, 3, 5, 6, 9, 10]
+
+    /// 逆再生にする(撃った直後に1回だけ。サーバーの fullsim.ts の reverseFlight と同じ計算)。
+    /// 進む向きの先で画面の端に当たる所から、同じ速さで発射位置へ戻ってくる弾にする(途中の曲がり・加速などはしない)。
+    /// 描いた軌道の弾は、最後の点から軌道を逆にたどる。reversed は、軌道を逆にした入れ物(同じ軌道の弾で使い回す)
+    mutating func reverseFlight(width W: Double, height H: Double, reversed: (PathRef) -> PathRef) {
+        if let f = follow {
+            let n = f.ref.points.count / 2
+            guard n >= 2, f.scale > 0 else { return }
+            follow = PathFollow(ref: reversed(f.ref), ox: f.ox, oy: f.oy, cosR: f.cosR, sinR: f.sinR, scale: f.scale)
+            revLeft = Double(n - 1) * PathData.step / f.scale
+            age = 0
+            let p = PathData.position(follow!.ref.points, at: 0)
+            x = f.ox + f.cosR * p.x - f.sinR * p.y
+            y = f.oy + f.sinR * p.x + f.cosR * p.y
+            return
+        }
+        guard Bullet.reversibleScripts.contains(script) else { return }
+        let sp = (vx * vx + vy * vy).squareRoot()
+        guard sp >= 1 else { return }
+        let ux = vx / sp, uy = vy / sp
+        var d = Double.infinity
+        if ux > 0 { d = min(d, (W - x) / ux) } else if ux < 0 { d = min(d, -x / ux) }
+        if uy > 0 { d = min(d, (H - y) / uy) } else if uy < 0 { d = min(d, -y / uy) }
+        guard d.isFinite, d > 0 else { return }
+        x += ux * d; y += uy * d
+        vx = -vx; vy = -vy
+        revLeft = d / sp
+    }
 
     /// 画面の左右を反転する(発射の線対称)。向きの符号を持つ動き(カーブ・蛇行・光線のなぎ払い・回る破片/輪)は、回る向きも反対にする
     mutating func mirrorX() {
@@ -218,6 +251,20 @@ extension Bullet {
     /// 1ステップ分の弾の動き(時間で変わる動き・追尾・加速・移動・壁での反射)。ゲーム本体、ショップの見本、
     /// エディタのプレビューが、同じ計算を使う。画面の外に出たか、自機に当たったかは、呼ぶ側で調べる
     public mutating func advance(dt: Double, width W: Double, playerX: Double, playerY: Double) -> BulletMotion {
+        if revLeft > 0 {
+            // 逆再生: 画面の端から、発射台へまっすぐ戻る(描いた軌道の弾は、軌道を逆にたどる)。戻り着いたら消える
+            revLeft -= dt
+            if revLeft <= 0 { return .gone }
+            age += dt
+            if let f = follow {
+                let p = PathData.position(f.ref.points, at: age * f.scale)
+                x = f.ox + f.cosR * p.x - f.sinR * p.y
+                y = f.oy + f.sinR * p.x + f.cosR * p.y
+            } else {
+                x += vx * dt; y += vy * dt
+            }
+            return .alive
+        }
         if let f = follow {
             // 描いた軌道の上を、時間に沿って進む(速さや向きの変化は、軌道そのもので決まる)
             age += dt
@@ -839,6 +886,15 @@ public struct Simulation {
                 let sc = m.bulletScale, wide = m.om == 1
                 for j in before..<out.count { out[j].scale = sc; out[j].wideCull = wide }
             }
+            // 逆再生(1.5.4): 画面の端から発射台へ戻ってくる弾にする
+            if m.rv == 1 {
+                var cache: [ObjectIdentifier: PathRef] = [:]
+                let rev: (PathRef) -> PathRef = { r in
+                    if let c = cache[ObjectIdentifier(r)] { return c }
+                    let c = PathRef(PathData.reversed(r.points)); cache[ObjectIdentifier(r)] = c; return c
+                }
+                for j in before..<out.count { out[j].reverseFlight(width: W, height: H, reversed: rev) }
+            }
         }
         switch m.aim {
         case 1:
@@ -866,6 +922,24 @@ public struct Simulation {
         let sp = spec
         mookHP = sp.emitters.map { sp.mooksBreakable && Simulation.hasMook($0, boss: sp.boss) ? sp.mookHits : 0 }
         mookFlash = Array(repeating: 0, count: sp.emitters.count)
+        chaseDX = Array(repeating: 0, count: sp.emitters.count)
+    }
+    /// 自機を追う発射台の、決めた場所からの横のずれ(px。1.5.4)。場面の始めに 0 に戻す
+    private var chaseDX: [Double] = []
+    /// 自機を追う発射台を、1ステップ分だけ自機の真上へ近づける(幅の範囲まで。サーバーの fullsim.ts と同じ)
+    private mutating func updateChase(_ dt: Double) {
+        let W = DanmakuConfig.width
+        for (idx, m) in spec.emitters.enumerated() where m.move == .chase && idx < chaseDX.count {
+            let w = m.moveWidth
+            let want = min(w, max(-w, player.x - m.x * W))
+            let lim = m.chaseSpeed * dt
+            chaseDX[idx] += min(lim, max(-lim, want - chaseDX[idx]))
+        }
+    }
+    /// 発射台 idx の、いまの位置(決めた場所に、動きのずれを足したもの。雑魚もここに描く)。ゲーム・サーバーで同じ
+    public func emitterPoint(_ idx: Int) -> Point {
+        let m = spec.emitters[idx]
+        return m.movedPoint(t: waveT, chaseDX: idx < chaseDX.count ? chaseDX[idx] : 0)
     }
     /// いまの場面の、倒せる雑魚がいるか(いれば、耐久のステージでも自機が撃つ)
     private var breakableMooks: Bool { spec.mooksBreakable && spec.mooks != nil }
@@ -882,9 +956,9 @@ public struct Simulation {
     private mutating func hitMook(_ s: PlayerShot) -> Bool {
         guard breakableMooks, let size = spec.mooks else { return false }
         let r = Simulation.mookRadius(size: size)
-        let W = DanmakuConfig.width, H = DanmakuConfig.height
-        for (idx, m) in spec.emitters.enumerated() where idx < mookHP.count && mookHP[idx] > 0 {
-            let dx = s.x - m.x * W, dy = s.y - m.y * H
+        for idx in spec.emitters.indices where idx < mookHP.count && mookHP[idx] > 0 {
+            let q = emitterPoint(idx)
+            let dx = s.x - q.x, dy = s.y - q.y
             if dx * dx + dy * dy < r * r {
                 mookHP[idx] -= 1   // 撃ち方に関係なく、1発で1回
                 mookFlash[idx] = 0.06
@@ -1141,6 +1215,8 @@ public struct Simulation {
             }
         }
 
+        // 自機を追う発射台(1.5.4): 自機が動いたあとに近づける(雑魚の当たり判定・発射より前)
+        if waveT >= 0 { updateChase(dt) }
         let bp = isBoss ? bossPosition : Point(x: 0, y: 0)
         if isBoss {
             let ph = phaseOf()
@@ -1268,8 +1344,8 @@ public struct Simulation {
                     }
                     while waveT >= next[idx] {
                         // ボス戦でも、好きな場所から出せる(p == 1)。雨は、これまでどおり位置を使わない
-                        let fx = m.firesFromPoint ? m.x * W : bp.x
-                        let fy = m.firesFromPoint ? m.y * H : bp.y
+                        let q = m.firesFromPoint ? emitterPoint(idx) : bp
+                        let fx = q.x, fy = q.y
                         let before = bullets.count
                         fire(m, idx: idx, cx: m.t == .rain ? 0 : fx, cy: fy, awakened: isAwakened, salt: salt)
                         if let sh = m.sh { for j in before..<bullets.count { bullets[j].look = UInt8(sh) } }
@@ -1281,7 +1357,8 @@ public struct Simulation {
                     let end = min(m.e, spec.limit)
                     while waveT >= next[idx] && next[idx] < end {
                         let before = bullets.count
-                        fire(m, idx: idx, cx: m.x * W, cy: m.y * H, awakened: false, salt: 0)   // 耐えきる場面は、これまでどおり salt を使わない
+                        let q = emitterPoint(idx)
+                        fire(m, idx: idx, cx: q.x, cy: q.y, awakened: false, salt: 0)   // 耐えきる場面は、これまでどおり salt を使わない
                         if let sh = m.sh { for j in before..<bullets.count { bullets[j].look = UInt8(sh) } }
                         shotCount[idx] += 1
                         next[idx] += max(0.05, m.i)

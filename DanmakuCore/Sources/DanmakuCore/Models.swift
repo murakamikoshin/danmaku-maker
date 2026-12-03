@@ -7,9 +7,9 @@ public enum DanmakuConfig {
     /// 5=1.4.0〜の竜王、6=1.4.1〜の発射台9〜16個、7=1.4.2〜の弾幕パック3・段階なし/2段階のボス・左右からの弾の高さ、
     /// 8=1.4.3〜の暗い色の弾、9=1.5.0〜のサンタ娘(期間限定のボス)、
     /// 10=1.5.1〜の弾の大きさ・白い弾・画面の外から戻る弾・発射位置のランダム・段階ごとのボスの動き、
-    /// 11=1.5.2〜の耐久の段階・8色目と9色目の弾)。
+    /// 11=1.5.2〜の耐久の段階・8色目と9色目の弾、12=1.5.4〜の逆再生・発射台の動き・1より遅い弾)。
     /// サーバーが、これより高いレベルのステージに needs を付けたら、遊ばせずにアップデートを案内する
-    public static let contentLevel = 11
+    public static let contentLevel = 12
     public static let width = 360.0
     public static let height = 540.0
     /// 固定ステップ（秒）。描画フレームとは無関係に、必ずこの刻みで進める
@@ -540,7 +540,7 @@ public struct Wave: Codable, Equatable, Sendable {
                     x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, 0.6)),
                     s: r2(clamp(m.s, 0, 180)), e: r2(clamp(m.e, 0, 180)),
                     i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
-                    v: r2(clamp(m.v, 1, 5)), r: clamp(m.r, -90, 90).rounded(),
+                    v: r2(clamp(m.v, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
                     k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: isBoss ? Emitter.sanitizedPhase(m.ph, count: nPh) : 0,
                     p: isBoss && m.p == 1 ? 1 : 0,
                     a: m.canRotate ? Wave.sanitizedAngle(m.a) : 0,
@@ -548,7 +548,8 @@ public struct Wave: Codable, Equatable, Sendable {
                     sh: Emitter.sanitizedShape(m.sh), mir: m.mir == 1 ? 1 : nil, aim: Emitter.sanitizedAim(m.aim, pattern: Wave.allowedPattern(m.t, look: look)),
                     yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
                     sz: m.sz, om: m.om, jr: m.jr,
-                    bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil)
+                    bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil,
+                    rv: m.rv, mv: !isBoss || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt)
         }
         var out = Wave(kind: kind, durationSec: d, bossHp: hp, bossMove: mv, emitters: isBoss ? Array(ems) : Wave.fixedTiming(Array(ems), limit: d), warning: (isBoss && warning == true) ? true : nil,
                     defeat: isBoss ? Wave.sanitizedDefeat(defeat) : nil,
@@ -671,10 +672,19 @@ public struct Emitter: Codable, Equatable, Sendable {
     public var bf: Double?
     /// 発射台の名前(1.5.2。作る人のメモ。下書きにだけ残り、sanitized() で外れるので、遊ぶステージや投稿には入らない)
     public var nm: String?
+    /// 逆再生(1.5.4 から): 1 = 弾が画面の端から、発射台へ向かって戻ってきて消える。needs: 12
+    public var rv: Int?
+    /// 発射台の動き(1.5.4 から。EmitterMove の番号): nil = 動かない。決めた場所から撃つ発射台だけ。needs: 12
+    public var mv: Int?
+    /// 動く幅(px。1.5.4 から): nil = Emitter.moveWidthDefault。10〜150 の 10 刻み
+    public var mw: Int?
+    /// 動きの1周の秒数(1.5.4 から): nil = Emitter.movePeriodDefault。1〜10 の 0.5 刻み
+    public var mt: Double?
 
     public init(t: Pattern, x: Double = 0.5, y: Double = 0.2, s: Double = 0, e: Double = 30,
                 i: Double = 1, c: Int = 16, v: Double = 2, r: Double = 0, k: Int = 0, ph: Int = 0, p: Int = 0, a: Int = 0, path: [Double]? = nil, sh: Int? = nil, mir: Int? = nil, aim: Int? = nil, yr: Int? = nil,
-                sz: Int? = nil, om: Int? = nil, jr: Int? = nil, bc: Double? = nil, bf: Double? = nil) {
+                sz: Int? = nil, om: Int? = nil, jr: Int? = nil, bc: Double? = nil, bf: Double? = nil,
+                rv: Int? = nil, mv: Int? = nil, mw: Int? = nil, mt: Double? = nil) {
         self.t = t; self.x = x; self.y = y; self.s = s; self.e = e
         self.i = i; self.c = c; self.v = v; self.r = r; self.k = k; self.ph = ph; self.p = p; self.a = a
         self.path = path
@@ -689,6 +699,61 @@ public struct Emitter: Codable, Equatable, Sendable {
         self.jr = free && !Emitter.positionless.contains(t) ? Emitter.sanitizedJitter(jr) : nil
         self.bc = free ? Emitter.sanitizedBeamCharge(bc) : nil
         self.bf = free ? Emitter.sanitizedBeamFire(bf) : nil
+        self.rv = free && rv == 1 ? 1 : nil
+        let move = free && !Emitter.positionless.contains(t) ? EmitterMove.sanitized(mv) : nil
+        self.mv = move
+        self.mw = move == nil ? nil : Emitter.sanitizedMoveWidth(mw)
+        self.mt = move == nil ? nil : Emitter.sanitizedMovePeriod(mt)
+    }
+
+    /// 弾の速さの範囲(1.5.4 から下限 0.1。1 より遅い弾は needs: 12)
+    public static let speedRange = 0.1...5.0
+    /// 動く幅(px)と1周の秒数の、標準・範囲
+    public static let moveWidthDefault = 60
+    public static let moveWidthRange = 10...150
+    public static let movePeriodDefault = 4.0
+    public static let movePeriodRange = 1.0...10.0
+    public static func sanitizedMoveWidth(_ v: Int?) -> Int? {
+        guard let v else { return nil }
+        let c = Int((Double(min(max(v, moveWidthRange.lowerBound), moveWidthRange.upperBound)) / 10).rounded()) * 10
+        return c == moveWidthDefault ? nil : c
+    }
+    public static func sanitizedMovePeriod(_ v: Double?) -> Double? {
+        guard let v, v.isFinite else { return nil }
+        let c = (min(max(v, movePeriodRange.lowerBound), movePeriodRange.upperBound) * 2).rounded() / 2
+        return c == movePeriodDefault ? nil : c
+    }
+    /// 動く幅(px)と1周の秒数
+    public var moveWidth: Double { Double(mw ?? Emitter.moveWidthDefault) }
+    public var movePeriod: Double { mt ?? Emitter.movePeriodDefault }
+    /// 動きの種類(nil は動かない)
+    public var move: EmitterMove? { mv.flatMap(EmitterMove.init(rawValue:)) }
+
+    /// 決めた動き(自機を追う以外)で、場面が始まって t 秒後の、決めた場所からのずれ(px)。
+    /// ゲームの計算・エディタの見本・サーバーの検証が、同じ式を使う(サーバーの fullsim.ts の moveOffset と同じ)
+    public static func moveOffset(_ m: Emitter, t rawT: Double) -> (dx: Double, dy: Double) {
+        guard let mv = m.move, mv != .chase else { return (0, 0) }
+        let t = max(0, rawT), w = m.moveWidth, T = m.movePeriod
+        let ph = 2 * Double.pi * t / T
+        switch mv {
+        case .sway: return (w * sin(ph), 0)
+        case .bob: return (0, w * sin(ph))
+        case .circle: return (w * sin(ph), w * (1 - cos(ph)))
+        case .eight: return (w * sin(ph), w * 0.5 * sin(2 * ph))
+        case .zigzag:
+            // 三角波(角で折り返す)。三角関数を使わず、端末とサーバーで同じ値にする
+            func tri(_ u: Double) -> Double { let f = u + 0.25 - (u + 0.25).rounded(.down); return 1 - 4 * abs(f - 0.5) }
+            return (w * tri(t / T), w * 0.25 * tri(4 * t / T))
+        case .chase: return (0, 0)
+        }
+    }
+    /// 自機を追う速さ(px/秒)。左右の往復の平均の速さと同じ(1周で幅の4倍)
+    public var chaseSpeed: Double { 4 * moveWidth / movePeriod }
+    /// 決めた場所から t 秒後の位置(自機を追うときは、chaseDX = 計算が持っている横のずれ)。画面の中に収める
+    public func movedPoint(t: Double, chaseDX: Double = 0) -> Point {
+        let W = DanmakuConfig.width, H = DanmakuConfig.height
+        let o = move == .chase ? (dx: chaseDX, dy: 0.0) : Emitter.moveOffset(self, t: t)
+        return Point(x: min(W, max(0, x * W + o.dx)), y: min(H, max(0, y * H + o.dy)))
     }
 
     /// 光線の予告・照射の秒数の範囲。0.1 刻み。予告は 1 秒(標準)なら保存しない
@@ -843,7 +908,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// ボス戦で、好きな場所から出すか
     public var firesFromPoint: Bool { p == 1 }
 
-    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr, bc, bf, nm }
+    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr, bc, bf, nm, rv, mv, mw, mt }
 
     /// 出す場所が標準(ボス)のときは、データに入れない(これまでの投稿と同じ形のまま)
     public func encode(to encoder: Encoder) throws {
@@ -865,6 +930,12 @@ public struct Emitter: Codable, Equatable, Sendable {
         if let bc = Emitter.sanitizedBeamCharge(bc) { try c.encode(bc, forKey: .bc) }
         if let bf = Emitter.sanitizedBeamFire(bf) { try c.encode(bf, forKey: .bf) }
         if let nm, !nm.isEmpty { try c.encode(nm, forKey: .nm) }
+        if rv == 1 { try c.encode(1, forKey: .rv) }
+        if let mv = EmitterMove.sanitized(mv) {
+            try c.encode(mv, forKey: .mv)
+            if let mw = Emitter.sanitizedMoveWidth(mw) { try c.encode(mw, forKey: .mw) }
+            if let mt = Emitter.sanitizedMovePeriod(mt) { try c.encode(mt, forKey: .mt) }
+        }
     }
 
     public init(from decoder: Decoder) throws {
@@ -893,6 +964,10 @@ public struct Emitter: Codable, Equatable, Sendable {
         bc = Emitter.sanitizedBeamCharge((try? d.decodeIfPresent(Double.self, forKey: .bc)) ?? nil)
         bf = Emitter.sanitizedBeamFire((try? d.decodeIfPresent(Double.self, forKey: .bf)) ?? nil)
         nm = (try? d.decodeIfPresent(String.self, forKey: .nm)) ?? nil
+        rv = (try? d.decodeIfPresent(Int.self, forKey: .rv)).flatMap { $0 == 1 ? 1 : nil }
+        mv = Emitter.positionless.contains(t) ? nil : EmitterMove.sanitized((try? d.decodeIfPresent(Int.self, forKey: .mv)) ?? nil)
+        mw = mv == nil ? nil : Emitter.sanitizedMoveWidth((try? d.decodeIfPresent(Int.self, forKey: .mw)) ?? nil)
+        mt = mv == nil ? nil : Emitter.sanitizedMovePeriod((try? d.decodeIfPresent(Double.self, forKey: .mt)) ?? nil)
     }
 }
 
@@ -1323,7 +1398,7 @@ public struct Stage: Codable, Equatable, Sendable {
                     x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, 0.6)),
                     s: r2(clamp(m.s, 0, 180)), e: r2(clamp(m.e, 0, 180)),
                     i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
-                    v: r2(clamp(m.v, 1, 5)), r: clamp(m.r, -90, 90).rounded(),
+                    v: r2(clamp(m.v, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
                     // 生き残りでは段階を使わない(ボス戦で段階を選んでから生き残りに変えると、サーバーに断られて投稿できなかった)
                     k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: mode == .survive ? 0 : Emitter.sanitizedPhase(m.ph, count: nPh),
                     p: mode == .survive ? 0 : (m.p == 1 ? 1 : 0),
@@ -1332,7 +1407,8 @@ public struct Stage: Codable, Equatable, Sendable {
                     sh: Emitter.sanitizedShape(m.sh), mir: m.mir == 1 ? 1 : nil, aim: Emitter.sanitizedAim(m.aim, pattern: Wave.allowedPattern(m.t, look: look)),
                     yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
                     sz: m.sz, om: m.om, jr: m.jr,
-                    bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil)
+                    bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil,
+                    rv: m.rv, mv: mode == .survive || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt)
         }
         // 耐久: 標準(ライフ1)は未指定に揃える。サーバーの検証と同じ丸め方
         let lm = effectiveLifeMode, lc = effectiveLifeCount

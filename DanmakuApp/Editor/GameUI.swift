@@ -109,6 +109,40 @@ struct ChipGrid<T: Hashable>: View {
     }
 }
 
+/// 発射台の動きのチップ(1.5.4)。持っていない動きには鍵を付け、押すとショップを開く(選んでいるものは、持っていなくてもそのまま)
+struct MoveChips: View {
+    @Binding var selection: Int
+    let index: Int
+    var onLocked: () -> Void = {}
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
+            ForEach([0] + EmitterMove.allCases.map(\.rawValue), id: \.self) { v in
+                let move = EmitterMove(rawValue: v)
+                let locked = move.map { !cosmetics.ownership.has($0) } == true && selection != v
+                Button {
+                    gameTap()
+                    if locked { onLocked(); return }
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { selection = v }
+                } label: {
+                    Chip(title: L(move?.nameKey ?? "move.none"), selected: selection == v, fill: true)
+                        .overlay(alignment: .topTrailing) {
+                            if locked {
+                                Image(systemName: "lock.fill").font(.system(size: 9, weight: .heavy)).foregroundStyle(GameStyle.yellow)
+                                    .padding(3).background(Color.black.opacity(0.55), in: Circle()).offset(x: 4, y: -4)
+                            }
+                        }
+                        .opacity(locked ? 0.7 : 1)
+                }
+                .buttonStyle(BounceButtonStyle())
+                .accessibilityAddTraits(selection == v ? .isSelected : [])
+                .accessibilityIdentifier("emitter.move.\(index).\(v)")
+            }
+        }
+    }
+}
+
 /// 四角いつまみがついたスライダー
 struct GameSlider: View {
     @Binding var value: Double

@@ -90,6 +90,8 @@ struct SettingsView: View {
                         Text("settings.shipfx.note").font(.caption).foregroundStyle(.secondary)
                         toggleRow("settings.dimshots", "circle.lefthalf.filled", $cosmetics.dimShots)
                         Text("settings.dimshots.note").font(.caption).foregroundStyle(.secondary)
+                        toggleRow("settings.battleghost", "person.2.fill", $cosmetics.battleGhostOn)
+                        Text("settings.battleghost.note").font(.caption).foregroundStyle(.secondary)
                         toggleRow("settings.hitdot", "smallcircle.filled.circle", $cosmetics.hitDotOn)
                         Text("settings.hitdot.note").font(.caption).foregroundStyle(.secondary)
                         // メニューの見た目のテーマ

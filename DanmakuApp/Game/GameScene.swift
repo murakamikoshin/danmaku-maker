@@ -581,7 +581,8 @@ final class GameScene: SKScene {
         let side = EnemyArt.mookPoints(size: mookSize)
         for (idx, m) in sim.currentEmitters.enumerated() where Simulation.hasMook(m, boss: sim.isBoss) {
             let n = SKSpriteNode(texture: tex, size: CGSize(width: side, height: side))
-            n.position = pos(m.x * Double(W), m.y * Double(H))
+            let q = sim.emitterPoint(idx)
+            n.position = pos(q.x, q.y)
             n.zPosition = 1.5
             addChild(n)
             mookNodes.append(n)
@@ -1026,9 +1027,11 @@ final class GameScene: SKScene {
             if !holdLabel.isHidden { holdLabel.isHidden = true }
             // 発射台の印：撃ち始める0.6秒前から点滅し、撃ち終わったら消す
             var idx = 0
-            for m in sim.currentEmitters where !m.isPositionless {
+            for (ei, m) in sim.currentEmitters.enumerated() where !m.isPositionless {
                 guard idx < markers.count else { break }
                 let n = markers[idx]; idx += 1
+                // 動く発射台(1.5.4)は、印も一緒に動かす
+                if m.mv != nil { let q = sim.emitterPoint(ei); n.position = pos(q.x, q.y) }
                 let lead = m.s - sim.waveT
                 let end = min(m.e, sim.waveLimit)
                 if sim.waveT >= end || lead > 0.6 { n.isHidden = true; continue }
@@ -1249,6 +1252,8 @@ extension GameScene {
                 continue
             }
             let lit = idx < sim.mookFlash.count && sim.mookFlash[idx] > 0
+            // 動く発射台(1.5.4)の雑魚は、発射台と一緒に動く(当たり判定も同じ位置。Simulation.emitterPoint)
+            if idx < sim.currentEmitters.count, sim.currentEmitters[idx].mv != nil { let q = sim.emitterPoint(idx); n.position = pos(q.x, q.y) }
             n.color = .white
             n.colorBlendFactor = lit ? 0.85 : 0
         }
@@ -1278,7 +1283,8 @@ extension GameScene {
             addChild(node)
             ghostNode = node
         }
-        node.isHidden = false
+        // 設定で相手の自機を消しているときは、描かずに位置だけ追う(落ちたときの爆発は、その場所に出す)
+        node.isHidden = !CosmeticsStore.shared.battleGhostOn
         node.position = pos(g.x, g.y)
         // 勝ちが決まって止めるときは、相手の「落ちた」がまだ届いていなくても、ここで爆発させる
         if !g.alive || stopRequested {

@@ -1627,7 +1627,7 @@ struct EmitterListSheet: View {
         parts.append(IntervalScale.label(m.i))
         if m.t.dragonMove == nil { parts.append("×\(m.c)"); parts.append("→\(String(format: "%.2f", m.v))") }
         let ph = Emitter.phases(of: m.ph).sorted()
-        if boss && !ph.isEmpty { parts.append(ph.map { String(format: L("play.phase"), $0) }.joined(separator: "・")) }
+        if boss && !ph.isEmpty { parts.append(ph.map { String(format: L("play.phase"), $0) }.joined(separator: ", ")) }
         return parts.joined(separator: "  ")
     }
 }

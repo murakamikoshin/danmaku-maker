@@ -37,7 +37,7 @@ describe("validatePublish", () => {
     ["パターン不正", { emitters: [em({ t: "laser" })] }, "emitter-pattern"],
     ["弾数37", { emitters: [em({ c: 37 })] }, "emitter-range"],
     ["弾数が小数", { emitters: [em({ c: 3.5 })] }, "emitter-range"],
-    ["速さ0.5", { emitters: [em({ v: 0.5 })] }, "emitter-range"],
+    ["速さ0.05(1.5.4 から下限は 0.1)", { emitters: [em({ v: 0.05 })] }, "emitter-range"],
     ["間隔0.01", { emitters: [em({ i: 0.01 })] }, "emitter-range"],
     ["NaN", { emitters: [em({ x: Number.NaN })] }, "emitter-range"],
     ["開始が時間以降", { emitters: [em({ s: 20 })] }, "emitter-timing"],
@@ -1528,5 +1528,36 @@ describe("1.5.2: 耐久の段階・8色目と9色目の弾", () => {
     expect(validatePublish(boss({ mode: "damage", bossHp: undefined, pd: [0, 12, 0] })).ok).toBe(false);
     const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 0, emitters: [em()], pd: [0, 5, 0] }] }));
     expect(seq.ok && [seq.stage.waves![0]!.pd, seq.stage.needs]).toEqual([[0, 5, 0], 11]);
+  });
+});
+
+describe("1.5.4: 逆再生・発射台の動き・1 より遅い弾", () => {
+  const boss = (o: object = {}) => good({ mode: "boss", durationSec: 60, bossHp: 400, bossMove: 0, emitters: [em()], ...o });
+  it("逆再生(rv)は 1 だけ。竜王の大技には付けられない。needs 12", () => {
+    const r = validatePublish(good({ emitters: [em({ rv: 1 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.rv, r.stage.needs]).toEqual([1, 12]);
+    expect(validatePublish(good({ emitters: [em({ rv: 2 })] }))).toEqual({ ok: false, error: "emitter-range" });
+    expect(validatePublish(boss({ bossLook: 13, emitters: [em({ t: "dragonBreath", rv: 1 })] })).ok).toBe(false);
+  });
+  it("発射台の動き(mv)は 1〜6。幅 10〜150 の 10 刻み・1周 1〜10 秒の 0.5 刻み。標準の値は保存しない", () => {
+    const r = validatePublish(good({ emitters: [em({ mv: 4, mw: 90, mt: 2.5 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.mv, r.stage.emitters[0]!.mw, r.stage.emitters[0]!.mt, r.stage.needs]).toEqual([4, 90, 2.5, 12]);
+    const std = validatePublish(good({ emitters: [em({ mv: 1, mw: 60, mt: 4 })] }));
+    expect(std.ok && ["mw" in std.stage.emitters[0]!, "mt" in std.stage.emitters[0]!]).toEqual([false, false]);
+    for (const bad of [{ mv: 7 }, { mv: 1, mw: 5 }, { mv: 1, mw: 155 }, { mv: 1, mw: 45 }, { mv: 1, mt: 0.5 }, { mv: 1, mt: 2.2 }, { mw: 80 }, { mt: 3 }])
+      expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("動かせるのは、位置を使う発射台だけ。ボス戦は「決めた場所」(p = 1)のときだけ", () => {
+    expect(validatePublish(good({ emitters: [em({ t: "rain", mv: 1 })] })).ok).toBe(false);
+    expect(validatePublish(boss({ emitters: [em({ mv: 1 })] })).ok).toBe(false);
+    const ok = validatePublish(boss({ emitters: [em({ mv: 6, p: 1 })] }));
+    expect(ok.ok && ok.stage.emitters[0]!.mv).toBe(6);
+  });
+  it("弾の速さは 0.1 まで。1 より遅い弾は needs 12", () => {
+    const r = validatePublish(good({ emitters: [em({ v: 0.1 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.v, r.stage.needs]).toEqual([0.1, 12]);
+    expect(validatePublish(good({ emitters: [em({ v: 0.05 })] }))).toEqual({ ok: false, error: "emitter-range" });
+    const one = validatePublish(good({ emitters: [em({ v: 1 })] }));
+    expect(one.ok && (one.stage.needs ?? 1) < 12).toBe(true);
   });
 });

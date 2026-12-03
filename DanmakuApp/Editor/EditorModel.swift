@@ -91,7 +91,7 @@ extension Emitter {
         let d = Emitter.make(t, end: e)
         i = d.i; c = d.c; v = d.v; r = d.r
         a = 0; k = 0; sh = nil; aim = nil; mir = nil; yr = nil
-        sz = nil; om = nil; jr = nil; bc = nil; bf = nil
+        sz = nil; om = nil; jr = nil; bc = nil; bf = nil; rv = nil
     }
 
     /// パターンを変えたとき、位置・タイミング・色は残して、弾の設定だけ初期値に戻す
@@ -102,8 +102,8 @@ extension Emitter {
         if !canRotate { a = 0 }
         if p != .sideL && p != .sideR { yr = nil }
         // 位置を使わないパターンは、発射位置をずらせない。竜王の大技は、弾の設定を使わない
-        if Emitter.positionless.contains(p) { jr = nil }
-        if p.dragonMove != nil { sz = nil; om = nil; jr = nil }
+        if Emitter.positionless.contains(p) { jr = nil; mv = nil; mw = nil; mt = nil }
+        if p.dragonMove != nil { sz = nil; om = nil; jr = nil; rv = nil; mv = nil; mw = nil; mt = nil }
         if !Emitter.beamPatterns.contains(p) { bc = nil; bf = nil }   // 光線を撃たないパターンでは使わない
         // 狙い方が効かないパターンでは外す(雨のように、ランダムだけ効くものは固定を外す)
         switch aimSupport {
@@ -334,7 +334,8 @@ struct Draft: Codable, Equatable {
     /// 遊べる・投稿できるステージのデータ(丸めた内容)。じぶんの画像の設定は、含まれない
     var stage: Stage {
         let isSeq = mode == .sequence
-        var st = Stage(name: name, mode: mode, durationSec: isSeq ? 0 : duration,
+        // 名前が空のとき(試しに遊ぶだけ。投稿は名前が要る)は、端末の言語で「名前なし」にする(DanmakuCore の予備の名前は日本語なので)
+        var st = Stage(name: name.trimmingCharacters(in: .whitespaces).isEmpty ? L("mystage.unnamed") : name, mode: mode, durationSec: isSeq ? 0 : duration,
               bossHp: mode == .boss ? bossHp : nil,
               bossMove: (mode == .boss || mode == .damage) ? bossMove : nil,
               emitters: isSeq ? [] : (mode == .survive ? emitters : Emitter.withoutHiddenStart(emitters)),

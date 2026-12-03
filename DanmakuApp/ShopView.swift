@@ -36,7 +36,7 @@ struct ShopView: View {
         static func containing(_ id: String) -> ShopTab? {
             switch id {
             case "lifetime", "daily": return .deals
-            case "adpatterns", "patterns", "patterns2", "maker": return .patterns
+            case "adpatterns", "patterns", "patterns2", "patterns3", "maker", "moves": return .patterns
             case "shots": return .shots
             case "customimages", "ships": return .looks
             case _ where id.hasPrefix("theme."): return .looks
@@ -169,6 +169,7 @@ struct ShopView: View {
                         packTitle: "shop.pattern2.pack").id("patterns2")
             PatternShop(patterns: Pattern.pack3, pack: .patternPack3, title: "shop.pattern3.title", footer: "shop.pattern3.footer",
                         packTitle: "shop.pattern3.pack").id("patterns3")
+            MoveShop().id("moves")
             MakerCard().id("maker")
         case .shots:
             ShotSection().id("shots")
@@ -887,6 +888,79 @@ private struct PatternShop: View {
                 }
             }
         }
+    }
+}
+
+/// 発射台の動き(1.5.4): 円・8の字・ジグザグ・自機を追う。1つずつと、全部入り。左右・上下の往復は無料
+private struct MoveShop: View {
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    @EnvironmentObject private var purchases: PurchaseService
+    private var singles: [Product] { EmitterMove.paid.map { Product.move($0) } }
+
+    var body: some View {
+        ShopCard(title: "shop.move.title", footer: "shop.move.footer") {
+            VStack(spacing: 10) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) { ForEach(EmitterMove.paid, id: \.self) { MoveTile(move: $0) } }
+                        .padding(.horizontal, 2).padding(.vertical, 2)
+                }
+                CardBody {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("shop.move.pack").font(.display(15))
+                            if let total = purchases.totalText(singles), let price = purchases.prices[.movePack] {
+                                HStack(spacing: 6) {
+                                    Text(total).strikethrough().foregroundStyle(.secondary)
+                                    Text("→").foregroundStyle(.secondary)
+                                    Text(price).bold().foregroundStyle(GameStyle.yellow)
+                                }.font(.caption)
+                            }
+                        }
+                        Spacer()
+                        if cosmetics.ownership.canBuy(.movePack) { PriceButton(product: .movePack) }
+                        else { Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green) }
+                    }
+                    .padding(14)
+                    .background(GameStyle.yellow.opacity(0.10))
+                }
+            }
+        }
+    }
+}
+
+private struct MoveTile: View {
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    let move: EmitterMove
+
+    /// 見本の発射台(エディタの見本と同じ計算で動かす)。自機を追う動きは、自機を狙う弾で見せる
+    private var demo: Emitter {
+        var m = move == .chase ? Emitter(t: .aim, x: 0.5, y: 0.15, e: 60, i: 0.5, c: 3, v: 2.5, r: 20, k: 1)
+                               : Emitter(t: .ring, x: 0.5, y: 0.18, e: 60, i: 0.45, c: 8, v: 2, r: 9, k: 2)
+        m.mv = move.rawValue
+        return m
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            EmitterPreview(emitter: demo, isBoss: false, look: PreviewLook())
+                .background(GameStyle.night, in: PixelRect(cornerRadius: 12))
+                .clipShape(PixelRect(cornerRadius: 12))
+            Text(L(move.nameKey)).font(.display(16))
+            Text(L("shop.move.\(move.productKey)")).font(.caption).foregroundStyle(.secondary)
+                .frame(minHeight: 44, alignment: .topLeading).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                if cosmetics.ownership.has(move) {
+                    Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green)
+                } else {
+                    PriceButton(product: .move(move))
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 200)
+        .background(GameStyle.panel, in: PixelRect(cornerRadius: 18))
+        .overlay(PixelRect(cornerRadius: 18).stroke(GameStyle.edge, lineWidth: 1.5))
     }
 }
 

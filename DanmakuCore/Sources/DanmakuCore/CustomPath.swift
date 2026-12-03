@@ -20,6 +20,15 @@ public enum PathData {
         return p.map { round1(min(limit, max(-limit, $0))) }
     }
 
+    /// 点の並びを逆にする(逆再生。(x, y) の組はそのまま)
+    public static func reversed(_ p: [Double]) -> [Double] {
+        var out: [Double] = []
+        out.reserveCapacity(p.count)
+        var i = p.count / 2 - 1
+        while i >= 0 { out.append(p[2 * i]); out.append(p[2 * i + 1]); i -= 1 }
+        return out
+    }
+
     /// 時刻 time(秒)の位置。最後の点を過ぎたら、最後の速さのまま進み続ける
     public static func position(_ p: [Double], at time: Double) -> (x: Double, y: Double) {
         let n = p.count / 2

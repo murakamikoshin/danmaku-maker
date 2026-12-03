@@ -16,6 +16,10 @@ final class PreviewEngine {
     private var current: Emitter?
     /// ランダムの狙い方の乱数(ゲームと同じく、狙う場所をここから引く)
     private var aimRng = Mulberry32(seed: 7)
+    /// 自機を追う発射台の横のずれ(ゲームの Simulation と同じ規則で、見本の自機を追う)
+    private var chaseDX = 0.0
+    /// 発射台の、いまの位置(動く発射台は、ゲームと同じ式で動く)
+    private(set) var emitterAt = Point(x: 180, y: 108)
 
     /// ボスの、いまの位置(ステージで決めた動き・位置の指定どおり。ゲームと同じ式)
     private(set) var bossAt = Point(x: 180, y: DanmakuConfig.height * 0.18)
@@ -29,7 +33,7 @@ final class PreviewEngine {
         // 前は、パターンと狙い方を変えたときだけやり直していたので、数や速さを変えても、古い弾が飛び終わるまで見本が変わらなかった
         if current != m {
             current = m
-            t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7)
+            t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0
         }
         let dt = min(0.05, last.map { now.timeIntervalSince($0) } ?? 0)
         last = now
@@ -38,8 +42,15 @@ final class PreviewEngine {
         let atBoss = boss && !m.firesFromPoint
         // ボスは、ステージで決めた動き・位置のとおりに動きながら撃つ(ゲームと同じ式)
         bossAt = look.bossPoint(t: t)
-        let cx = atBoss ? bossAt.x : m.x * DanmakuConfig.width
-        let cy = atBoss ? bossAt.y : m.y * DanmakuConfig.height
+        // 動く発射台(1.5.4): ゲームと同じ式で動かす。自機を追うものは、見本の自機を追う
+        if m.move == .chase {
+            let w = m.moveWidth, lim = m.chaseSpeed * dt
+            let want = min(w, max(-w, player.x - m.x * DanmakuConfig.width))
+            chaseDX += min(lim, max(-lim, want - chaseDX))
+        }
+        emitterAt = m.movedPoint(t: t, chaseDX: chaseDX)
+        let cx = atBoss ? bossAt.x : emitterAt.x
+        let cy = atBoss ? bossAt.y : emitterAt.y
         // キャラクターのボスの大きさに合わせて、技の出る場所を広げる・縮める(ゲームと同じ)
         if character != nil { Emit.anchorScale = look.characterScale }
         defer { Emit.anchorScale = 1 }
@@ -64,7 +75,8 @@ final class PreviewEngine {
             if motion == .gone { continue }   // 撃ち終わったチャージビーム
             // 画面の外で消える距離は、ゲームと同じ(「画面の外でも消さない」弾は、離れるまで残る)
             let cull = b.wideCull ? max(20, Emitter.wideMargin) : 20
-            if !b.isRing && (b.x < -cull || b.x > DanmakuConfig.width + cull || b.y < -cull || b.y > PreviewEngine.height + cull) { continue }
+            // 逆再生の弾は、画面の端(見本より下)から戻ってくるので、戻り着くまで消さない
+            if b.revLeft <= 0 && !b.isRing && (b.x < -cull || b.x > DanmakuConfig.width + cull || b.y < -cull || b.y > PreviewEngine.height + cull) { continue }
             bullets[w] = b; w += 1
         }
         bullets.removeSubrange(w...)
@@ -161,11 +173,11 @@ struct EmitterPreview: View {
         }
         if let mooks = look.mooks, (!isBoss || emitter.firesFromPoint) && !emitter.isPositionless {
             let side = EnemyArt.mookPoints(size: mooks)
-            let c = CGPoint(x: emitter.x * DanmakuConfig.width, y: emitter.y * DanmakuConfig.height)
+            let c = CGPoint(x: engine.emitterAt.x, y: engine.emitterAt.y)
             ctx.draw(Image(uiImage: EnemyArt.mookImage(look: look.mookLook, size: mooks)), in: CGRect(x: c.x - side / 2, y: c.y - side / 2, width: side, height: side))
         }
         if (!isBoss || emitter.firesFromPoint) && !emitter.isPositionless {
-            let c = CGPoint(x: emitter.x * DanmakuConfig.width, y: emitter.y * DanmakuConfig.height)
+            let c = CGPoint(x: engine.emitterAt.x, y: engine.emitterAt.y)
             var p = Path()
             p.move(to: CGPoint(x: c.x, y: c.y - 8)); p.addLine(to: CGPoint(x: c.x + 8, y: c.y))
             p.addLine(to: CGPoint(x: c.x, y: c.y + 8)); p.addLine(to: CGPoint(x: c.x - 8, y: c.y)); p.closeSubpath()

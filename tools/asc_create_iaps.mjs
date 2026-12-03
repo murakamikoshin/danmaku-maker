@@ -132,6 +132,16 @@ products.push(
     notes: xmasNote('open the "Bosses" tab at the top and buy "Christmas Pack". It unlocks everything above: the boss Noel, the Christmas minion looks, the 3 Christmas ships and the Christmas theme') },
 );
 
+// 発射台の動き(2026-12-03 追加。1.5.4): 円・8の字・ジグザグ・自機を追う と、その全部入り。左右・上下の往復は無料(商品にしない)
+const moveNotes = 'This is a one-time (non-consumable) purchase. To test: open the Shop tab (bottom of the screen), open the "Patterns" tab at the top and scroll to "Emitter moves". After purchase, open the stage editor (Create), choose Survive mode, and in an emitter card under "Emitter movement" the bought move (e.g. "Circle") can be selected; the preview shows the emitter moving. "Side to side" and "Up and down" are free. Anyone can play stages that use these moves without buying. Use "Restore Purchases" in the Shop to restore it. No account is required.';
+products.push(
+  { id: 'move.circle', yen: 100, ref: 'Emitter Move Circle', ja: ['発射台の動き「円」', '発射台が円を描いて動くようになります。'], en: ['Emitter Move: Circle', 'Makes an emitter move in a circle.'], notes: moveNotes },
+  { id: 'move.eight', yen: 100, ref: 'Emitter Move Figure 8', ja: ['発射台の動き「8の字」', '発射台が8の字を描いて動くようになります。'], en: ['Emitter Move: Figure 8', 'Makes an emitter move in a figure 8.'], notes: moveNotes },
+  { id: 'move.zigzag', yen: 100, ref: 'Emitter Move Zigzag', ja: ['発射台の動き「ジグザグ」', '発射台がジグザグに動くようになります。'], en: ['Emitter Move: Zigzag', 'Makes an emitter move in a zigzag.'], notes: moveNotes },
+  { id: 'move.chase', yen: 100, ref: 'Emitter Move Chase', ja: ['発射台の動き「自機を追う」', '発射台が自機の真上へ追いかけてきます。'], en: ['Emitter Move: Chase', 'Makes an emitter slide to stay above your ship.'], notes: moveNotes },
+  { id: 'movepack', yen: 300, ref: 'Emitter Moves Pack', ja: ['発射台の動き(全部入り)', '円・8の字・ジグザグ・自機を追うの4つが使えます。'], en: ['Emitter Moves Pack', 'Unlocks Circle, Figure 8, Zigzag and Chase.'], notes: moveNotes },
+);
+
 const NOTES = 'This is a one-time (non-consumable) purchase. To test: tap the palette icon at the top left of the home screen to open "Customize & Shop", then buy this item. It becomes available to use right away. Use "Restore Purchases" at the bottom of the same screen to restore it. No account is required.';
 
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');

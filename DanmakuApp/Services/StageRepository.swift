@@ -47,7 +47,8 @@ enum WorldDifficulty: String, CaseIterable, Identifiable {
 }
 
 enum StageSort: String, CaseIterable, Identifiable {
-    case popular, new, hard, trending
+    /// おすすめ(1.5.4。最初に選ばれている): 同じ言語の作者のステージを上に、点数(いいね・遊ばれた数・新しさ)の高い順
+    case recommended, popular, new, hard, trending
     var id: String { rawValue }
     var titleKey: String { "world.sort.\(rawValue)" }
 }
@@ -89,7 +90,23 @@ struct StageRepository {
         case .new: q = q.order(by: "createdAt", descending: true)
         case .hard: q = q.order(by: "hardRate", descending: false)   // 挑戦10回以上のものだけに値が入る
         case .trending: q = q.order(by: "trending", descending: true)
+        case .recommended: return try await fetchRecommended(WorldRecommend.tiers(for: WorldRecommend.playerLang(Locale.preferredLanguages.first))[0], mode: mode, after: cursor)
         }
+        if let cursor { q = q.start(afterDocument: cursor) }
+        let snap = try await q.limit(to: Self.pageSize).getDocuments()
+        return StagePage(stages: snap.documents.compactMap(Self.parse), cursor: snap.documents.last,
+                         reachedEnd: snap.documents.count < Self.pageSize)
+    }
+
+    /// おすすめ(1.5.4): 言語のまとまり1つを、点数(rec)の高い順に20件ずつ。まとまりを読み終えたら、アプリは次のまとまりへ進む
+    func fetchRecommended(_ tier: WorldRecommend.Tier, mode: Mode? = nil, after cursor: DocumentSnapshot?) async throws -> StagePage {
+        var q: Query = Firestore.firestore().collection("stages").whereField("status", isEqualTo: "published")
+        if let mode { q = q.whereField("mode", isEqualTo: mode.rawValue) }
+        switch tier {
+        case .same(let lang): q = q.whereField("lg", isEqualTo: lang)
+        case .others(let langs): q = q.whereField("lg", notIn: langs)
+        }
+        q = q.order(by: "rec", descending: true)
         if let cursor { q = q.start(afterDocument: cursor) }
         let snap = try await q.limit(to: Self.pageSize).getDocuments()
         return StagePage(stages: snap.documents.compactMap(Self.parse), cursor: snap.documents.last,

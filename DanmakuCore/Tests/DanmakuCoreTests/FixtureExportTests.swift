@@ -629,6 +629,46 @@ final class FixtureExportTests: XCTestCase {
             if !own.isEmpty { stages.append(("beam-time-char-\(c.rawValue)", beamStage(own, look: c.rawValue, bc: 0.6, bf: 0.9))) }
         }
 
+        // 1.5.4: 逆再生(rv)・発射台の動き(mv・mw・mt)・1 より遅い弾。ここより前の並びは変えない
+        func reversed(_ list: [Emitter]) -> [Emitter] { list.map { var e = $0; e.rv = 1; return e } }
+        let revFree = DanmakuCore.Pattern.allCases.filter { $0.dragonMove == nil && $0.bossCharacter == nil }
+        for i in stride(from: 0, to: revFree.count, by: 6) {
+            let group = Array(revFree[i..<min(i + 6, revFree.count)])
+            stages.append(("survive-rev-\(i)", Stage(name: "r", mode: .survive, durationSec: 20, emitters: reversed(emitters(group, boss: false)),
+                                                    lifeMode: .hp, lifeCount: 12).sanitized()))
+        }
+        stages.append(("boss-rev-mixed", Stage(name: "r", mode: .boss, durationSec: 60, bossHp: 300, bossMove: 4,
+                                               emitters: reversed(tuned(sized(emitters([.ring, .aim, .custom, .split, .boomerang], boss: true), sz: 140, jr: 30), mir: true)),
+                                               lifeMode: .hp, lifeCount: 14).sanitized()))
+        for c in BossCharacter.allCases where c != .dragon {
+            let own = Array(DanmakuCore.Pattern.allCases.filter { $0.bossCharacter == c }.prefix(5))
+            if own.isEmpty { continue }
+            stages.append(("char-rev-\(c.rawValue)", Stage(name: "r", mode: .boss, durationSec: 60, bossHp: 300, bossMove: 1,
+                                                          emitters: reversed(emitters(own, boss: true)), lifeMode: .hp, lifeCount: 14, bossLook: c.rawValue).sanitized()))
+        }
+        func movedEms(_ list: [Emitter], mv: Int, mw: Int? = nil, mt: Double? = nil, point: Bool = false) -> [Emitter] {
+            list.map { var e = $0; e.mv = mv; e.mw = mw; e.mt = mt; if point { e.p = 1 }; return e }
+        }
+        for mv in 1...6 {
+            let w = [nil, 30, 150, 80, 120, 50][mv - 1], T = [nil, 2.5, 6.0, 1.0, 10.0, 3.5][mv - 1]
+            stages.append(("mooks-move-\(mv)", breakable(Stage(name: "mm", mode: .survive, durationSec: 30, emitters: movedEms(mookEms, mv: mv, mw: w, mt: T), mooks: 1))))
+            stages.append(("boss-move-\(mv)", breakable(Stage(name: "bm", mode: .boss, durationSec: 60, bossHp: 250, bossMove: 2,
+                emitters: movedEms(mookEms, mv: mv, mw: w, mt: T, point: true) + [Emitter(t: .ring, x: 0.5, y: 0.2, s: 0, e: 60, i: 1, c: 16, v: 2, r: 6, k: 3)], mooks: 0))))
+        }
+        do {
+            var w1 = Wave(kind: .survive, durationSec: 20, emitters: movedEms(emitters([.ring, .aim, .flower], boss: false), mv: 6, mw: 100, mt: 2))
+            w1.mooks = 1; w1.mooksBreakable = true
+            var w2 = Wave(kind: .boss, durationSec: 60, bossHp: 150, bossMove: 0, emitters: movedEms(emitters([.aim, .spiral], boss: true), mv: 4, point: true))
+            w2.mooks = 2; w2.mooksBreakable = true
+            w2.emitters = reversed(w2.emitters)
+            stages.append(("seq-move", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 15, waves: [w1, w2]).sanitized()))
+        }
+        func slowed(_ list: [Emitter], v: Double) -> [Emitter] { list.map { var e = $0; e.v = v; return e } }
+        stages.append(("survive-slow", Stage(name: "s", mode: .survive, durationSec: 20, emitters: slowed(emitters([.ring, .aim, .accel, .spiral, .custom], boss: false), v: 0.1),
+                                             lifeMode: .hp, lifeCount: 8).sanitized()))
+        stages.append(("boss-slow-rev", Stage(name: "s", mode: .boss, durationSec: 60, bossHp: 200, bossMove: 1,
+                                              emitters: reversed(slowed(emitters([.ring, .aim, .homing, .rain], boss: true), v: 0.35)), lifeMode: .hp, lifeCount: 8).sanitized()))
+
         var cases: [Case] = []
         var seed: UInt64 = 1
         for (name, st) in stages {

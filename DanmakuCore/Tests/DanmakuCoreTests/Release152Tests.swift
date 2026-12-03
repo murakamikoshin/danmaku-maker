@@ -42,7 +42,7 @@ final class Release152Tests: XCTestCase {
         XCTAssertEqual(back.pd, [0, 12, 0])
         XCTAssertEqual(back.emitters[0].k, 8)
         XCTAssertFalse(String(data: try JSONEncoder().encode(boss(pd: nil)), encoding: .utf8)!.contains("\"pd\""))
-        XCTAssertEqual(DanmakuConfig.contentLevel, 11)
+        XCTAssertGreaterThanOrEqual(DanmakuConfig.contentLevel, 11)   // いまの値は Release154Tests
         XCTAssertEqual(Set(Emitter.colorOrder), Set(0...Emitter.lastColor), "並べる色に、抜けも重なりもない")
     }
 

@@ -17,6 +17,8 @@ for (const [id, name] of [['pattern.mine', 'Mine Pattern'], ['pattern.meteor', '
 for (const [id, name] of [['pattern.radialLaser', 'Omni Laser Pattern'], ['pattern.lightning', 'Lightning Strike Pattern'], ['pattern.carpetBomb', 'Carpet Bomb Pattern'], ['pattern.dashShot', 'Dash Shot Pattern'], ['pattern.implode', 'Implosion Pattern'], ['pattern.pincer', 'Pincer Attack Pattern'], ['pattern.whirlwind', 'Whirlwind Pattern'], ['pattern.bounceBall', 'Bouncing Ball Pattern'], ['pattern.needle', 'Needles Pattern'], ['pattern.trackLaser', 'Tracking Laser Pattern'], ['pattern.blinkShot', 'Blink Shot Pattern'], ['patternpack3', 'Pattern Pack 3']]) items.push([id, name]);
 // クリスマス(2026-11-27 追加。1.5.0)
 for (const [id, name] of [['boss.santa', 'Santa Girl Noel Boss'], ['mooks.xmas', 'Christmas Minions'], ['ship.sleigh_xmas', 'Sleigh Ship'], ['ship.reindeer_xmas', 'Reindeer Ship'], ['ship.snowflake_xmas', 'Snowflake Ship'], ['xmas.bullets', 'Christmas Bullets'], ['xmas.background', 'Christmas Background'], ['xmas.ship', 'Christmas Ship'], ['xmas.set', 'Christmas Set'], ['pack.xmas', 'Christmas Pack']]) items.push([id, name]);
+// 発射台の動き(2026-12-03 追加。1.5.4)
+for (const [id, name] of [['move.circle', 'Emitter Move Circle'], ['move.eight', 'Emitter Move Figure 8'], ['move.zigzag', 'Emitter Move Zigzag'], ['move.chase', 'Emitter Move Chase'], ['movepack', 'Emitter Moves Pack']]) items.push([id, name]);
 const only = process.argv[2];
 
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');

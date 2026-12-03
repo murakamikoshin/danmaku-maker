@@ -1,6 +1,6 @@
 import { inflateRawSync } from "node:zlib";
 import { BEAM_SCRIPT, BLAST_SCRIPT, BOOMERANG_SCRIPT, GIANT_SCRIPT, MINE_SCRIPT, RECIPES, WEAVE_SCRIPT, ZIGZAG_SCRIPT, emitRecipe } from "./adpatterns.js";
-import { pathPosition } from "./custompath.js";
+import { PATH_STEP, pathPosition } from "./custompath.js";
 import { FEATHER_DECAY, FEATHER_DECEL_SECONDS, FEATHER_SCRIPT, RING_SCRIPT, RING_START_RADIUS, SHARD_SCRIPT, emitFallenAngel, isFallenAngelPattern } from "./fallenangel.js";
 import { CHARACTER_MOVE_Y_OFFSET, CURVE_SCRIPT, HOLD_SCRIPT, HOOK_SCRIPT, KAIYU_SCRIPT, characterScaleOf, setAnchorScale, LATERAL_SCRIPT, ORBIT_SCRIPT, WIND_SCRIPT, WOBBLE_SCRIPT, branchChildren, isDormant, lockBeam, stepBossScript } from "./bossscripts.js";
 import { WARP_SCRIPT, emitPuni, isPuniPattern } from "./puni.js";
@@ -14,7 +14,7 @@ import { emitIceQueen, isIceQueenPattern } from "./icequeen.js";
 import { FOLD_SCRIPT, SWAY_SCRIPT, emitKitsune, isKitsunePattern } from "./kitsune.js";
 import { DRAGON_BODY, DRAGON_CURVE, DRAGON_INV, DRAGON_WAIT, DRAGON_LOOK, DRAGON_RADIUS, DRAGON_TORNADO, Stage as DStage, abortDragon, cloneDragon, dragonAbsorb, dragonFrame, dragonMoveIndex, dragonPushPlayer, dragonStart, isDragonPersistent, newDragon, stepDragonBullet, zoneHits, type DragonEnv } from "./dragon.js";
 import { IMPLODE_RADIUS, IMPLODE_SCRIPT, WHIRL_SCRIPT, emitPack3, isPack3Pattern, stepPack3 } from "./pack3.js";
-import { BOSS_MOVE_COUNT, PATTERNS, firesInPhase, timeLimitSec, type Emitter, type LifeMode, type Mode, type Wave } from "./validate.js";
+import { BOSS_MOVE_COUNT, MOVE_PERIOD_DEFAULT, MOVE_WIDTH_DEFAULT, PATTERNS, firesInPhase, timeLimitSec, type Emitter, type LifeMode, type Mode, type Wave } from "./validate.js";
 
 /**
  * ゲーム計算の完全版(アプリの DanmakuCore.Simulation の移植)。ランキングの記録を、
@@ -129,6 +129,68 @@ const BOSS_MOVES = [{ a: 0, w: 0 }, { a: 0.25, w: 0.6 }, { a: 0.32, w: 1.3 }] as
 /** ボスの動き(Swift の Simulation.bossPoint と同じ式) */
 const WARP_POINTS = [[0.5, 0.18], [0.22, 0.26], [0.78, 0.16], [0.35, 0.12], [0.68, 0.30], [0.5, 0.22]] as const;
 const WARP_PERIOD = 4, WARP_HOLD = 3.4;
+/** 発射台の動きのずれ(px。1.5.4。自機を追う以外)。アプリの Emitter.moveOffset と同じ式 */
+export function moveOffset(m: Emitter, rawT: number): { dx: number; dy: number } {
+  const mv = m.mv ?? 0;
+  if (mv === 0 || mv === 6) return { dx: 0, dy: 0 };
+  const t = Math.max(0, rawT), w = m.mw ?? MOVE_WIDTH_DEFAULT, T = m.mt ?? MOVE_PERIOD_DEFAULT;
+  const ph = 2 * Math.PI * t / T;
+  switch (mv) {
+    case 1: return { dx: w * Math.sin(ph), dy: 0 };
+    case 2: return { dx: 0, dy: w * Math.sin(ph) };
+    case 3: return { dx: w * Math.sin(ph), dy: w * (1 - Math.cos(ph)) };
+    case 4: return { dx: w * Math.sin(ph), dy: w * 0.5 * Math.sin(2 * ph) };
+    default: {
+      const tri = (u: number) => { const f = u + 0.25 - Math.floor(u + 0.25); return 1 - 4 * Math.abs(f - 0.5); };
+      return { dx: w * tri(t / T), dy: w * 0.25 * tri(4 * t / T) };
+    }
+  }
+}
+
+/** 発射台の、決めた場所に動きのずれを足した位置(画面の中に収める)。アプリの Emitter.movedPoint と同じ */
+export function movedPoint(m: Emitter, t: number, chaseDX: number): { x: number; y: number } {
+  const o = (m.mv ?? 0) === 6 ? { dx: chaseDX, dy: 0 } : moveOffset(m, t);
+  return { x: Math.min(W, Math.max(0, m.x * W + o.dx)), y: Math.min(H, Math.max(0, m.y * H + o.dy)) };
+}
+
+/** 逆再生できる弾の印(アプリの Bullet.reversibleScripts と同じ) */
+const REVERSIBLE = new Set([0, 1, 2, 3, 5, 6, 9, 10]);
+
+/** 逆再生にする(撃った直後に1回だけ。アプリの Bullet.reverseFlight と同じ計算) */
+function reverseFlight(b: Bullet, rev: (pts: readonly number[]) => readonly number[]) {
+  if (b.follow) {
+    const f = b.follow;
+    const n = f.pts.length / 2;
+    if (n < 2 || !(f.scale > 0)) return;
+    const pts = rev(f.pts);
+    b.follow = { pts, ox: f.ox, oy: f.oy, cs: f.cs, sn: f.sn, scale: f.scale };
+    b.rl = (n - 1) * PATH_STEP / f.scale;
+    b.age = 0;
+    const p = pathPosition(pts, 0);
+    b.x = f.ox + f.cs * p.x - f.sn * p.y;
+    b.y = f.oy + f.sn * p.x + f.cs * p.y;
+    return;
+  }
+  if (!REVERSIBLE.has(b.script)) return;
+  const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
+  if (!(sp >= 1)) return;
+  const ux = b.vx / sp, uy = b.vy / sp;
+  let d = Infinity;
+  if (ux > 0) d = Math.min(d, (W - b.x) / ux); else if (ux < 0) d = Math.min(d, -b.x / ux);
+  if (uy > 0) d = Math.min(d, (H - b.y) / uy); else if (uy < 0) d = Math.min(d, -b.y / uy);
+  if (!Number.isFinite(d) || !(d > 0)) return;
+  b.x += ux * d; b.y += uy * d;
+  b.vx = -b.vx; b.vy = -b.vy;
+  b.rl = d / sp;
+}
+
+/** 点の並びを逆にする(アプリの PathData.reversed と同じ) */
+function reversedPath(p: readonly number[]): number[] {
+  const out: number[] = [];
+  for (let i = p.length / 2 - 1; i >= 0; i--) out.push(p[2 * i]!, p[2 * i + 1]!);
+  return out;
+}
+
 export function bossPoint(move: number, rawT: number): { x: number; y: number } {
   const t = Math.max(0, rawT);
   switch (Math.min(Math.max(move, 0), BOSS_MOVE_COUNT - 1)) {
@@ -290,6 +352,8 @@ interface Bullet {
   x: number; y: number; vx: number; vy: number; color: number; turn: number; homeLeft: number; accel: number; maxSpeed: number; bounces: number; script: number; age: number; follow?: Follow;
   /** 光線の予告の秒数(発射台の bc。1.5.2。なければ BEAM_CHARGE) */
   bc?: number;
+  /** 逆再生の弾(発射台の rv。1.5.4): 発射台に戻り着くまでの残り秒数(アプリの Bullet.revLeft と同じ) */
+  rl?: number;
   /** 重力弾・膨らむ泡・地雷・爆風だけが使う(ない弾は 0 と同じ)。アプリの Bullet と同じ意味 */
   gravity?: number; radius?: number; grow?: number; growMax?: number; fuse?: number;
   /** スワイプ弾幕: もうかすった弾(1発で1回だけ数える) */
@@ -544,6 +608,10 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   /** 倒せる雑魚の残りの体力(発射台ごと。いない・倒せないものは 0) */
   const mookHPOf = (sp: Spec): number[] => sp.emitters.map((m) => (sp.breakable && hasMook(m, sp.boss) ? sp.mookHits : 0));
   let mookHP = mookHPOf(specs[0]!);
+  /** 自機を追う発射台の横のずれ(px。1.5.4。アプリの Simulation.chaseDX と同じ)。場面の始めに 0 */
+  let chaseDX: number[] = specs[0]!.emitters.map(() => 0);
+  /** 発射台 idx の、いまの位置(アプリの Simulation.emitterPoint と同じ) */
+  const emitterPoint = (idx: number): { x: number; y: number } => movedPoint(spec().emitters[idx]!, t - waveStart, chaseDX[idx] ?? 0);
   let aimRng: Rng[] = aimRngOf();
   let bullets: Bullet[] = [];
   let shots: Shot[] = [];
@@ -645,8 +713,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     const r = MOOK_RADII[Math.min(Math.max(sp.mooks, 0), 2)]!;
     for (let idx = 0; idx < sp.emitters.length; idx++) {
       if (!(mookHP[idx]! > 0)) continue;
-      const m = sp.emitters[idx]!;
-      const dx = s.x - m.x * W, dy = s.y - m.y * H;
+      const q = emitterPoint(idx);
+      const dx = s.x - q.x, dy = s.y - q.y;
       if (dx * dx + dy * dy < r * r) { mookHP[idx]! -= 1; return true; }
     }
     return false;
@@ -666,6 +734,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     next = spec().emitters.map((m) => m.s);
     shotCount = spec().emitters.map(() => 0);
     mookHP = mookHPOf(spec());
+    chaseDX = spec().emitters.map(() => 0);
     aimRng = aimRngOf();
     hp = spec().hp;
     phase = 1; banner = 0; flash = 0; cooldown = 0; moveFrom = null;
@@ -696,6 +765,12 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     if (m.sz !== undefined || m.om === 1) {
       const sc = (m.sz ?? 100) / 100, wide = m.om === 1;
       for (let j = before; j < bullets.length; j++) { bullets[j]!.sc = sc; bullets[j]!.wc = wide; }
+    }
+    // 逆再生(1.5.4): 画面の端から発射台へ戻ってくる弾にする(アプリと同じ)
+    if (m.rv === 1) {
+      const cache = new Map<readonly number[], readonly number[]>();
+      const rev = (pts: readonly number[]) => { let c = cache.get(pts); if (!c) { c = reversedPath(pts); cache.set(pts, c); } return c; };
+      for (let j = before; j < bullets.length; j++) reverseFlight(bullets[j]!, rev);
     }
   };
   const fireAimed = (m: Emitter, idx: number, cx: number, cy: number, awakened: boolean, s: number) => {
@@ -733,6 +808,17 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
 
     const sp = spec();
     const waveT = t - waveStart;
+    // 自機を追う発射台(1.5.4): 自機が動いたあとに近づける(雑魚の当たり判定・発射より前。アプリと同じ)
+    if (waveT >= 0) {
+      for (let idx = 0; idx < sp.emitters.length; idx++) {
+        const m = sp.emitters[idx]!;
+        if (m.mv !== 6) continue;
+        const w = m.mw ?? MOVE_WIDTH_DEFAULT;
+        const want = Math.min(w, Math.max(-w, px - m.x * W));
+        const lim = 4 * w / (m.mt ?? MOVE_PERIOD_DEFAULT) * dt;
+        chaseDX[idx]! += Math.min(lim, Math.max(-lim, want - chaseDX[idx]!));
+      }
+    }
     const angel = isCharacterLook(sp.look);
     let bp = sp.boss ? bossBaseOf(sp) : { x: 0, y: 0 };
     // 竜王は、技で本体が動く(アプリの bossPosition と同じく、ずれを足す)
@@ -857,7 +943,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
             }
             while (waveT >= next[idx]!) {
               const before = bullets.length;
-              fire(m, idx, m.t === "rain" ? 0 : m.p === 1 ? m.x * W : bx, m.p === 1 ? m.y * H : by,
+              const q = m.p === 1 ? emitterPoint(idx) : { x: bx, y: by };
+              fire(m, idx, m.t === "rain" ? 0 : q.x, q.y,
                 sp.boss && sp.awaken !== undefined && phase >= sp.awaken, salt);
               // 弾の形(くの字・丸)を選んだ発射台は、出た弾の見た目を上書きする(当たる距離も見た目で決まる。アプリと同じ)
               if (m.sh) for (let j = before; j < bullets.length; j++) bullets[j]!.look = m.sh;
@@ -868,7 +955,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
             const end = Math.min(m.e, sp.limit);
             while (waveT >= next[idx]! && next[idx]! < end) {
               const before = bullets.length;
-              fire(m, idx, m.x * W, m.y * H, false, 0);   // 耐えきる場面は、これまでどおり salt を使わない
+              const q = emitterPoint(idx);
+              fire(m, idx, q.x, q.y, false, 0);   // 耐えきる場面は、これまでどおり salt を使わない
               if (m.sh) for (let j = before; j < bullets.length; j++) bullets[j]!.look = m.sh;
               shotCount[idx]!++;
               next[idx]! += Math.max(0.05, m.i);
@@ -897,7 +985,21 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     const born: Bullet[] = [];
     for (let i = 0; i < bullets.length; i++) {
       const b = bullets[i]!;
-      const dm2 = b.script >= 30 ? stepDragonBullet(b, dt) : null;
+      // 逆再生の弾(1.5.4): 発射台へまっすぐ戻る(描いた軌道は逆にたどる)。戻り着いたら消える(アプリの Bullet.advance と同じ)
+      let rvm: "alive" | null = null;
+      if (b.rl !== undefined && b.rl > 0) {
+        b.rl -= dt;
+        if (b.rl <= 0) continue;
+        b.age += dt;
+        if (b.follow) {
+          const f = b.follow;
+          const p = pathPosition(f.pts, b.age * f.scale);
+          b.x = f.ox + f.cs * p.x - f.sn * p.y;
+          b.y = f.oy + f.sn * p.x + f.cs * p.y;
+        } else { b.x += b.vx * dt; b.y += b.vy * dt; }
+        rvm = "alive";
+      }
+      const dm2 = rvm ?? (b.script >= 30 ? stepDragonBullet(b, dt) : null);
       if (dm2 === "gone") continue;
       if (dm2 === "alive" && isDragonPersistent(b)) {
         // 竜王の本体・竜巻・大火球: 当たっても消えない(アプリと同じ)

@@ -11,7 +11,7 @@ final class WorldViewModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var failed = false
     @Published private(set) var reachedEnd = false
-    @Published var sort: StageSort = .popular
+    @Published var sort: StageSort = .recommended
     /// クリア条件(モード)での絞り込み。nil はすべて
     @Published var mode: Mode?
     /// 難しさ(クリア率)での絞り込み。nil はすべて
@@ -25,6 +25,9 @@ final class WorldViewModel: ObservableObject {
     @Published var likedBy: String?
 
     private var cursor: DocumentSnapshot?
+    /// おすすめで、いま読んでいる言語のまとまり(同じ言語 →(英語)→ それ以外)
+    private var tier = 0
+    private let tiers = WorldRecommend.tiers(for: WorldRecommend.playerLang(Locale.preferredLanguages.first))
     private let repo = StageRepository()
     private var generation = 0
 
@@ -32,7 +35,7 @@ final class WorldViewModel: ObservableObject {
         generation += 1
         // 前の読み込みの途中でも、新しい条件で読み込み直せるようにする(古い読み込みの結果は generation で捨てる)
         isLoading = false
-        cursor = nil; reachedEnd = false; stages = []; failed = false
+        cursor = nil; tier = 0; reachedEnd = false; stages = []; failed = false
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         // 作者で絞り込んでいるときは、そちらを優先する(ステージ名の検索は使わない)
         searching = author == nil && likedBy == nil && !q.isEmpty
@@ -68,6 +71,7 @@ final class WorldViewModel: ObservableObject {
                 let page: StagePage
                 if let uid = likedBy { page = try await repo.fetchLiked(uid: uid, after: cursor) }
                 else if let a = author { page = try await repo.fetchByAuthor(uid: a.uid, mode: mode, after: cursor) }
+                else if sort == .recommended && difficulty == nil { page = try await repo.fetchRecommended(tiers[tier], mode: mode, after: cursor) }
                 else { page = try await repo.fetch(sort, mode: mode, difficulty: difficulty, after: cursor) }
                 guard gen == generation else { return }
                 let added = page.stages.filter { s in !stages.contains { $0.id == s.id } }
@@ -75,6 +79,13 @@ final class WorldViewModel: ObservableObject {
                 // 読めなかったステージがあっても、続きはそのページの最後の次から読む
                 if page.cursor != nil { cursor = page.cursor }
                 reachedEnd = page.reachedEnd
+                // おすすめで、言語のまとまりを読み終えたら、次のまとまりを頭から読む(一覧は空にならず、下にほかの言語が続く)
+                let recommending = likedBy == nil && author == nil && sort == .recommended && difficulty == nil
+                if recommending && reachedEnd && tier + 1 < tiers.count {
+                    tier += 1; cursor = nil; reachedEnd = false
+                    if added.contains(where: isVisible) { break }
+                    continue
+                }
                 if reachedEnd || added.contains(where: isVisible) { break }
             }
         } catch {

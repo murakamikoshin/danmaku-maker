@@ -53,6 +53,13 @@ export interface Emitter {
   /** 光線の予告の秒数(0.3〜3 の 0.1 刻み。1 は入れない)と、照射の秒数(0.1〜3 の 0.1 刻み)。1.5.2 から(needs: 11) */
   bc?: number;
   bf?: number;
+  /** 逆再生(1.5.4 から。1 だけ入れる): 弾が画面の端から発射台へ戻ってきて消える(needs: 12) */
+  rv?: 1;
+  /** 発射台の動き(1.5.4 から。1 左右 2 上下 3 円 4 8の字 5 ジグザグ 6 自機を追う)。決めた場所から撃つ発射台だけ(needs: 12) */
+  mv?: number;
+  /** 動く幅(px。10〜150 の 10 刻み。60 は入れない)と、1周の秒数(1〜10 の 0.5 刻み。4 は入れない)。mv があるときだけ */
+  mw?: number;
+  mt?: number;
 }
 
 /** ボスの段階の名前と必殺技(見た目だけ。アプリの PhaseInfo と同じ) */
@@ -278,6 +285,11 @@ export const LAST_COLOR = 8;
 const HOLD_MIN = 3, HOLD_MAX = 60;
 /** 弾の大きさ(%)と、発射位置のずれ(px)の範囲(アプリの Emitter.sizeRange / jitterRange と同じ) */
 const SIZE_MIN = 50, SIZE_MAX = 200, JITTER_MIN = 10, JITTER_MAX = 150;
+/** 弾の速さの下限(1.5.4 から 0.1。1 より遅い弾は needs: 12。アプリの Emitter.speedRange と同じ) */
+export const SPEED_MIN = 0.1, SPEED_LEGACY_MIN = 1;
+/** 発射台の動きの数(アプリの EmitterMove と同じ)と、幅・1周の秒数の標準と範囲(アプリの Emitter.moveWidthDefault など と同じ) */
+export const MOVE_KINDS = 6, MOVE_WIDTH_DEFAULT = 60, MOVE_WIDTH_MIN = 10, MOVE_WIDTH_MAX = 150, MOVE_PERIOD_DEFAULT = 4, MOVE_PERIOD_MIN = 1, MOVE_PERIOD_MAX = 10;
+const NO_POSITION: readonly string[] = ["rain", "sideL", "sideR", "corner", "lightning", "pincer"];
 
 /** 0.1 刻みの数か(範囲の中)。そうでなければ null */
 const tenths = (v: unknown, lo: number, hi: number): number | null => {
@@ -398,7 +410,7 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
   for (const item of raw) {
     if (!isObj(item) || !(PATTERNS as readonly unknown[]).includes(item.t)) return { ok: false, error: "emitter-pattern" };
     const x = num(item.x, 0, 1), y = num(item.y, 0, 0.6), s = num(item.s, 0, 180), e = num(item.e, 0, 180);
-    const i = num(item.i, 0.05, 15), c = int(item.c, 1, 36), v = num(item.v, 1, 5), r = num(item.r, -90, 90);
+    const i = num(item.i, 0.05, 15), c = int(item.c, 1, 36), v = num(item.v, SPEED_MIN, 5), r = num(item.r, -90, 90);
     // 撃つ段階の値の上限は 2345(段階 5 のボスで、全部ではない並びのいちばん大きいもの)。正しい並びかは isPhaseCode で見る
     const k = int(item.k, 0, LAST_COLOR), ph = int(item.ph ?? 0, 0, 2345);
     if (ph !== null && !isPhaseCode(ph, opts.phases ?? 3)) return { ok: false, error: "emitter-range" };
@@ -425,6 +437,16 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     const bc = item.bc === undefined || item.bc === null ? 1 : tenths(item.bc, 0.3, 3);
     const bf = item.bf === undefined || item.bf === null ? 0 : tenths(item.bf, 0.1, 3);
     if (bc === null || bf === null) return { ok: false, error: "emitter-range" };
+    // 逆再生・発射台の動き(1.5.4)。竜王の大技には付けない。動きは、決めた場所から撃つ発射台だけ(ボスの場面は p = 1 のときだけ)
+    const bigDragon = (DRAGON_PATTERNS as readonly string[]).includes(item.t as string);
+    const rv = item.rv === undefined || item.rv === null ? 0 : item.rv === 1 && !bigDragon ? 1 : null;
+    const mv = item.mv === undefined || item.mv === null ? 0 : int(item.mv, 1, MOVE_KINDS);
+    if (rv === null || mv === null) return { ok: false, error: "emitter-range" };
+    if (mv !== 0 && (bigDragon || NO_POSITION.includes(item.t as string) || (opts.boss && fp !== 1))) return { ok: false, error: "emitter-range" };
+    const mw = item.mw === undefined || item.mw === null ? MOVE_WIDTH_DEFAULT : int(item.mw, MOVE_WIDTH_MIN, MOVE_WIDTH_MAX);
+    const mt = item.mt === undefined || item.mt === null ? MOVE_PERIOD_DEFAULT : num(item.mt, MOVE_PERIOD_MIN, MOVE_PERIOD_MAX);
+    if (mw === null || mw % 10 !== 0 || mt === null || Math.round(mt * 2) !== mt * 2) return { ok: false, error: "emitter-range" };
+    if (mv === 0 && (mw !== MOVE_WIDTH_DEFAULT || mt !== MOVE_PERIOD_DEFAULT)) return { ok: false, error: "emitter-range" };
     // 描いた軌道は、custom のときだけ付き、custom には必ず付く
     const isCustom = item.t === "custom";
     const path = isCustom ? validatePath(item.path) : null;
@@ -432,7 +454,7 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     if (opts.survive && fp === 1) return { ok: false, error: "emitter-point" };
     if (opts.survive && ph !== 0) return { ok: false, error: "emitter-range" };
     if (opts.survive && (s! >= opts.limit || e! <= s!)) return { ok: false, error: "emitter-timing" };
-    list.push({ t: item.t as Pattern, x: r2(x!), y: r2(y!), s: r2(s!), e: r2(e!), i: r2(i!), c: c!, v: r2(v!), r: Math.round(r!), k: k!, ph: ph!, ...(fp === 1 ? { p: 1 as const } : {}), ...(ang !== 0 ? { a: ang! } : {}), ...(path ? { path } : {}), ...(sh ? { sh: sh as 1 | 2 | 3 } : {}), ...(mir === 1 ? { mir: 1 as const } : {}), ...(aim ? { aim: aim as 1 | 2 } : {}), ...(yr ? { yr: yr as 1 | 2 } : {}), ...(sz !== 100 ? { sz } : {}), ...(om === 1 ? { om: 1 as const } : {}), ...(jr ? { jr } : {}), ...(bc !== 1 ? { bc } : {}), ...(bf ? { bf } : {}) });
+    list.push({ t: item.t as Pattern, x: r2(x!), y: r2(y!), s: r2(s!), e: r2(e!), i: r2(i!), c: c!, v: r2(v!), r: Math.round(r!), k: k!, ph: ph!, ...(fp === 1 ? { p: 1 as const } : {}), ...(ang !== 0 ? { a: ang! } : {}), ...(path ? { path } : {}), ...(sh ? { sh: sh as 1 | 2 | 3 } : {}), ...(mir === 1 ? { mir: 1 as const } : {}), ...(aim ? { aim: aim as 1 | 2 } : {}), ...(yr ? { yr: yr as 1 | 2 } : {}), ...(sz !== 100 ? { sz } : {}), ...(om === 1 ? { om: 1 as const } : {}), ...(jr ? { jr } : {}), ...(bc !== 1 ? { bc } : {}), ...(bf ? { bf } : {}), ...(rv === 1 ? { rv: 1 as const } : {}), ...(mv ? { mv, ...(mw !== MOVE_WIDTH_DEFAULT ? { mw } : {}), ...(mt !== MOVE_PERIOD_DEFAULT ? { mt } : {}) } : {}) });
   }
   return { ok: true, list };
 }
@@ -720,7 +742,9 @@ export function validatePublish(input: unknown): Validated {
     || bPm.v !== undefined || (waves ?? []).some((w) => w.pm !== undefined);
   // 耐久の段階・8色目と9色目の弾・光線の予告と照射の秒数(1.5.2〜)は 11
   const uses152 = allEms.some((m) => m.k > WHITE_COLOR || m.bc !== undefined || m.bf !== undefined) || bPd.v !== undefined || (waves ?? []).some((w) => w.pd !== undefined);
-  const needs = uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
+  // 逆再生・発射台の動き・1 より遅い弾(1.5.4〜)は 12(古い版は読み飛ばす・遅い弾を作れない)
+  const uses154 = allEms.some((m) => m.rv !== undefined || m.mv !== undefined || m.v < SPEED_LEGACY_MIN);
+  const needs = uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
     : contentLevelOf(bBossLook.v, waves, bSize.v, { bossMove, bossX: bHx.v, bossY: bHy.v, ...(input.mooksBreakable === true && bMooks.v !== undefined ? { mooksBreakable: true as const } : {}) });
   // 自機の絵の ID(形だけ確かめる)
   const skinRaw = (input as { shipSkin?: unknown }).shipSkin;

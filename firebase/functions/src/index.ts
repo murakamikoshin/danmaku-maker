@@ -26,6 +26,7 @@ import { addTomb, applyDailyCap, contentHash, initialTrend, isDuplicatePost, par
 import { crossedMilestone, notifyAuthor, notifyMonthlyEvent } from "./notify.js";
 import { backfillAuthorKeys, backfillNameKeys, matchesQuery, queryGram, searchKeys } from "./search.js";
 import { decay, refreshTrending } from "./trending.js";
+import { backfillRecommend, createdMillis, langGroup, recScore, refreshRecommend } from "./recommend.js";
 import { MAX_REPLAY_CHARS, REPORT_REASONS, timeLimitSec, validateComment, validateDisplayName, validatePublish, type Stage } from "./validate.js";
 
 setGlobalOptions({ region: "asia-northeast1", maxInstances: 10 });
@@ -194,7 +195,8 @@ export const publishStage = onCall({ memory: "512MiB", timeoutSeconds: 60, secre
         authorUid: uid, ...v.stage, nameKeys: searchKeys(v.stage.name, v.stage.authorName), ogImagePath: "", status: unlisted ? "unlisted" : "published",
         // 新しいステージは、急上昇に少しだけ点数を持って入る(出たばかりで埋もれないように。2日で半分になる)。1日に最初の3本まで
         plays: 0, clears: 0, likes: 0, comments: 0, reports: 0, clearRate: 0, trending: initialTrend(quota.used, unlisted), trendUpdatedAt: now, contentHash: hash,
-        createdAt: FieldValue.serverTimestamp(), lang,
+        // おすすめ(1.5.4): 言語のまとまりと、並びの点数(出したては新着の点だけ)
+        createdAt: FieldValue.serverTimestamp(), lang, lg: langGroup(lang), rec: recScore(0, 0, now, now),
       });
       id = candidate;
       break;
@@ -321,7 +323,8 @@ export const submitResults = onCall(async (req) => {
       const clears = Math.min(plays, (snap.get("clears") as number) + add.clears);
       const rate = plays > 0 ? clears / plays : 0;
       const trending = decay(snap.get("trending") ?? 0, snap.get("trendUpdatedAt") ?? now, now) + add.plays + add.clears * 2;
-      tx.update(ref, { plays, clears, clearRate: rate, hardRate: plays >= 10 ? rate : FieldValue.delete(), trending, trendUpdatedAt: now });
+      const rec = recScore(snap.get("likes") ?? 0, plays, createdMillis(snap.get("createdAt"), now), now);
+      tx.update(ref, { plays, clears, clearRate: rate, hardRate: plays >= 10 ? rate : FieldValue.delete(), trending, trendUpdatedAt: now, rec, ...(typeof snap.get("lg") === "string" ? {} : { lg: langGroup(snap.get("lang")) }) });
       const m = crossedMilestone(before, plays);
       return {
         invite: snap.get("status") === "published" && add.plays > 0,
@@ -352,7 +355,8 @@ export const toggleLike = onCall(async (req) => {
     if (liked) { tx.set(likeRef, { createdAt: FieldValue.serverTimestamp() }); tx.set(mirrorRef, { createdAt: FieldValue.serverTimestamp() }); }
     else { tx.delete(likeRef); tx.delete(mirrorRef); }
     const likes = Math.max(0, (stage.get("likes") as number) + (liked ? 1 : -1));
-    tx.update(ref, { likes, trending: trending + (liked ? 5 : 0), trendUpdatedAt: now });
+    const rec = recScore(likes, stage.get("plays") ?? 0, createdMillis(stage.get("createdAt"), now), now);
+    tx.update(ref, { likes, trending: trending + (liked ? 5 : 0), trendUpdatedAt: now, rec, ...(typeof stage.get("lg") === "string" ? {} : { lg: langGroup(stage.get("lang")) }) });
     return { liked, likes, to: stage.get("authorUid") as string, name: (stage.get("name") as string | undefined) ?? "" };
   });
   // いいねされたら、作者に知らせる(取り消しのときは知らせない)
@@ -757,7 +761,10 @@ export const refreshTrendingScores = onSchedule({ schedule: "every 60 minutes", 
   const b = await backfillNameKeys(db);
   // これまでのステージに、作者名の手がかりも足す(全部に足し終わったら、以後は何もしない)
   const a = await backfillAuthorKeys(db);
-  logger.info("trending-refreshed", { stages: n, nameKeysAdded: b, authorKeysAdded: a });
+  // おすすめ(1.5.4): これまでのステージに言語と点数を付け(付け終わったら何もしない)、出して間もないステージの新着の点を減らし直す
+  const rb = await backfillRecommend(db, Date.now());
+  const rr = await refreshRecommend(db, Date.now());
+  logger.info("trending-refreshed", { stages: n, nameKeysAdded: b, authorKeysAdded: a, recBackfilled: rb, recRefreshed: rr });
 });
 
 /** 世界のステージを、ステージ名か作者名で探す(部分一致。ひらがな/カタカナ・全角/半角・大文字小文字は区別しない) */

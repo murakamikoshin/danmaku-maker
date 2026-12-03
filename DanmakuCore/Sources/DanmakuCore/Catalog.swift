@@ -72,6 +72,10 @@ public enum Product: Hashable, Sendable {
     case patternPack3
     /// 弾幕パターン作成モード(弾の出る位置と軌道を線で描いて、自分だけの弾幕を作る)
     case patternMaker
+    /// 発射台の動き(円・8の字・ジグザグ・自機を追う。1.5.4)。ステージ作りで使える(遊ぶのは誰でもできる)
+    case move(EmitterMove)
+    /// 発射台の動きの全部入り(単品で全部買うよりお得。1.5.4)
+    case movePack
     /// キャラクターのボスを、ステージ作りで公開できるようにする(遊ぶのは誰でもできる。置いて試すのも買う前からできる)
     case boss(BossCharacter)
     /// 雑魚の見た目のセット(公開するステージで使える。遊ぶのは誰でもできる)
@@ -96,6 +100,8 @@ public enum Product: Hashable, Sendable {
         case .patternPack2: return Product.idPrefix + "patternpack2"
         case .patternPack3: return Product.idPrefix + "patternpack3"
         case .patternMaker: return Product.idPrefix + "patternmaker"
+        case .move(let m): return Product.idPrefix + "move." + m.productKey
+        case .movePack: return Product.idPrefix + "movepack"
         case .boss(let b): return Product.idPrefix + "boss." + b.productKey
         case .mooks(let m): return Product.idPrefix + "mooks." + m.productKey
         case .ship(let s): return Product.idPrefix + "ship." + s.rawValue
@@ -113,6 +119,10 @@ public enum Product: Hashable, Sendable {
         if id == Product.idPrefix + "patternpack3" { self = .patternPack3; return }
         if id == Product.idPrefix + "patternmaker" { self = .patternMaker; return }
         if id == Product.idPrefix + "lifetime" { self = .lifetime; return }
+        if id == Product.idPrefix + "movepack" { self = .movePack; return }
+        if id.hasPrefix(Product.idPrefix + "move."), let m = EmitterMove.paid.first(where: { $0.productKey == String(id.dropFirst((Product.idPrefix + "move.").count)) }) {
+            self = .move(m); return
+        }
         if id.hasPrefix(Product.idPrefix + "boss."), let b = BossCharacter.allCases.first(where: { $0.productKey == String(id.dropFirst((Product.idPrefix + "boss.").count)) }) {
             self = .boss(b); return
         }
@@ -150,6 +160,8 @@ public enum Product: Hashable, Sendable {
         case .patternPack2: return 600
         case .patternPack3: return 600
         case .patternMaker: return 1000
+        case .move: return 100
+        case .movePack: return 300
         case .boss(let b): return b == .dragon ? 1200 : 400
         case .mooks: return 200
         case .ship: return 100
@@ -174,6 +186,8 @@ public enum Product: Hashable, Sendable {
         for p in Pattern.pack3 { list.append(.pattern(p)) }
         list.append(.patternPack3)
         list.append(.patternMaker)
+        for m in EmitterMove.paid { list.append(.move(m)) }
+        list.append(.movePack)
         // 期間限定のボスも、期間に関係なく入れる(買った人の復元と、商品 ID の読み取りに要る)。売り場に出すかは BossCharacter.onShelf
         for b in BossCharacter.allCases where b.purchasable { list.append(.boss(b)) }
         // 期間限定のセット・全部入りも、期間に関係なく入れる(同じ理由)
@@ -264,6 +278,11 @@ public struct Ownership: Equatable, Sendable {
             && Theme.paid.filter { $0.season == season }.allSatisfy { t in ThemePart.allCases.allSatisfy { has($0, of: t) } }
     }
 
+    /// 発射台の動きを、ステージ作りで使えるか(左右・上下の往復は、いつでも使える)
+    public func has(_ move: EmitterMove) -> Bool {
+        move.isFree || hasLifetime || owned.contains(.move(move)) || owned.contains(.movePack)
+    }
+
     /// 弾幕パターン作成モードを使えるか
     public var hasPatternMaker: Bool { hasLifetime || owned.contains(.patternMaker) }
 
@@ -282,6 +301,8 @@ public struct Ownership: Equatable, Sendable {
         case .patternPack2: return !Pattern.pack2.allSatisfy { has($0) }
         case .patternPack3: return !Pattern.pack3.allSatisfy { has($0) }
         case .patternMaker: return !hasPatternMaker
+        case .move(let m): return !has(m)
+        case .movePack: return !EmitterMove.paid.allSatisfy { has($0) }
         case .boss(let b): return !has(b)
         case .mooks(let m): return !has(m)
         case .ship(let s): return !has(s)
