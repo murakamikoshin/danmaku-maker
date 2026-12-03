@@ -31,8 +31,11 @@ final class PreviewEngine {
         let character = BossCharacter.of(look: look.bossLook)
         // 設定(パターン・狙い方・数・速さ・向き・色・形など)を変えたら、前の弾と撃つ時刻を捨てて、すぐ新しい設定で撃ち始める。
         // 前は、パターンと狙い方を変えたときだけやり直していたので、数や速さを変えても、古い弾が飛び終わるまで見本が変わらなかった
-        if current != m {
-            current = m
+        // 名前(nm)は動きに関係ないので比べない(名前を打つたびに見本が最初からになっていた)
+        var key = m
+        key.nm = nil
+        if current != key {
+            current = key
             t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0
         }
         let dt = min(0.05, last.map { now.timeIntervalSince($0) } ?? 0)
@@ -220,7 +223,13 @@ private struct DragonMovePreview: View {
             return 0
         }
     }
-    private var spec: Spec { Spec(emitter: emitter, look: look) }
+    /// 発射台の名前(nm)は見本の動きに関係ないので外す。入れたままだと、名前を1文字打つたび(日本語は変換中も)に
+    /// ゲーム画面を丸ごと作り直し、iPhone X(iOS 16)で落ちていた(2026-12-03 の要望メール)
+    private var spec: Spec {
+        var e = emitter
+        e.nm = nil
+        return Spec(emitter: e, look: look)
+    }
 
     var body: some View {
         ZStack {
