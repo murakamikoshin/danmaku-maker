@@ -1,0 +1,12 @@
+{
+ "ja": "不具合の修正\n・一部の端末で、竜王の発射台に名前を入力するとアプリが落ちることがあったのを直しました。\n・発射台の名前を入力しても、見本が最初からやり直しにならないようにしました。",
+ "en": "Fixes\n- Fixed a crash on some devices when typing a name for a Dragon King emitter.\n- Typing an emitter's name no longer restarts the preview.",
+ "de": "Fehlerbehebungen\n- Absturz auf einigen Geräten beim Eingeben eines Namens für einen Emitter des Drachenkönigs behoben.\n- Das Eingeben eines Emitter-Namens startet die Vorschau nicht mehr neu.",
+ "es": "Correcciones\n- Corregido un cierre en algunos dispositivos al escribir el nombre de un emisor del Rey Dragón.\n- Escribir el nombre de un emisor ya no reinicia la vista previa.",
+ "fr": "Corrections\n- Corrigé : plantage sur certains appareils en saisissant le nom d’un émetteur du Roi Dragon.\n- Saisir le nom d’un émetteur ne relance plus l’aperçu.",
+ "ko": "버그 수정\n- 일부 기기에서 용왕의 발사기 이름을 입력하면 앱이 종료되던 문제를 고쳤어요.\n- 발사기 이름을 입력해도 미리보기가 처음부터 다시 시작되지 않아요.",
+ "pt-BR": "Correções\n- Corrigido um travamento em alguns aparelhos ao digitar o nome de um emissor do Rei Dragão.\n- Digitar o nome de um emissor não reinicia mais a prévia.",
+ "ru": "Исправления\n- Исправлен вылет на некоторых устройствах при вводе имени излучателя Короля драконов.\n- Ввод имени излучателя больше не перезапускает предпросмотр.",
+ "zh-Hans": "问题修正\n- 修正了在部分设备上，为龙王的发射器输入名字时应用会闪退的问题。\n- 输入发射器名字时，预览不再从头开始。",
+ "zh-Hant": "問題修正\n- 修正了在部分裝置上，為龍王的發射器輸入名字時 App 會閃退的問題。\n- 輸入發射器名字時，預覽不再從頭開始。"
+}
