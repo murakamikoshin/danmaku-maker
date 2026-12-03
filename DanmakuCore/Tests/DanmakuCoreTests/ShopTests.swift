@@ -63,7 +63,7 @@ final class ShopTests: XCTestCase {
         o.posts = 10
         XCTAssertTrue(o.hasUnlocked(.rainbow))
         XCTAssertFalse(Ownership(owned: Set(Product.all)).hasUnlocked(.gold), "買っても、投稿数で解放されるものは解放されない")
-        XCTAssertEqual(Product.all.count, 71)   // 弾幕パック2で12個、ボス(堕天使・九尾の巫女・雪の女王・死神・深海の魔女・機神)で6個増えた(金魚姫で48個、竜王で49個、弾幕パック3の12個で61個)
+        XCTAssertEqual(Product.all.count, 76)   // 発射台の動き(1.5.4)で5個。弾幕パック2で12個、ボス(堕天使・九尾の巫女・雪の女王・死神・深海の魔女・機神)で6個増えた(金魚姫で48個、竜王で49個、弾幕パック3の12個で61個)
     }
 
     func testLifetimeGrantsPurchasableBossesButNotInviteOnly() {
@@ -240,8 +240,8 @@ final class ShopTests: XCTestCase {
     }
 
     func testProductIDRoundTrip() {
-        XCTAssertEqual(Product.all.count, 71)   // 弾幕パック3(1.4.2)で12個、クリスマス(1.5.0)で10個増えた(サンタ娘・雑魚・全部入り・自機3・テーマの部品3とセット)
-        XCTAssertEqual(Set(Product.all.map(\.id)).count, 71)
+        XCTAssertEqual(Product.all.count, 76)   // 発射台の動き(1.5.4)で5個(円・8の字・ジグザグ・自機を追う・全部入り)。弾幕パック3(1.4.2)で12個、クリスマス(1.5.0)で10個増えた(サンタ娘・雑魚・全部入り・自機3・テーマの部品3とセット)
+        XCTAssertEqual(Set(Product.all.map(\.id)).count, 76)
         for p in Product.all { XCTAssertEqual(Product(id: p.id), p) }
         XCTAssertNil(Product(id: "com.koshin.danmakumaker.removeads"))
         XCTAssertNil(Product(id: "com.koshin.danmakumaker.classic.set"))

@@ -540,7 +540,7 @@ public struct Wave: Codable, Equatable, Sendable {
                     x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, 0.6)),
                     s: r2(clamp(m.s, 0, 180)), e: r2(clamp(m.e, 0, 180)),
                     i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
-                    v: r2(clamp(m.v, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
+                    v: r2(clamp(m.v.isFinite ? m.v : 1, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
                     k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: isBoss ? Emitter.sanitizedPhase(m.ph, count: nPh) : 0,
                     p: isBoss && m.p == 1 ? 1 : 0,
                     a: m.canRotate ? Wave.sanitizedAngle(m.a) : 0,
@@ -1398,7 +1398,7 @@ public struct Stage: Codable, Equatable, Sendable {
                     x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, 0.6)),
                     s: r2(clamp(m.s, 0, 180)), e: r2(clamp(m.e, 0, 180)),
                     i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
-                    v: r2(clamp(m.v, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
+                    v: r2(clamp(m.v.isFinite ? m.v : 1, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
                     // 生き残りでは段階を使わない(ボス戦で段階を選んでから生き残りに変えると、サーバーに断られて投稿できなかった)
                     k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: mode == .survive ? 0 : Emitter.sanitizedPhase(m.ph, count: nPh),
                     p: mode == .survive ? 0 : (m.p == 1 ? 1 : 0),
