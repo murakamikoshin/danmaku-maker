@@ -1,6 +1,7 @@
 # 次の版に入れる App Store の名前・サブタイトル・キーワード(ASO)
 
-2026-12-01 に Koshin が A 案を承認。**新しい版を作るときに App Store Connect へ入れる**(公開中の版では変えられない)。根拠はこの文書の下。
+2026-12-01 に Koshin が A 案を承認。**1.5.4 で App Store Connect に入れ済み**(2026-12-03 に読み戻して10言語とも一致を確認)。
+次の版(1.5.5)では、英語のキーワードだけ shmup → ship に替える(`node ~/.local/playwright/asc155_aso.mjs --save`。引数なしなら違いを見るだけ)。根拠はこの文書の下。
 ホーム画面の名前(CFBundleDisplayName)は変えない。日本語と英語以外は、話せる人の確認がまだ。
 
 ## ja
@@ -11,7 +12,7 @@
 ## en-US
 - 名前(26): `Danmaku Maker: Bullet Hell`
 - サブタイトル(26): `Build, beat & share shmups`
-- キーワード(98): `shooter,shmup,dodge,editor,creator,builder,hardest,impossible,boss,rush,arcade,retro,pixel,pvp,stg`
+- キーワード(97): `shooter,dodge,editor,creator,builder,hardest,impossible,boss,rush,arcade,retro,pixel,pvp,stg,ship`
 
 ## ko
 - 名前(18): `탄막 메이커 - 슈팅 게임 만들기`
@@ -55,6 +56,7 @@
 
 ## 変えるときの決まり
 - 名前・サブタイトル・カテゴリ(アクション/カジュアル)と同じ言葉をキーワードに入れない。「ゲーム」「無料」などの一般語・価格も入れない
+- 名前・サブタイトルにある言葉の複数形・単数形も入れない(英語の shmup はサブタイトルの shmups と重なるので外した。2026-12-03)
 - 他社の名前(東方・マリオメーカー・ツクールなど)は入れない(審査ガイドライン 2.3.7)
 - 「バレットヘル」は日本語では使わない(日本で馴染みがない。Koshin の指摘)
 - 日本のストアは英語(アメリカ)の欄も検索の対象
