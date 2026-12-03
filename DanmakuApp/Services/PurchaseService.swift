@@ -63,22 +63,26 @@ final class PurchaseService: NSObject, ObservableObject {
     /// 広告削除を買う
     func purchase() async {
         guard let package else { message = L("store.unavailable"); return }
-        await run { try await Purchases.shared.purchase(package: package) }
+        await run(package.storeProduct) { try await Purchases.shared.purchase(package: package) }
     }
 
     /// 見た目・撃ち方の商品を買う。買えたら、そのまま装備する
     func purchase(_ product: Product) async {
         guard let sp = storeProducts[product] else { message = L("store.unavailable"); return }
-        await run { try await Purchases.shared.purchase(product: sp) }
+        await run(sp) { try await Purchases.shared.purchase(product: sp) }
         autoEquip(product)
         if !cosmetics.ownership.canBuy(product) { celebration = product }
     }
 
-    fileprivate func run(_ buy: () async throws -> PurchaseResultData) async {
+    /// 買う。買えたら、購入を広告の効果計測(AppsFlyer)にも記録する(どの広告から来た人が買ったかを、広告側に返すため)
+    fileprivate func run(_ product: StoreProduct, _ buy: () async throws -> PurchaseResultData) async {
         isBusy = true; defer { isBusy = false }
         do {
             let result = try await buy()
-            if !result.userCancelled { apply(result.customerInfo) }
+            if !result.userCancelled {
+                apply(result.customerInfo)
+                AttributionService.shared.logPurchase(productID: product.productIdentifier, price: product.price, currency: product.currencyCode)
+            }
         } catch {
             message = L("store.failed")
         }
@@ -127,7 +131,7 @@ extension PurchaseService {
 
     func buyRemoteShip(_ item: RemoteCatalog.Item) async {
         guard isConfigured, let pid = item.productId, let sp = await Purchases.shared.products([pid]).first else { message = L("store.unavailable"); return }
-        await run { try await Purchases.shared.purchase(product: sp) }
+        await run(sp) { try await Purchases.shared.purchase(product: sp) }
         if cosmetics.ownedSkins.contains(item.id) { cosmetics.selectSkin(item.id) }
     }
 }
@@ -153,7 +157,7 @@ extension PurchaseService {
     private func buySwipe(_ id: String) async {
         await loadSwipeProducts()
         guard let sp = swipeProducts[id] else { message = L("store.unavailable"); return }
-        await run { try await Purchases.shared.purchase(product: sp) }
+        await run(sp) { try await Purchases.shared.purchase(product: sp) }
         // サーバーが購入の通知を受けて反映するまでの、ごく短い待ち
         try? await Task.sleep(nanoseconds: 2_500_000_000)
     }

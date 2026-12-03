@@ -82,6 +82,14 @@ extension AttributionService {
         guard configured else { return }
         AppsFlyerLib.shared().continue(userActivity, restorationHandler: nil)
     }
+    /// 課金できたときに呼ぶ(af_purchase)。X など連携した広告へ、AppsFlyer から購入として返る。
+    /// 値段はストアの表示価格(手数料・税を引く前)
+    func logPurchase(productID: String, price: Decimal, currency: String?) {
+        guard configured else { return }
+        var values: [String: Any] = [AFEventParamContentId: productID, AFEventParamRevenue: NSDecimalNumber(decimal: price), AFEventParamQuantity: 1]
+        if let currency { values[AFEventParamCurrency] = currency }
+        AppsFlyerLib.shared().logEvent(AFEventPurchase, withValues: values)
+    }
 }
 #else
 import UIKit
@@ -95,5 +103,6 @@ final class AttributionService {
     func trackingDecided() {}
     func handle(url: URL) {}
     func handle(userActivity: NSUserActivity) {}
+    func logPurchase(productID: String, price: Decimal, currency: String?) {}
 }
 #endif
