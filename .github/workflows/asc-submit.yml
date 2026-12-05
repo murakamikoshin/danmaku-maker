@@ -1,0 +1,26 @@
+# 審査への提出(App Store Connect API)。ci/asc_submit_request.json を変えてプッシュすると動く(手元の Mac がなくても出せるように)。
+# 中身: {"version": "1.5.6", "build": 113, "submit": true}。submit を false にすると、ビルドを選ぶところで止まる
+name: ASC Submit
+on:
+  push:
+    paths: [ci/asc_submit_request.json]
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Submit
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          echo "$KEY" | base64 --decode > "$RUNNER_TEMP/key.p8"
+          export ASC_KEY_PATH="$RUNNER_TEMP/key.p8"
+          export VERSION=$(node -p "require('./ci/asc_submit_request.json').version")
+          export BUILD=$(node -p "require('./ci/asc_submit_request.json').build")
+          export SUBMIT=$(node -p "require('./ci/asc_submit_request.json').submit ? '1' : '0'")
+          node tools/asc_submit.mjs
