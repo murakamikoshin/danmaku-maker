@@ -165,7 +165,9 @@ struct RankingSection: View {
                 Text("ranking.empty").font(.footnote).foregroundStyle(.secondary).padding(.vertical, 6)
             } else {
                 LazyVStack(spacing: 6) {
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { idx, e in row(rank: idx + 1, e) }
+                    // 同じタイム(表示が同じ)は同じ順位。1位が2人なら、どちらも1位で次は3位(結果画面の順位と同じ数え方)
+                    let ranks = RankingService.ranks(entries, mode: mode)
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { idx, e in row(rank: ranks[idx], e) }
                 }
                 if moreFailed && !loadingMore {
                     Text("error.network").font(.footnote).foregroundStyle(.secondary)

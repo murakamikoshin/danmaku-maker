@@ -124,10 +124,12 @@ enum RankingService {
     }
 
     /// クリアまでの秒数の表示(小数2桁)。記録のステップ数には開始前の「よーい」(readySeconds)の分も入っているので、引いて見せる。
-    /// 結果画面とランキングは、必ずこれで表示をそろえる(順位の比べ方は、ステップ数のままで変わらない)
-    static func clearSecondsText(ticks: Int) -> String {
-        let ready = Int((DanmakuConfig.readySeconds / DanmakuConfig.step).rounded())
-        return String(format: "%.2f", Double(max(0, ticks - ready)) * DanmakuConfig.step)
+    /// 結果画面とランキングは、必ずこれで表示をそろえる。順位も、この表示(1/100 秒)で比べる(見た目が同じなら同じ順位)
+    static func clearSecondsText(ticks: Int) -> String { ClearTime.text(ticks: ticks) }
+
+    /// 並んだ記録の順位。同じ記録(ボス戦と連戦は、表示が同じタイム)は同じ順位で、次はその人数ぶん飛ぶ(1, 1, 3)
+    static func ranks(_ entries: [ScoreEntry], mode: Mode) -> [Int] {
+        byTime(mode) ? TiedRanks.ranks(entries.map { ClearTime.centis(ticks: $0.value) }) : TiedRanks.ranks(entries.map(\.value))
     }
 
     /// 操作記録(リプレイ)を送る。サーバーが再生して、本当にクリアできているか確かめてから載せる

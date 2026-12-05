@@ -14,6 +14,7 @@ import { claimFounder as claimFounderFn, countInvitePlays, deviceGateFromEnv, ge
 import { runMonthlyAward, setCrown as setCrownFn, setTitle as setTitleFn } from "./titlesfns.js";
 import { applyPurchaseEvent, buildPool, checkClip, checkMissingClips, getStamina, isMemberToken, refillByAd, submitSwipeRun, swipeRanking as loadSwipeRanking, useDrink, useStamina } from "./swipefns.js";
 import { decodeReplay, isShotType, recentMonth, simulate } from "./fullsim.js";
+import { firstTickOfSameTime } from "./cleartime.js";
 import type { RankedVersion } from "./ranked.js";
 import { prepareWeek, rankedBot, rankedClaim, rankedJoin, rankedLeave, rankedStatus, rankedSubmit, rankedVersionOf, sweepRanked } from "./rankedfns.js";
 import { renderOgp } from "./ogp.js";
@@ -464,7 +465,10 @@ export const submitScore = onCall({ memory: "512MiB", timeoutSeconds: 60 }, asyn
     tx.set(db.doc(`scoreReplays/${id}_${uid}`), { stageId: id, uid, value, replay: d.replay, month, createdAt: FieldValue.serverTimestamp() });
     return { improved: true, best: value };
   });
-  const ahead = await db.collection(`stages/${id}/scores`).where("value", boss ? "<" : ">", best).count().get();
+  // 同じ記録は同じ順位(自分より上の人数 + 1)。ボス戦は表示が同じタイム(1/100 秒)なら同じ順位にする
+  const ahead = boss
+    ? await db.collection(`stages/${id}/scores`).where("value", "<", firstTickOfSameTime(best)).count().get()
+    : await db.collection(`stages/${id}/scores`).where("value", ">", best).count().get();
   return { accepted: true, improved, value: best, rank: ahead.data().count + 1 };
 });
 
