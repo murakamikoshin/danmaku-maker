@@ -65,7 +65,8 @@ struct RankingSubmitPanel: View {
         state = .sending
         do {
             let o = try await RankingService.submit(stageID: context.stageID, moves: moves, month: result.month, handle: handles.handle, name: names.publicName, shot: context.stage.shotType)
-            state = .done(SubmitSummary(rank: o.rank, value: o.value, improved: o.improved))
+            let rank = await RankingService.tiedRank(stageID: context.stageID, mode: mode, value: o.value, fallback: o.rank)
+            state = .done(SubmitSummary(rank: rank, value: o.value, improved: o.improved))
         } catch RankingError.tooFast { state = .failed("ranking.error.tooFast") }
         catch RankingError.notCleared { state = .failed("ranking.error.notCleared") }
         catch RankingError.month { state = .failed("ranking.error.month") }

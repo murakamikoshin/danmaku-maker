@@ -47,4 +47,15 @@ final class TiedRanksTests: XCTestCase {
             XCTAssertEqual(ClearTime.text(ticks: r + k), old, "k=\(k)")
         }
     }
+
+    func testFirstTickOfSameTime() {
+        for t in 0..<30000 {
+            let f = ClearTime.firstTickOfSameTime(ticks: t)
+            XCTAssertLessThanOrEqual(f, t)
+            if f > 0 {
+                XCTAssertEqual(ClearTime.centis(ticks: f), ClearTime.centis(ticks: t))
+                XCTAssertLessThan(ClearTime.centis(ticks: f - 1), ClearTime.centis(ticks: t))
+            }
+        }
+    }
 }

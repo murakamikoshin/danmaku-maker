@@ -132,6 +132,16 @@ enum RankingService {
         byTime(mode) ? TiedRanks.ranks(entries.map { ClearTime.centis(ticks: $0.value) }) : TiedRanks.ranks(entries.map(\.value))
     }
 
+    /// 送った直後の順位を、同じタイム(表示が同じ)を同率にして数え直す(自分より速い人の数 + 1)。
+    /// サーバーの古い数え方(ステップ数で比べる)でも正しい順位を出すため。読めなければサーバーの順位のまま
+    static func tiedRank(stageID: String, mode: Mode, value: Int, fallback: Int) async -> Int {
+        guard byTime(mode), Backend.isAvailable else { return fallback }
+        let q = Firestore.firestore().collection("stages/\(stageID)/scores")
+            .whereField("value", isLessThan: ClearTime.firstTickOfSameTime(ticks: value))
+        guard let snap = try? await q.count.getAggregation(source: .server) else { return fallback }
+        return snap.count.intValue + 1
+    }
+
     /// 操作記録(リプレイ)を送る。サーバーが再生して、本当にクリアできているか確かめてから載せる
     /// month は遊んだ月(ランダムの狙い方の並び。サーバーは同じ月で再生する)
     static func submit(stageID: String, moves: [Move], month: Int = 0, handle: PlayerHandle, name: String? = nil, shot: ShotType = .standard) async throws -> SubmitOutcome {

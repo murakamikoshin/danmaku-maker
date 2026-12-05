@@ -24,6 +24,15 @@ public enum ClearTime {
         return (k * 100 + 60) / 120
     }
 
+    /// この記録と同じ表示になる、いちばん速いステップ数。これより小さい記録だけが「上」(サーバーの firstTickOfSameTime と同じ)
+    public static func firstTickOfSameTime(ticks: Int) -> Int {
+        let c = centis(ticks: ticks)
+        if c == 0 { return 0 }
+        // k * 100 + 60 >= 120 * c になる最小の k(切り上げ)
+        let need = 120 * c - 60
+        return (need + 99) / 100 + readySteps
+    }
+
     /// "12.34" の形
     public static func text(ticks: Int) -> String {
         let c = centis(ticks: ticks)
