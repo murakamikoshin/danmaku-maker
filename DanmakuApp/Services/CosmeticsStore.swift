@@ -154,6 +154,12 @@ final class CosmeticsStore: ObservableObject {
         defaults.set(next.owned.map(\.id).sorted(), forKey: Self.ownedKey)
     }
 
+    /// 投稿できた直後: サーバーを待たずに、その場で 1 つ数える(投稿で解放される見た目を、すぐ使えるように)。そのあとサーバーの記録で数え直す
+    func notePosted() async {
+        setPostedCount(postedCount + 1)
+        await refreshPosts()
+    }
+
     /// いまサインインしている人の投稿数を読み直す(投稿した直後・ショップを開いたとき)
     func refreshPosts() async {
         let uid = Backend.isAvailable ? Auth.auth().currentUser?.uid : nil
@@ -243,6 +249,10 @@ final class CosmeticsStore: ObservableObject {
         if ProcessInfo.processInfo.arguments.contains("-unlock-all") { return }
         #endif
         guard n > postedCount else { return }
+        // 新しく条件に届いた見た目は、その場で「ごほうびが届きました」に出す(1.5.6。それまでは何も出ず、気づけなかった)
+        let old = postedCount
+        let unlocked = Theme.reward.filter { t in t.unlockPosts.map { old < $0 && $0 <= n } ?? false }
+        if !unlocked.isEmpty { RewardNoticeService.shared.pending += unlocked.map { .init(kind: .look($0)) } }
         postedCount = n
         defaults.set(n, forKey: Self.postedKey)
         var next = ownership

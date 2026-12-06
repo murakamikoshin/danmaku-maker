@@ -247,7 +247,7 @@ struct EditorView: View {
             PublishFlowView(stage: model.stage, authorName: model.draft.authorName, replay: model.isVerified ? model.clearReplay : nil, replayMonth: model.clearMonth) { id in
                 model.published(id: id)
                 // 投稿数で解放される見た目(1.5.5 までは、エディタから投稿しても、アプリを開き直すまで数えなかった)
-                Task { await CosmeticsStore.shared.refreshPosts() }
+                Task { await CosmeticsStore.shared.notePosted() }
             }
         }
     }

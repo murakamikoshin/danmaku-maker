@@ -95,7 +95,7 @@ struct HomeView: View {
                 var e = saved.stage(id: entry.id) ?? entry
                 e.publishedStage = e.stage; e.publishedID = id; e.publishedUid = auth.uid; e.publishedAt = Date()
                 saved.update(e)
-                Task { await CosmeticsStore.shared.refreshPosts(uid: auth.uid); await CosmeticsStore.shared.refreshBossTickets(uid: auth.uid) }
+                Task { await CosmeticsStore.shared.notePosted() }
             }
         }
         .gameDialog("mystage.delete.title", isPresented: Binding(get: { deletingEntry != nil }, set: { if !$0 { deletingEntry = nil } }),

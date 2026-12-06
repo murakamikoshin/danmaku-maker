@@ -10,7 +10,7 @@ final class RewardNoticeService: ObservableObject {
     static let shared = RewardNoticeService()
 
     struct Item: Identifiable, Equatable {
-        enum Kind: Equatable { case ship(String), title(String), ticket(Int), boss(BossCharacter), drink(Int) }
+        enum Kind: Equatable { case ship(String), title(String), ticket(Int), boss(BossCharacter), drink(Int), look(Theme) }
         let id = UUID()
         let kind: Kind
     }
@@ -53,7 +53,8 @@ final class RewardNoticeService: ObservableObject {
         if let giftCount, let seenGifts = seen["gifts"] as? Int, giftCount > seenGifts { items.append(Item(kind: .drink(giftCount - seenGifts))) }
         if tickets > seenTickets { items.append(Item(kind: .ticket(tickets - seenTickets))) }
         for b in BossCharacter.allCases where bosses.contains(b.productKey) && !seenBosses.contains(b.productKey) { items.append(Item(kind: .boss(b))) }
-        if !items.isEmpty { pending = items }
+        // 足す(投稿で解放した見た目のお知らせが、先に入っていることがある)
+        if !items.isEmpty { pending += items }
     }
 }
 
@@ -87,6 +88,13 @@ struct RewardNoticeView: View {
             case .title: Image(systemName: "rosette").font(.system(size: 24, weight: .bold)).foregroundStyle(GameStyle.yellow).frame(width: 48, height: 48)
             case .ticket: TicketArtView(height: 24).frame(width: 64, height: 48)
             case .drink: DrinkArtView(size: 44).frame(width: 48, height: 48)
+            case .look(let t):
+                // 投稿で解放した見た目(1.5.6): 弾 3 つと自機
+                HStack(spacing: 1) {
+                    ForEach(0..<2, id: \.self) { Image(uiImage: SpriteFactory.bulletImages(t)[$0]).resizable().frame(width: 14, height: 14) }
+                    Image(uiImage: SpriteFactory.shipImage(t)).resizable().frame(width: 18, height: 21)
+                }
+                .frame(width: 48, height: 48)
             case .boss(let b): Image(uiImage: BossSprites.shopArt(b, awakened: false).map { UIImage(cgImage: $0.frames[0], scale: 1, orientation: .up) } ?? UIImage()).resizable().interpolation(.none).scaledToFit().frame(width: 48, height: 48)
             }
             Text(text(item)).font(.system(size: 15, weight: .heavy)).foregroundStyle(GameStyle.text)
@@ -106,6 +114,7 @@ struct RewardNoticeView: View {
         case .ticket(let n): return String(format: L("reward.notice.ticket"), n)
         case .boss(let b): return String(format: L("reward.notice.boss"), L("enemy.boss.\(b.rawValue)"))
         case .drink(let n): return String(format: L("reward.notice.drink"), n)
+        case .look(let t): return String(format: L("reward.notice.look"), L(t.nameKey))
         }
     }
 }
