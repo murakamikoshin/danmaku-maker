@@ -156,7 +156,9 @@ final class CosmeticsStore: ObservableObject {
 
     /// いまサインインしている人の投稿数を読み直す(投稿した直後・ショップを開いたとき)
     func refreshPosts() async {
-        await refreshPosts(uid: Backend.isAvailable ? Auth.auth().currentUser?.uid : nil)
+        let uid = Backend.isAvailable ? Auth.auth().currentUser?.uid : nil
+        await refreshPosts(uid: uid)
+        await refreshBossTickets(uid: uid)
     }
 
     /// サーバーに保存されている投稿数を読み直す(ステージを消して減っても、解放した見た目は残す)
@@ -171,6 +173,9 @@ final class CosmeticsStore: ObservableObject {
         let started = ticketGeneration
         guard let uid, Backend.isAvailable, let d = try? await Firestore.firestore().document("users/\(uid)").getDocument().data(),
               started == ticketGeneration else { return }
+        // 投稿した回数(サーバーが投稿のたびに数えている。一覧に載るものも URL で配るものも)。
+        // ステージの数を数え直す読み込みが失敗しても、こちらで投稿で解放される見た目が届くように(1.5.6)
+        if let n = (d["postCount"] as? NSNumber)?.intValue { setPostedCount(n) }
         applyTickets(free: d["freeBosses"] as? [String] ?? [], tickets: (d["bossTickets"] as? NSNumber)?.intValue ?? 0, granted: d["ticketGranted"] as? Bool ?? false)
     }
 
