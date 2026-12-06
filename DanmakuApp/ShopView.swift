@@ -365,6 +365,8 @@ private struct RewardShop: View {
                 }
             }
         }
+        // 開くたびに、サーバーの投稿数を読み直す(投稿した直後でも、解放がすぐ分かるように)
+        .task { await cosmetics.refreshPosts() }
     }
 }
 

@@ -151,9 +151,10 @@ struct StageRepository {
         return Self.parse(snap)
     }
 
-    /// その人が公開中のステージの数(サーバーに保存されているもの)。投稿数で解放される見た目の判定に使う
+    /// その人が投稿したステージの数(サーバーに保存されているもの。一覧に載るものと、URL で配るもの)。投稿数で解放される見た目の判定に使う。
+    /// 1.5.5 までは一覧に載るものだけ数えていて、URL で配ったステージでは解放されなかった
     func publishedCount(uid: String) async -> Int? {
-        let q = Firestore.firestore().collection("stages").whereField("authorUid", isEqualTo: uid).whereField("status", isEqualTo: "published")
+        let q = Firestore.firestore().collection("stages").whereField("authorUid", isEqualTo: uid).whereField("status", in: ["published", "unlisted"])
         let snap = try? await q.count.getAggregation(source: .server)
         return snap?.count.intValue
     }

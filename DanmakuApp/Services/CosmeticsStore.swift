@@ -1,3 +1,4 @@
+import FirebaseAuth
 import FirebaseFirestore
 import Foundation
 import UIKit
@@ -151,6 +152,11 @@ final class CosmeticsStore: ObservableObject {
         guard next != ownership else { return }
         ownership = next
         defaults.set(next.owned.map(\.id).sorted(), forKey: Self.ownedKey)
+    }
+
+    /// いまサインインしている人の投稿数を読み直す(投稿した直後・ショップを開いたとき)
+    func refreshPosts() async {
+        await refreshPosts(uid: Backend.isAvailable ? Auth.auth().currentUser?.uid : nil)
     }
 
     /// サーバーに保存されている投稿数を読み直す(ステージを消して減っても、解放した見た目は残す)
