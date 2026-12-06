@@ -304,12 +304,33 @@ struct ModeCards: View {
 
 struct BossMoveCards: View {
     @Binding var move: Int
+    /// キャラクターのボスか。キャラクターのボスは、0 が「その場でゆらゆら」で、「動かない」は 11(1.5.6。それまでは 0 でもゆれていた)
+    var character = false
     /// 見本の速さ(ゲームの 1.6 倍。短い枠で動きが分かるように)
     private static let demoSpeed = 1.6
     /// 逆向きの動き(7〜10)と、もとの動き。向きがある動き(横ゆっくり・横はやい・円・8の字)だけ、逆向きにできる
     private static let reversePairs: [Int: Int] = [1: 9, 2: 10, 4: 7, 5: 8]
     private var base: Int { Self.reversePairs.first { $0.value == move }?.key ?? move }
-    private var reversed: Bool { move >= 7 }
+    private var reversed: Bool { (7...10).contains(move) }
+    /// 並べるカード(動きの番号)。キャラクターのボスは、先頭が「動かない」(11)で、最後に「ゆらゆら」(0)
+    private var cards: [Int] { character ? [Simulation.stillMove, 1, 2, 3, 4, 5, 6, 0] : Array(0..<7) }
+    private func isSelected(_ id: Int) -> Bool {
+        if base == id { return true }
+        // 図形のボスは 0 と 11 が同じ動き(止まる)
+        return !character && id == 0 && move == Simulation.stillMove
+    }
+    private func label(_ id: Int) -> String {
+        if id == Simulation.stillMove { return L("editor.boss.move.0") }
+        if id == 0 && character { return L("editor.boss.move.sway") }
+        return L("editor.boss.move.\(id)")
+    }
+    /// 見本の位置。キャラクターのボスの「ゆらゆら」は、ゲームの定位置のゆれ(BossCharacter.position)を図形の高さで
+    private func demoPoint(_ id: Int, t: Double) -> Point {
+        if id == 0 && character {
+            return Point(x: DanmakuConfig.width / 2 + sin(t * 60 * 0.012) * 30, y: DanmakuConfig.height * 0.18 + sin(t * 60 * 0.02) * 5)
+        }
+        return Simulation.bossPoint(move: shown(id), t: t)
+    }
     private var canReverse: Bool { Self.reversePairs[base] != nil }
 
     var body: some View {
@@ -330,10 +351,10 @@ struct BossMoveCards: View {
     private func shown(_ i: Int) -> Int { (reversed ? Self.reversePairs[i] : nil) ?? i }
 
     private var grid: some View {
-        // 7 種類を 4 列の表にする(小さい枠のまま、1 画面に収まる)
+        // 7 種類(キャラクターのボスは 8 種類)を 4 列の表にする(小さい枠のまま、1 画面に収まる)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
-            ForEach(0..<7, id: \.self) { i in
-                let selected = base == i
+            ForEach(cards, id: \.self) { i in
+                let selected = isSelected(i)
                 Button {
                     gameTap()
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { move = (reversed ? Self.reversePairs[i] : nil) ?? i }
@@ -350,17 +371,17 @@ struct BossMoveCards: View {
                                 var track = Path()
                                 var first = true
                                 for k in 0...120 {
-                                    let q = at(Simulation.bossPoint(move: shown(i), t: Double(k) * 0.2))
+                                    let q = at(demoPoint(i, t: Double(k) * 0.2))
                                     if first { track.move(to: q); first = false } else { track.addLine(to: q) }
                                 }
                                 ctx.stroke(track, with: .color(Color.white.opacity(0.18)), style: StrokeStyle(lineWidth: 2, dash: [3, 3]))
-                                let c = at(Simulation.bossPoint(move: shown(i), t: t))
+                                let c = at(demoPoint(i, t: t))
                                 let rect = CGRect(x: c.x - 9, y: c.y - 9, width: 18, height: 18)
                                 ctx.fill(GameBossShape().path(in: rect), with: .color(GameStyle.pinkColor), style: FillStyle(eoFill: true))
                             }
                         }
                         .frame(height: 40)
-                        Text(L("editor.boss.move.\(i)")).font(.system(size: 11, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
+                        Text(label(i)).font(.system(size: 11, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                             .foregroundStyle(GameStyle.text)
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 6).padding(.horizontal, 3)
@@ -369,7 +390,7 @@ struct BossMoveCards: View {
                 }
                 .buttonStyle(BounceButtonStyle())
                 .accessibilityAddTraits(selected ? .isSelected : [])
-                .accessibilityIdentifier("editor.boss.move.\(i)")
+                .accessibilityIdentifier(i == Simulation.stillMove ? "editor.boss.move.still" : "editor.boss.move.\(i)")
             }
         }
     }

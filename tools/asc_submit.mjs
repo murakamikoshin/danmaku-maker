@@ -3,11 +3,14 @@
 //   node tools/asc_submit.mjs
 // 新機能の文は docs/whats_new/<VERSION>.json(言語ごと)。リリースの仕方(承認後すぐ等)は、いま配信中のバージョンに合わせる。
 // SUBMIT=0 にすると、提出の手前(ビルドを選ぶところ)で止まる。
+// RELEASE_TYPE(MANUAL / AFTER_APPROVAL)を渡すと、リリースの仕方をそれにする(サーバーのデプロイを待つときは MANUAL)。
+// そのバージョンがすでに審査中(審査待ち)で、別のビルドを選びたいときは、審査を取り下げてから選び直して出し直す。
 import { createSign } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const { ASC_KEY_ID: kid, ASC_ISSUER_ID: iss, ASC_KEY_PATH: keyPath, VERSION: version, BUILD: build } = process.env;
 const submit = process.env.SUBMIT !== "0";
+const releaseType = process.env.RELEASE_TYPE || undefined;
 const APP_ID = process.env.ASC_APP_ID ?? "6824245206";
 if (!kid || !iss || !keyPath || !version || !build) throw new Error("ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_PATH / VERSION / BUILD が要る");
 
@@ -36,11 +39,33 @@ const live = versions.find((v) => v.attributes.appStoreState === "READY_FOR_SALE
 let ver = versions.find((v) => v.attributes.versionString === version);
 if (!ver) {
   const attrs = { platform: "IOS", versionString: version };
-  if (live?.attributes.releaseType) attrs.releaseType = live.attributes.releaseType;
+  const rt = releaseType ?? live?.attributes.releaseType;
+  if (rt) attrs.releaseType = rt;
   ver = (await api("POST", "/appStoreVersions", { type: "appStoreVersions", attributes: attrs, relationships: { app: { data: { type: "apps", id: APP_ID } } } })).data;
   console.log(`バージョン ${version} を作った(リリースの仕方: ${attrs.releaseType ?? "既定"})`);
 } else {
   console.log(`バージョン ${version} はある(状態: ${ver.attributes.appStoreState})`);
+}
+
+// 1.5) 審査中(審査待ち)なら、取り下げて、選び直せる状態に戻す
+const inReview = ["WAITING_FOR_REVIEW", "IN_REVIEW", "READY_FOR_REVIEW"];
+if (inReview.includes(ver.attributes.appStoreState)) {
+  const subs = (await api("GET", `/reviewSubmissions?filter[app]=${APP_ID}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW,IN_REVIEW,UNRESOLVED_ISSUES&limit=10`)).data;
+  for (const s of subs) {
+    await api("PATCH", `/reviewSubmissions/${s.id}`, { type: "reviewSubmissions", id: s.id, attributes: { canceled: true } });
+    console.log(`審査を取り下げた(${s.id})`);
+  }
+  for (let i = 0; i < 40; i++) {
+    await sleep(15_000);
+    ver = (await api("GET", `/appStoreVersions/${ver.id}`)).data;
+    console.log(`  取り下げ待ち(${ver.attributes.appStoreState})`);
+    if (!inReview.includes(ver.attributes.appStoreState)) break;
+  }
+  if (inReview.includes(ver.attributes.appStoreState)) throw new Error("審査の取り下げが終わらなかった");
+}
+if (releaseType && ver.attributes.releaseType !== releaseType) {
+  await api("PATCH", `/appStoreVersions/${ver.id}`, { type: "appStoreVersions", id: ver.id, attributes: { releaseType } });
+  console.log(`リリースの仕方: ${releaseType}`);
 }
 
 // 2) 新機能の文
@@ -72,6 +97,13 @@ console.log(`ビルド ${build} を選んだ`);
 if (!submit) { console.log("SUBMIT=0 なので、提出はしない"); process.exit(0); }
 
 // 4) 審査へ提出(下書きがあれば使う)
+// 取り下げ直後は、前の提出が「取り下げ中」のことがある。終わるまで待つ
+for (let i = 0; i < 40; i++) {
+  const busy = (await api("GET", `/reviewSubmissions?filter[app]=${APP_ID}&filter[platform]=IOS&filter[state]=CANCELING&limit=5`)).data;
+  if (busy.length === 0) break;
+  console.log("  前の提出の取り下げ中");
+  await sleep(15_000);
+}
 const open = (await api("GET", `/reviewSubmissions?filter[app]=${APP_ID}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5`)).data;
 let sub = open[0];
 if (!sub) {

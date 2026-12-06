@@ -8,7 +8,7 @@ final class Release154Tests: XCTestCase {
     // MARK: データ
 
     func testContentLevel() {
-        XCTAssertEqual(DanmakuConfig.contentLevel, 12)
+        XCTAssertGreaterThanOrEqual(DanmakuConfig.contentLevel, 12)   // いまの値は Release156Tests
     }
 
     func testRoundTripAndSanitize() throws {

@@ -210,6 +210,8 @@ export function bossPoint(move: number, rawT: number): { x: number; y: number } 
     }
     case 7: return { x: W * 0.5 + 85 * Math.cos(t * 0.7), y: H * 0.2 - 45 * Math.sin(t * 0.7) };
     case 8: return { x: W * 0.5 - 115 * Math.sin(t * 0.6), y: H * 0.2 + 40 * Math.sin(t * 1.2) };
+    // 動かない(1.5.6〜): 0 と同じ場所で止まる(キャラクターのボスでも、ゆれない)
+    case 11: return { x: W * 0.5, y: H * 0.18 };
     case 9: case 10: {
       const bm = BOSS_MOVES[Math.min(Math.max(move, 0), 10) - 8]!;
       return { x: W * (0.5 - bm.a * Math.sin(t * bm.w)), y: H * 0.18 };

@@ -96,7 +96,7 @@ struct EditorView: View {
                                 GamePanel(title: "editor.section.phases", tint: GameStyle.pinkColor) {
                                     BossPhaseControls(phases: $model.draft.phases, info: $model.draft.phaseInfo, byTime: model.draft.mode == .damage,
                                                       showNames: advanced, onCountChange: { model.draft.setPhaseCount($0) },
-                                                      moves: $model.draft.pm, baseMove: model.draft.bossMove,
+                                                      moves: $model.draft.pm, baseMove: model.draft.bossMove, character: BossCharacter.of(look: model.draft.bossLook) != nil,
                                                       holds: model.draft.mode == .boss ? $model.draft.pd : nil,
                                                       limit: model.draft.duration)
                                 }
@@ -386,7 +386,7 @@ private struct TimingPanel: View {
             if model.draft.mode != .survive {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("editor.boss.move").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
-                    BossMoveCards(move: $model.draft.bossMove)
+                    BossMoveCards(move: $model.draft.bossMove, character: BossCharacter.of(look: model.draft.bossLook) != nil)
                     Text("editor.boss.position").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                     BossPositionPad(x: $model.draft.bossX, y: $model.draft.bossY)
                 }
@@ -1468,7 +1468,7 @@ private struct WaveCard: View {
     @ViewBuilder private var bossControls: some View {
                 // キャラクターのボスも、1.2.0 から動きと位置を選べる
                 Text("editor.boss.move").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
-                BossMoveCards(move: Binding(get: { wave.bossMove }, set: { model.draft.waves[i].bossMove = $0 }))
+                BossMoveCards(move: Binding(get: { wave.bossMove }, set: { model.draft.waves[i].bossMove = $0 }), character: BossCharacter.of(look: wave.bossLook ?? 0) != nil)
                 if advanced {
                     Text("editor.boss.position").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                     BossPositionPad(x: Binding(get: { wave.bossX }, set: { model.draft.waves[i].bossX = $0 }),
@@ -1481,7 +1481,7 @@ private struct WaveCard: View {
                                   info: Binding(get: { wave.phaseInfo }, set: { model.draft.waves[i].phaseInfo = $0 }),
                                   showNames: advanced, onCountChange: { model.draft.waves[i].setPhaseCount($0) },
                                   idPrefix: "editor.wave.phases.\(i)",
-                                  moves: Binding(get: { wave.pm }, set: { model.draft.waves[i].pm = $0 }), baseMove: wave.bossMove,
+                                  moves: Binding(get: { wave.pm }, set: { model.draft.waves[i].pm = $0 }), baseMove: wave.bossMove, character: BossCharacter.of(look: wave.bossLook ?? 0) != nil,
                                   holds: Binding(get: { wave.pd }, set: { model.draft.waves[i].pd = $0 }), limit: wave.duration)
                 OneUpPicker(oneUp: Binding(get: { wave.oneUp }, set: { model.draft.waves[i].oneUp = $0 }),
                             isLast: i == model.draft.waves.count - 1, idPrefix: "editor.wave.oneup.\(i)")

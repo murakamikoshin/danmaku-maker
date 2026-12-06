@@ -1,5 +1,6 @@
 # 審査への提出(App Store Connect API)。ci/asc_submit_request.json を変えてプッシュすると動く(手元の Mac がなくても出せるように)。
-# 中身: {"version": "1.5.6", "build": 113, "submit": true}。submit を false にすると、ビルドを選ぶところで止まる
+# 中身: {"version": "1.5.6", "build": 113, "submit": true, "releaseType": "MANUAL"}。submit を false にすると、ビルドを選ぶところで止まる。
+# releaseType は省略可(省くと配信中のバージョンと同じ)。審査中のバージョンにちがうビルドを指定すると、取り下げて出し直す
 name: ASC Submit
 on:
   push:
@@ -23,4 +24,5 @@ jobs:
           export VERSION=$(node -p "require('./ci/asc_submit_request.json').version")
           export BUILD=$(node -p "require('./ci/asc_submit_request.json').build")
           export SUBMIT=$(node -p "require('./ci/asc_submit_request.json').submit ? '1' : '0'")
+          export RELEASE_TYPE=$(node -p "require('./ci/asc_submit_request.json').releaseType ?? ''")
           node tools/asc_submit.mjs

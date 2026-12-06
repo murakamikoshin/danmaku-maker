@@ -760,8 +760,11 @@ public struct Simulation {
 
     static let bossMoves: [(a: Double, w: Double)] = [(0, 0), (0.25, 0.6), (0.32, 1.3)]
 
-    /// ボスの動きの種類の数。0=止まる 1=横にゆっくり 2=横にはやい 3=上下 4=円 5=8の字 6=ワープ(決まった場所へすっと移る)
-    public static let bossMoveCount = 11
+    /// ボスの動きの種類の数。0=止まる(キャラクターのボスは、その場でゆらゆら) 1=横にゆっくり 2=横にはやい 3=上下 4=円 5=8の字 6=ワープ(決まった場所へすっと移る)
+    /// 7〜10 は逆向き。11=動かない(1.5.6〜。キャラクターのボスも、ゆれずに止まる。needs: 13)
+    public static let bossMoveCount = 12
+    /// 完全に止まる動き(1.5.6〜)
+    public static let stillMove = 11
 
     /// ワープの移動先(画面の幅・高さに対する割合)。4 秒ごとに次の場所へ、最後の 0.6 秒でなめらかに移る
     static let warpPoints: [(x: Double, y: Double)] = [(0.5, 0.18), (0.22, 0.26), (0.78, 0.16), (0.35, 0.12), (0.68, 0.30), (0.5, 0.22)]
@@ -785,6 +788,8 @@ public struct Simulation {
             let u = (f - warpHold) / (warpPeriod - warpHold)
             let s = u * u * (3 - 2 * u)
             return Point(x: W * (a.x + (b.x - a.x) * s), y: H * (a.y + (b.y - a.y) * s))
+        // 動かない(1.5.6〜): 0 と同じ場所で止まる(キャラクターのボスでも、ゆれない)
+        case 11: return Point(x: W * 0.5, y: H * 0.18)
         // 逆向き: 円・8の字・横ゆっくり・横はやい を、反対まわり・反対側から始める
         case 7: return Point(x: W * 0.5 + 85 * cos(t * 0.7), y: H * 0.2 - 45 * sin(t * 0.7))
         case 8: return Point(x: W * 0.5 - 115 * sin(t * 0.6), y: H * 0.2 + 40 * sin(t * 1.2))

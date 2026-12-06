@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { awardsFor, bestCrownTitle, crownOfTitle, goldShipsFor, rewardShipOrder } from "../src/titles.js";
-import { beamHits, blastHits, monthOf, MONTH_GRACE_MS, playedMonth, recentMonth, usesMonth } from "../src/fullsim.js";
+import { beamHits, bossPoint, blastHits, monthOf, MONTH_GRACE_MS, playedMonth, recentMonth, usesMonth } from "../src/fullsim.js";
 import { crossedMilestone, pushLang, pushText, tokyoMonth, PUSH_KINDS, OPT_IN_KINDS } from "../src/notify.js";
 import { containsNgWord } from "../src/ngwords/index.js";
 import { ID_ALPHABET, isValidShortId, newShortId, normalizeShortId } from "../src/shortId.js";
@@ -65,7 +65,7 @@ describe("validatePublish", () => {
     expect(validatePublish(good({ ...boss, bossHp: 50 }))).toEqual({ ok: false, error: "boss-hp" });
     // ボスの動きは 0〜6(止まる・横2種類・上下・円・8の字・ワープ)。7 以上・負・小数・文字は拒否
     for (const mv of [3, 4, 5, 6, 7, 8, 9, 10]) expect(validatePublish(good({ ...boss, bossHp: 400, bossMove: mv })).ok).toBe(true);
-    for (const bad of [11, 12, -1, 1.5, "2"]) expect(validatePublish(good({ ...boss, bossHp: 400, bossMove: bad }))).toEqual({ ok: false, error: "boss-move" });
+    for (const bad of [12, 13, -1, 1.5, "2"]) expect(validatePublish(good({ ...boss, bossHp: 400, bossMove: bad }))).toEqual({ ok: false, error: "boss-move" });
   });
   it("オブジェクト以外は拒否", () => {
     expect(validatePublish(null)).toEqual({ ok: false, error: "invalid-data" });
@@ -579,7 +579,7 @@ describe("撃ち方・ボスの大きさと見た目・雑魚・パターンの�
     expect(std.ok && "bossSize" in std.stage).toBe(false);
     // キャラクターの大きさは 20〜60 だけ(図形のボスの 0〜2 や、範囲外は不正)
     for (const bad of [2, 19, 61, 44.5]) expect(validatePublish(boss({ bossLook: 5, bossMove: 0, bossSize: bad }))).toEqual({ ok: false, error: "look" });
-    expect(validatePublish(boss({ bossLook: 5, bossMove: 11 }))).toEqual({ ok: false, error: "boss-move" });
+    expect(validatePublish(boss({ bossLook: 5, bossMove: 12 }))).toEqual({ ok: false, error: "boss-move" });
     expect(validatePublish(good({ bossLook: 5 }))).toEqual({ ok: false, error: "look" });
   });
 
@@ -1484,17 +1484,29 @@ describe("1.5.1: 弾の大きさ・画面の外でも消さない・発射位置
     expect(r.ok && [r.stage.emitters[0]!.jr, r.stage.needs]).toEqual([40, 10]);
     for (const bad of [5, 160, 45]) expect(validatePublish(good({ emitters: [em({ jr: bad })] }))).toEqual({ ok: false, error: "emitter-range" });
   });
-  it("段階ごとの動き(pm)は、段階の数と同じ長さの 0〜10。ボスだけ", () => {
+  it("段階ごとの動き(pm)は、段階の数と同じ長さの 0〜11。ボスだけ", () => {
     const r = validatePublish(boss({ bossMove: 1, pm: [1, 4, 6] }));
     expect(r.ok && [r.stage.pm, r.stage.needs]).toEqual([[1, 4, 6], 10]);
     // 全部が bossMove と同じなら入れない
     const same = validatePublish(boss({ bossMove: 2, pm: [2, 2, 2] }));
     expect(same.ok && ["pm" in same.stage, (same.stage.needs ?? 1) < 10]).toEqual([false, true]);
     expect(validatePublish(boss({ bossMove: 1, pm: [1, 4] })).ok).toBe(false);
-    expect(validatePublish(boss({ bossMove: 1, pm: [1, 4, 11] })).ok).toBe(false);
+    expect(validatePublish(boss({ bossMove: 1, pm: [1, 4, 12] })).ok).toBe(false);
     expect(validatePublish(good({ pm: [1, 4, 6] })).ok).toBe(false);
     const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 0, emitters: [em()], pm: [0, 5, 6] }] }));
     expect(seq.ok && [seq.stage.waves![0]!.pm, seq.stage.needs]).toEqual([[0, 5, 6], 10]);
+  });
+  it("動かない(11)は 1.5.6 から。使うステージは needs: 13", () => {
+    const r = validatePublish(boss({ bossMove: 11 }));
+    expect(r.ok && [r.stage.bossMove, r.stage.needs]).toEqual([11, 13]);
+    const pm = validatePublish(boss({ bossMove: 1, pm: [1, 11, 4] }));
+    expect(pm.ok && pm.stage.needs).toBe(13);
+    const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 11, emitters: [em()] }] }));
+    expect(seq.ok && seq.stage.needs).toBe(13);
+    expect(validatePublish(boss({ bossMove: 12 })).ok).toBe(false);
+  });
+  it("動かない(11)のボスは、0 と同じ場所で止まる", () => {
+    for (let t = 0; t < 30; t += 0.37) expect(bossPoint(11, t)).toEqual(bossPoint(0, t));
   });
 });
 

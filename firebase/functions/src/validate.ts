@@ -3,8 +3,11 @@ import { isPack3Pattern } from "./pack3.js";
 import { validatePath } from "./custompath.js";
 import { containsNgWord, stripInvisible } from "./ngwords/index.js";
 
-/** ボスの動きの種類の数。0=止まる 1=横にゆっくり 2=横にはやい 3=上下 4=円 5=8の字 6=ワープ 7=円(逆) 8=8の字(逆) 9=横ゆっくり(逆) 10=横はやい(逆)(Swift の Simulation.bossMoveCount と同じ) */
-export const BOSS_MOVE_COUNT = 11;
+/** ボスの動きの種類の数。0=止まる(キャラクターのボスは、その場でゆらゆら) 1=横にゆっくり 2=横にはやい 3=上下 4=円 5=8の字 6=ワープ 7=円(逆) 8=8の字(逆) 9=横ゆっくり(逆) 10=横はやい(逆)
+ *  11=動かない(1.5.6〜。キャラクターのボスも、ゆれずに止まる。needs: 13)(Swift の Simulation.bossMoveCount と同じ) */
+export const BOSS_MOVE_COUNT = 12;
+/** 完全に止まる動き(1.5.6〜) */
+export const BOSS_MOVE_STILL = 11;
 
 export const WAVE_DURATIONS = { survive: [10, 20, 30, 45, 60, 90, 120], boss: [30, 60, 90, 120, 180] } as const;
 export const MAX_WAVES = 6;
@@ -744,7 +747,10 @@ export function validatePublish(input: unknown): Validated {
   const uses152 = allEms.some((m) => m.k > WHITE_COLOR || m.bc !== undefined || m.bf !== undefined) || bPd.v !== undefined || (waves ?? []).some((w) => w.pd !== undefined);
   // 逆再生・発射台の動き・1 より遅い弾(1.5.4〜)は 12(古い版は読み飛ばす・遅い弾を作れない)
   const uses154 = allEms.some((m) => m.rv !== undefined || m.mv !== undefined || m.v < SPEED_LEGACY_MIN);
-  const needs = uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
+  // 動かない(キャラクターのボスもゆれない。1.5.6〜)は 13(古い版は 10 に丸めて、横に動いてしまう)
+  const usesStill = bossMove === BOSS_MOVE_STILL || (bPm.v ?? []).includes(BOSS_MOVE_STILL)
+    || (waves ?? []).some((w) => w.bossMove === BOSS_MOVE_STILL || (w.pm ?? []).includes(BOSS_MOVE_STILL));
+  const needs = usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
     : contentLevelOf(bBossLook.v, waves, bSize.v, { bossMove, bossX: bHx.v, bossY: bHy.v, ...(input.mooksBreakable === true && bMooks.v !== undefined ? { mooksBreakable: true as const } : {}) });
   // 自機の絵の ID(形だけ確かめる)
   const skinRaw = (input as { shipSkin?: unknown }).shipSkin;

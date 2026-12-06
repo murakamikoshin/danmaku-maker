@@ -1,12 +1,12 @@
 {
- "ja": "不具合の修正\n・世界ランキングで、同じタイムの人が同じ順位にならず、後から並んだ人が下の順位になっていたのを直しました。同じタイムなら同じ順位になります。",
- "en": "Fixes\n- World rankings: players with the same time now share the same rank instead of being placed one below the other.",
- "de": "Fehlerbehebungen\n- Weltrangliste: Spieler mit derselben Zeit teilen sich jetzt denselben Rang, statt untereinander eingestuft zu werden.",
- "es": "Correcciones\n- Clasificación mundial: los jugadores con el mismo tiempo ahora comparten el mismo puesto en lugar de quedar uno por debajo del otro.",
- "fr": "Corrections\n- Classement mondial : les joueurs ayant le même temps partagent désormais le même rang au lieu d’être classés l’un sous l’autre.",
- "ko": "버그 수정\n- 세계 랭킹에서 같은 기록인데도 순위가 갈리던 문제를 고쳤어요. 이제 같은 기록이면 같은 순위예요.",
- "pt-BR": "Correções\n- Ranking mundial: jogadores com o mesmo tempo agora dividem a mesma posição, em vez de ficarem um abaixo do outro.",
- "ru": "Исправления\n- Мировой рейтинг: игроки с одинаковым временем теперь делят одно место, а не стоят друг под другом.",
- "zh-Hans": "问题修正\n- 世界排行榜：成绩相同的玩家现在会并列同一名次，不再一前一后。",
- "zh-Hant": "問題修正\n- 世界排行榜：成績相同的玩家現在會並列同一名次，不再一前一後。"
+ "ja": "不具合の修正\n・世界ランキングで、同じタイムの人が同じ順位にならず、後から並んだ人が下の順位になっていたのを直しました。同じタイムなら同じ順位になります。\n・キャラクターのボスで「動かない」を選んでも、その場でゆれて動いてしまうことがあったのを直しました。「動かない」はぴたっと止まります(これまでの動きは「ゆらゆら」として選べます)。",
+ "en": "Fixes\n- World rankings: players with the same time now share the same rank instead of being placed one below the other.\n- Character bosses set to \"Still\" no longer sway in place. \"Still\" now stays perfectly still (the old motion is available as \"Hover\").",
+ "de": "Fehlerbehebungen\n- Weltrangliste: Spieler mit derselben Zeit teilen sich jetzt denselben Rang, statt untereinander eingestuft zu werden.\n- Charakter-Bosse mit „Still“ schwanken nicht mehr. „Still“ steht jetzt völlig still (die alte Bewegung gibt es als „Schweben“).",
+ "es": "Correcciones\n- Clasificación mundial: los jugadores con el mismo tiempo ahora comparten el mismo puesto en lugar de quedar uno por debajo del otro.\n- Los jefes personaje con «Quieto» ya no se balancean. «Quieto» ahora no se mueve nada (el movimiento anterior está en «Flotar»).",
+ "fr": "Corrections\n- Classement mondial : les joueurs ayant le même temps partagent désormais le même rang au lieu d’être classés l’un sous l’autre.\n- Les boss personnages réglés sur « Immobile » ne se balancent plus. « Immobile » ne bouge plus du tout (l’ancien mouvement s’appelle « Flotter »).",
+ "ko": "버그 수정\n- 세계 랭킹에서 같은 기록인데도 순위가 갈리던 문제를 고쳤어요. 이제 같은 기록이면 같은 순위예요.\n- 캐릭터 보스에서 '정지'를 골라도 제자리에서 흔들리던 문제를 고쳤어요. '정지'는 완전히 멈춰요(이전 움직임은 '흔들흔들'로 고를 수 있어요).",
+ "pt-BR": "Correções\n- Ranking mundial: jogadores com o mesmo tempo agora dividem a mesma posição, em vez de ficarem um abaixo do outro.\n- Chefes personagem em \"Parado\" não balançam mais no lugar. \"Parado\" agora fica totalmente parado (o movimento antigo está em \"Flutuar\").",
+ "ru": "Исправления\n- Мировой рейтинг: игроки с одинаковым временем теперь делят одно место, а не стоят друг под другом.\n- Боссы-персонажи с режимом «Неподвижен» больше не покачиваются. «Неподвижен» теперь стоит на месте (прежнее движение — «Парить»).",
+ "zh-Hans": "问题修正\n- 世界排行榜：成绩相同的玩家现在会并列同一名次，不再一前一后。\n- 修正了角色Boss选择“不动”时仍会在原地摇摆的问题。“不动”现在会完全静止(原来的动作可选“摇摆”)。",
+ "zh-Hant": "問題修正\n- 世界排行榜：成績相同的玩家現在會並列同一名次，不再一前一後。\n- 修正了角色Boss選擇「不動」時仍會在原地搖擺的問題。「不動」現在會完全靜止(原來的動作可選「搖擺」)。"
 }

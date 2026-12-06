@@ -18,6 +18,8 @@ struct BossPhaseControls: View {
     /// 段階ごとのボスの動き(1.5.1)と、段階1の動き(ボスの動きの欄で選んだもの)。nil の欄は出さない
     var moves: Binding<[Int]?>? = nil
     var baseMove = 0
+    /// キャラクターのボスか(動きの名前と、選べる「動かない」が変わる。BossMoveCards と同じ)
+    var character = false
     /// 耐久の段階(1.5.2)の秒数。nil の欄は出さない(ダメージ勝負は、時間で段階が進むので使わない)
     var holds: Binding<[Int]?>? = nil
     /// 制限時間(秒。0 は無制限)。耐久の合計が届いていたら、クリアできないと知らせる
@@ -39,7 +41,7 @@ struct BossPhaseControls: View {
                 Label("editor.phases.names.hidden", systemImage: "text.badge.star").font(.caption).foregroundStyle(.secondary)
             }
             if showNames, count >= 2, let moves {
-                PhaseMovePicker(moves: moves, baseMove: baseMove, count: count, idPrefix: "\(idPrefix).move")
+                PhaseMovePicker(moves: moves, baseMove: baseMove, count: count, character: character, idPrefix: "\(idPrefix).move")
             }
             if showNames, count >= 2, let holds {
                 PhaseHoldPicker(holds: holds, count: count, limit: limit, idPrefix: "\(idPrefix).hold")
@@ -145,15 +147,24 @@ struct PhaseMovePicker: View {
     @Binding var moves: [Int]?
     var baseMove: Int
     var count: Int
+    /// キャラクターのボスか。キャラクターのボスは、0 が「ゆらゆら」で、「動かない」は 11(1.5.6)
+    var character = false
     var idPrefix = "editor.phases.move"
 
     /// 選べる動き(並びは、ボスの動きの欄と同じ。逆向きは、その次に置く)
     private static let order = [0, 1, 9, 2, 10, 3, 4, 7, 5, 8, 6]
+    private var order: [Int] { character ? [Simulation.stillMove] + Array(Self.order.dropFirst()) + [0] : Self.order }
+
+    private func name(_ m: Int) -> String {
+        if m == 0 && character { return L("editor.boss.move.sway") }
+        return Self.name(m)
+    }
     /// 逆向きの動き → もとの動き
     private static let reverseOf: [Int: Int] = [9: 1, 10: 2, 7: 4, 8: 5]
 
     static func name(_ m: Int) -> String {
         if let b = reverseOf[m] { return String(format: L("editor.phases.move.reversed"), L("editor.boss.move.\(b)")) }
+        if m == Simulation.stillMove { return L("editor.boss.move.0") }
         return L("editor.boss.move.\(m)")
     }
 
@@ -170,14 +181,14 @@ struct PhaseMovePicker: View {
                     Text(String(format: L("play.phase"), i + 1)).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.text)
                     Spacer()
                     Menu {
-                        ForEach(Self.order, id: \.self) { m in
+                        ForEach(order, id: \.self) { m in
                             Button { set(i, m) } label: {
-                                if value(i) == m { Label(Self.name(m), systemImage: "checkmark") } else { Text(Self.name(m)) }
+                                if value(i) == m { Label(name(m), systemImage: "checkmark") } else { Text(name(m)) }
                             }
                         }
                     } label: {
                         HStack(spacing: 4) {
-                            Text(Self.name(value(i))).font(.system(size: 13, weight: .heavy)).foregroundStyle(value(i) == baseMove ? GameStyle.text.opacity(0.7) : GameStyle.yellow)
+                            Text(name(value(i))).font(.system(size: 13, weight: .heavy)).foregroundStyle(value(i) == baseMove ? GameStyle.text.opacity(0.7) : GameStyle.yellow)
                             Image(systemName: "chevron.up.chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 6).padding(.horizontal, 10)
