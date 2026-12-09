@@ -35,9 +35,9 @@ struct ShopView: View {
         /// 起動引数 -shop-focus で動かす先(画面確認用)が、どのタブにあるか
         static func containing(_ id: String) -> ShopTab? {
             switch id {
-            case "lifetime", "daily": return .deals
-            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves": return .patterns
-            case "extras": return .other
+            case "lifetime", "packs": return .deals
+            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves", "extras": return .patterns
+            case "talk", "removeads", "daily": return .other
             case "shots": return .shots
             case "customimages", "ships": return .looks
             case _ where id.hasPrefix("theme."): return .looks
@@ -56,7 +56,7 @@ struct ShopView: View {
                 header
                 GameTabs(items: tabItems,
                          selection: $tab, idPrefix: "shop.tab",
-                         badges: !purchases.isPremium && rewards.canClaim ? [.deals] : [])
+                         badges: !purchases.isPremium && rewards.canClaim ? [.other] : [])
                     .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 8)
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -69,7 +69,7 @@ struct ShopView: View {
                     .id(tab)
                     // 毎日のごほうびのお知らせから開いたときは、ごほうびのカードまで動かす
                     .onReceive(NotificationCenter.default.publisher(for: .openDailyReward)) { _ in
-                        tab = .deals
+                        tab = .other
                         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { withAnimation { proxy.scrollTo("daily", anchor: .top) } }
                     }
                     .onAppear {
@@ -144,26 +144,9 @@ struct ShopView: View {
         switch tab {
         case .deals:
             ShopHero()
-            if !purchases.isPremium {
-                Button { showRemoveAds = true } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: "nosign").font(.title2.bold())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("revive.removeads").font(.headline)
-                            Text("store.benefit.revive").font(.caption).opacity(0.9)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote.bold())
-                    }
-                    .foregroundStyle(GameStyle.ink)
-                    .padding(16)
-                    .background(KeyCap(fill: GameStyle.pinkColor, radius: 18)).padding(.bottom, 4)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("shop.removeads")
-            }
             LifetimeCard().id("lifetime")
-            DailyRewardCard().id("daily")
+            // まとめ買い: 「弾幕・動き」タブの各カードにあるパックと同じもの。安く買いたい人が、ここでまとめて見られる
+            PackShop().id("packs")
         case .patterns:
             AdPatternCard().id("adpatterns")
             PatternShop().id("patterns")
@@ -174,6 +157,8 @@ struct ShopView: View {
             PatternShop(patterns: Pattern.pack4, pack: .patternPack4, title: "shop.pattern4.title", footer: "shop.pattern4.footer",
                         packTitle: "shop.pattern4.pack").id("patterns4")
             MoveShop().id("moves")
+            // ステージ作りの追加機能: ボスの動き「自機を追う」・回復の弾
+            ExtraShop().id("extras")
             MakerCard().id("maker")
         case .shots:
             ShotSection().id("shots")
@@ -194,8 +179,28 @@ struct ShopView: View {
             ForEach(Theme.paid.filter { t in t.onShelf(seasons.open) || ThemePart.allCases.contains { cosmetics.ownership.has($0, of: t) } }, id: \.self) { ThemeCard(theme: $0, onSale: $0.onShelf(seasons.open)).id("theme.\($0.rawValue)") }
             ThemeCard(theme: .classic)
         case .other:
-            // ほかのタブに当てはまらないもの: ステージ作りの追加機能(ボスの動き「自機を追う」・回復の弾・ボス前の会話)
-            ExtraShop().id("extras")
+            // 中身で分けられないもの: ボスのせりふ(会話2種)・広告削除・毎日のごほうび
+            TalkShop().id("talk")
+            if !purchases.isPremium {
+                Button { showRemoveAds = true } label: {
+                    HStack(spacing: 12) {
+                        Image(systemName: "nosign").font(.title2.bold())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("revive.removeads").font(.headline)
+                            Text("store.benefit.revive").font(.caption).opacity(0.9)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote.bold())
+                    }
+                    .foregroundStyle(GameStyle.ink)
+                    .padding(16)
+                    .background(KeyCap(fill: GameStyle.pinkColor, radius: 18)).padding(.bottom, 4)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("shop.removeads")
+                .id("removeads")
+            }
+            DailyRewardCard().id("daily")
         }
     }
 }
@@ -859,8 +864,6 @@ private struct AdPatternCard: View {
 
 /// 買えるパターンのカード(バラと全部入り)。弾幕パック1とパック2で同じ形
 private struct PatternShop: View {
-    @EnvironmentObject private var cosmetics: CosmeticsStore
-    @EnvironmentObject private var purchases: PurchaseService
     var patterns: [Pattern] = Pattern.paid
     var pack: Product = .patternPack
     var title: LocalizedStringKey = "shop.pattern.title"
@@ -876,52 +879,74 @@ private struct PatternShop: View {
                     HStack(spacing: 10) { ForEach(patterns, id: \.self) { PatternTile(pattern: $0) } }
                         .padding(.horizontal, 2).padding(.vertical, 2)
                 }
-                CardBody {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(packTitle).font(.display(15))
-                            if let total = purchases.totalText(singles), let price = purchases.prices[pack] {
-                                HStack(spacing: 6) {
-                                    Text(total).strikethrough().foregroundStyle(.secondary)
-                                    Text("→").foregroundStyle(.secondary)
-                                    Text(price).bold().foregroundStyle(GameStyle.yellow)
-                                }.font(.caption)
-                            }
-                        }
-                        Spacer()
-                        if cosmetics.ownership.canBuy(pack) { PriceButton(product: pack) }
-                        else { Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green) }
-                    }
-                    .padding(14)
-                    .background(GameStyle.yellow.opacity(0.10))
-                }
+                CardBody { PackRow(title: packTitle, singles: singles, pack: pack) }
             }
         }
     }
 }
 
-/// ステージ作りの追加機能(1.6.0): ボスの動き「自機を追う」・回復の弾・ボス前の会話・やられる直前のせりふ。どれも1つずつ。
+/// パックの行: 単品を全部買ったときの合計(打ち消し線)→ パックの値段。弾幕・動きの各カードの下と、「おトク」タブのまとめ買いで同じものを使う
+private struct PackRow: View {
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    @EnvironmentObject private var purchases: PurchaseService
+    let title: LocalizedStringKey
+    let singles: [Product]
+    let pack: Product
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.display(15))
+                if let total = purchases.totalText(singles), let price = purchases.prices[pack] {
+                    HStack(spacing: 6) {
+                        Text(total).strikethrough().foregroundStyle(.secondary)
+                        Text("→").foregroundStyle(.secondary)
+                        Text(price).bold().foregroundStyle(GameStyle.yellow)
+                    }.font(.caption)
+                }
+            }
+            Spacer()
+            if cosmetics.ownership.canBuy(pack) { PriceButton(product: pack) }
+            else { Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green) }
+        }
+        .padding(14)
+        .background(GameStyle.yellow.opacity(0.10))
+    }
+}
+
+/// 「おトク」タブのまとめ買い: 弾幕パック1〜4と、発射台の動きのパック(「弾幕・動き」タブのものと同じ)
+private struct PackShop: View {
+    var body: some View {
+        ShopCard(title: "shop.packs.title", footer: "shop.packs.footer") {
+            CardBody {
+                PackRow(title: "shop.pattern.pack", singles: Pattern.paid.map { Product.pattern($0) }, pack: .patternPack)
+                CardDivider()
+                PackRow(title: "shop.pattern2.pack", singles: Pattern.pack2.map { Product.pattern($0) }, pack: .patternPack2)
+                CardDivider()
+                PackRow(title: "shop.pattern3.pack", singles: Pattern.pack3.map { Product.pattern($0) }, pack: .patternPack3)
+                CardDivider()
+                PackRow(title: "shop.pattern4.pack", singles: Pattern.pack4.map { Product.pattern($0) }, pack: .patternPack4)
+                CardDivider()
+                PackRow(title: "shop.move.pack", singles: EmitterMove.paid.map { Product.move($0) }, pack: .movePack)
+            }
+        }
+    }
+}
+
+/// ステージ作りの追加機能(1.6.0): ボスの動き「自機を追う」・回復の弾。どれも1つずつ(ボスのせりふは「その他」タブの TalkShop)。
 /// 見本は、ゲームと同じ計算(ボスの動きの見本・発射台の見本)で動かす
 private struct ExtraShop: View {
     var body: some View {
         ShopCard(title: "shop.extra.title", footer: "shop.extra.footer") {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ExtraTile(product: .bossChase, name: "shop.extra.chase", desc: "shop.extra.chase.desc") {
-                        BossChaseDemo()
-                    }
-                    ExtraTile(product: .healShot, name: "shop.extra.heal", desc: "shop.extra.heal.desc") {
-                        EmitterPreview(emitter: ExtraShop.healDemo, isBoss: false, look: PreviewLook())
-                    }
-                    ExtraTile(product: .bossTalk, name: "shop.extra.talk", desc: "shop.extra.talk.desc") {
-                        TalkDemo(lines: TalkDemo.before)
-                    }
-                    ExtraTile(product: .bossLastWords, name: "shop.extra.lastwords", desc: "shop.extra.lastwords.desc") {
-                        TalkDemo(lines: TalkDemo.lastWords, explodes: true)
-                    }
+            HStack(alignment: .top, spacing: 10) {   // 2つの高さをそろえる(下の fixedSize と、タイルの maxHeight)
+                ExtraTile(product: .bossChase, name: "shop.extra.chase", desc: "shop.extra.chase.desc") {
+                    BossChaseDemo()
                 }
-                .padding(.horizontal, 2).padding(.vertical, 2)
+                ExtraTile(product: .healShot, name: "shop.extra.heal", desc: "shop.extra.heal.desc") {
+                    EmitterPreview(emitter: ExtraShop.healDemo, isBoss: false, look: PreviewLook())
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -930,6 +955,23 @@ private struct ExtraShop: View {
         var m = Emitter(t: .aim, x: 0.5, y: 0.15, e: 60, i: 1.2, c: 3, v: 1.6, r: 40, k: 3)
         m.hl = 1
         return m
+    }
+}
+
+/// ボスのせりふ(「その他」タブ): ボス前の会話・やられる直前のせりふを、2つ横に並べる
+private struct TalkShop: View {
+    var body: some View {
+        ShopCard(title: "shop.talk.title", footer: "shop.extra.footer") {
+            HStack(alignment: .top, spacing: 10) {   // 2つの高さをそろえる(下の fixedSize と、タイルの maxHeight)
+                ExtraTile(product: .bossTalk, name: "shop.extra.talk", desc: "shop.extra.talk.desc") {
+                    TalkDemo(lines: TalkDemo.before)
+                }
+                ExtraTile(product: .bossLastWords, name: "shop.extra.lastwords", desc: "shop.extra.lastwords.desc") {
+                    TalkDemo(lines: TalkDemo.lastWords, explodes: true)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -948,6 +990,7 @@ private struct ExtraTile<Demo: View>: View {
             Text(name).font(.display(16))
             Text(desc).font(.caption).foregroundStyle(.secondary)
                 .frame(minHeight: 44, alignment: .topLeading).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             HStack {
                 Spacer()
                 if cosmetics.ownership.canBuy(product) { PriceButton(product: product) }
@@ -955,7 +998,7 @@ private struct ExtraTile<Demo: View>: View {
             }
         }
         .padding(12)
-        .frame(width: 200)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)   // 2つで横幅いっぱい(横スクロールにしない)・高さもそろえる
         .background(GameStyle.panel, in: PixelRect(cornerRadius: 18))
         .overlay(PixelRect(cornerRadius: 18).stroke(GameStyle.edge, lineWidth: 1.5))
     }
@@ -1058,8 +1101,6 @@ private struct BossChaseDemo: View {
 
 /// 発射台の動き(1.5.4): 円・8の字・ジグザグ・自機を追う。1つずつと、全部入り。左右・上下の往復は無料
 private struct MoveShop: View {
-    @EnvironmentObject private var cosmetics: CosmeticsStore
-    @EnvironmentObject private var purchases: PurchaseService
     private var singles: [Product] { EmitterMove.paid.map { Product.move($0) } }
 
     var body: some View {
@@ -1069,25 +1110,7 @@ private struct MoveShop: View {
                     HStack(spacing: 10) { ForEach(EmitterMove.paid, id: \.self) { MoveTile(move: $0) } }
                         .padding(.horizontal, 2).padding(.vertical, 2)
                 }
-                CardBody {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("shop.move.pack").font(.display(15))
-                            if let total = purchases.totalText(singles), let price = purchases.prices[.movePack] {
-                                HStack(spacing: 6) {
-                                    Text(total).strikethrough().foregroundStyle(.secondary)
-                                    Text("→").foregroundStyle(.secondary)
-                                    Text(price).bold().foregroundStyle(GameStyle.yellow)
-                                }.font(.caption)
-                            }
-                        }
-                        Spacer()
-                        if cosmetics.ownership.canBuy(.movePack) { PriceButton(product: .movePack) }
-                        else { Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green) }
-                    }
-                    .padding(14)
-                    .background(GameStyle.yellow.opacity(0.10))
-                }
+                CardBody { PackRow(title: "shop.move.pack", singles: singles, pack: .movePack) }
             }
         }
     }

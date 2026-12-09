@@ -332,6 +332,20 @@ TEXT = {
         '可把發射台的彈改為綠色回復彈,碰到回復 1 點生命/HP。'],
     # ---- ボス前の会話(有料 500円)と、ショップの「その他」タブ ----
     'shop.tab.other': ['Sonstiges', 'Other', 'Otros', 'Autres', 'その他', '기타', 'Outros', 'Прочее', '其他', '其他'],
+    # ---- ショップの並べ替え(「おトク」のまとめ買い・「その他」のボスのせりふ) ----
+    'shop.talk.title': ['Boss-Sätze', 'Boss lines', 'Frases del jefe', 'Répliques du boss', 'ボスのせりふ', '보스 대사', 'Falas do chefe', 'Реплики босса', 'Boss 的台词', 'Boss 的台詞'],
+    'shop.packs.title': ['Paketangebote', 'Bundle deals', 'Paquetes', 'Packs', 'まとめ買い', '묶음 구매', 'Pacotes', 'Наборы', '打包购买', '打包購買'],
+    'shop.packs.footer': [
+        'Dieselben Pakete wie im Tab „Muster“.',
+        'The same packs as in the "Patterns" tab.',
+        'Los mismos paquetes que en la pestaña «Patrones».',
+        'Les mêmes packs que dans l’onglet « Motifs ».',
+        '「弾幕・動き」タブのパックと同じものです。',
+        '「탄막·이동」 탭의 팩과 같아요.',
+        'Os mesmos pacotes da aba "Padrões".',
+        'Те же наборы, что и во вкладке «Узоры».',
+        '与「弹幕·移动」分页的礼包相同。',
+        '與「彈幕·移動」分頁的禮包相同。'],
     'shop.extra.talk': ['Dialog vor dem Boss', 'Talk before the boss', 'Diálogo antes del jefe', 'Dialogue avant le boss', 'ボス前の会話', '보스 전 대화', 'Diálogo antes do chefe', 'Диалог перед боссом', 'Boss 前的对话', 'Boss 前的對話'],
     'shop.extra.talk.desc': [
         'Lass Boss und Schiff vor dem Kampf reden (bis 12 Zeilen). Gib deinen Figuren Persönlichkeit.',

@@ -84,7 +84,7 @@ struct TalkEditor: View {
                 Text(noteKey).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
-        .sheet(isPresented: $showShop) { ShopView(focus: "extras") }
+        .sheet(isPresented: $showShop) { ShopView(focus: "talk") }
     }
 
     private func row(_ i: Int, _ line: TalkLine) -> some View {
