@@ -37,7 +37,7 @@ extension Bullet {
     public static let hookScript = 38
 
     /// 見えず、当たらない(待機中の弾・暗転の印)
-    public var isDormant: Bool { ((script == Bullet.holdScript || script == Bullet.missileScript || script == Bullet.yoyoScript) && age < fuse) || script == Bullet.darkScript }
+    public var isDormant: Bool { ((script == Bullet.holdScript || script == Bullet.missileScript || script == Bullet.yoyoScript) && age < fuse) || script == Bullet.darkScript || script == Bullet.markScript }
     /// 待機中でも、うっすら見せる弾か(鎖の予告線)
     public var dormantGlow: Bool { script == Bullet.holdScript && age < fuse && (BulletLook.kind(of: look) == .chain || BulletLook.kind(of: look) == .awa || BulletLook.kind(of: look) == .candy) }
 

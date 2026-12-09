@@ -23,7 +23,7 @@ const rtdb = getDatabaseWithUrl(RTDB_URL, adminApp);
 
 // アプリと同じく、ステージの作り方の版(sv)を毎回付ける。sv を渡したときは、その版になる
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const call = (name: string, data: Record<string, unknown> = {}) => httpsCallable(fns, name, { timeout: 170_000 })({ sv: 3, ...data }).then((r) => r.data as any);
+const call = (name: string, data: Record<string, unknown> = {}) => httpsCallable(fns, name, { timeout: 170_000 })({ sv: 4, ...data }).then((r) => r.data as any);
 const callErr = async (name: string, data: Record<string, unknown> = {}) => { try { await call(name, data); return null; } catch (e) { return (e as { message: string }).message.replace(/ \[\d+\]$/, ""); } };
 let n = 0;
 const signUp = async (name: string) => {
@@ -54,7 +54,7 @@ describe("ランク戦のサーバー", () => {
     await createUserWithEmailAndPassword(auth, emailOld, "password123");
     expect((await call("rankedJoinQueue", { sv: 2 })).waiting).toBe(true);
     await signUp("新しい版");
-    expect((await call("rankedJoinQueue", { sv: 3 })).waiting).toBe(true);   // 版 2 の人が待っていても、組まない
+    expect((await call("rankedJoinQueue", { sv: 4 })).waiting).toBe(true);   // 版 2 の人が待っていても、組まない
     await signUp("古い版");
     const id = (await call("rankedJoinQueue", { sv: 2 })).matchId as string;
     expect(typeof id).toBe("string");
@@ -139,7 +139,7 @@ describe("ランク戦のサーバー", () => {
     const week = weekOf(Date.now());
     const seeds = weekSeeds(week, "");
     const r = still(2000);
-    await Promise.all(seeds.map((seed, i) => db.doc(`rankedBots/v3_${week}_${i}`).set({ week, seed, sv: 3, replay: r.replay, ticks: 0, grazes: 0, createdAt: Date.now() })));
+    await Promise.all(seeds.map((seed, i) => db.doc(`rankedBots/v4_${week}_${i}`).set({ week, seed, sv: 4, replay: r.replay, ticks: 0, grazes: 0, createdAt: Date.now() })));
     expect(seeds.length).toBe(20);
   });
 

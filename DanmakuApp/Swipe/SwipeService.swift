@@ -131,6 +131,7 @@ final class SwipeService: ObservableObject {
     func start(author: String?) async throws -> SwipeRunStart {
         var payload: [String: Any] = [:]
         if let author { payload["author"] = author }
+        payload["gv"] = SwipeGenerator.currentVersion   // 「四隅から」を弱めた生成の一覧を使う(1.6.0)
         let d = try await call("swipeUseStamina", payload)
         apply(d)
         guard let runId = d["runId"] as? String, let seed = (d["seed"] as? NSNumber)?.uint32Value, let ver = d["poolVersion"] as? String else { throw SwipeError.other("response") }
@@ -159,7 +160,7 @@ final class SwipeService: ObservableObject {
     func clip(id: String) async -> Clip? {
         // ランダム生成のクリップ: ID（種と難しさ）から、この端末で同じステージを作る（サーバーの検証と同じ）
         if let g = SwipeGenerator.parse(id: id) {
-            return Clip(id: id, stage: SwipeGenerator.stage(seed: g.seed, hard: g.hard), at: SwipeGenerator.clipAt, name: L("swipe.gen.name"), authorName: "")
+            return Clip(id: id, stage: SwipeGenerator.stage(seed: g.seed, hard: g.hard, version: g.version), at: SwipeGenerator.clipAt, name: L("swipe.gen.name"), authorName: "")
         }
         if let c = clipCache[id] { return Clip(id: id, stage: c.stage, at: c.at, name: c.name, authorName: c.authorName) }
         guard Backend.isAvailable, let snap = try? await Firestore.firestore().document("stages/\(id)").getDocument(),

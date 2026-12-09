@@ -397,11 +397,19 @@ private struct TimingPanel: View {
             }
             if model.draft.mode == .boss {
                 if model.draft.duration == 0 { Text("editor.unlimited.note").font(.caption).foregroundStyle(.secondary) }
-                SliderRow(label: "editor.boss.hp", value: Binding(get: { Double(model.draft.bossHp) }, set: { model.draft.bossHp = Int($0) }),
-                          range: 100...1000, step: 50) { String(Int($0)) }
+                // ボスの体力(1.6.0 から 10 きざみ。− / + と、数字を打って決めることもできる)
+                SliderRow(label: "editor.boss.hp", value: Binding(get: { Double(model.draft.bossHp) }, set: { model.draft.bossHp = bossHpRounded($0) }),
+                          range: 100...1000, step: Double(Stage.bossHpStep),
+                          nudge: { model.draft.bossHp = bossHpRounded(Double(model.draft.bossHp + $0 * Stage.bossHpStep)) },
+                          typeStep: Double(Stage.bossHpStep)) { String(Int($0)) }
                 Text("editor.boss.note").font(.caption).foregroundStyle(.secondary)
             } else if model.draft.mode == .damage {
                 Text("editor.damage.note").font(.caption).foregroundStyle(.secondary)
+            }
+            if model.draft.mode == .boss || model.draft.mode == .damage {
+                // 段階が変わっても弾を消さない・ボスが出る前の会話(1.6.0)
+                KeepBulletsToggle(isOn: $model.draft.kb)
+                TalkEditor(talk: $model.draft.talk)
             }
         }
     }
@@ -594,7 +602,7 @@ private struct EnemyControls: View {
                     }
                 } else if isCharacter && phaseCount >= 2 {
                     Text("editor.awaken.title").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
-                    ChipGrid(items: [(0, L("editor.enemy.none"))] + (2...max(2, phaseCount)).map { ($0, String(format: L("play.phase"), $0)) },
+                    ChipGrid(items: [(0, L("editor.enemy.none"))] + (1...max(2, phaseCount)).map { ($0, String(format: L("play.phase"), $0)) },
                              selection: Binding(get: { awaken ?? 0 }, set: { awaken = $0 == 0 ? nil : $0 }), idPrefix: "editor.awaken")
                     Text("editor.awaken.note").font(.caption2).foregroundStyle(.secondary)
                 }
@@ -1478,8 +1486,12 @@ private struct WaveCard: View {
                     BossPositionPad(x: Binding(get: { wave.bossX }, set: { model.draft.waves[i].bossX = $0 }),
                                     y: Binding(get: { wave.bossY }, set: { model.draft.waves[i].bossY = $0 }))
                 }
-                SliderRow(label: "editor.boss.hp", value: Binding(get: { Double(wave.bossHp) }, set: { model.draft.waves[i].bossHp = Int($0) }),
-                          range: 100...1000, step: 50) { String(Int($0)) }
+                SliderRow(label: "editor.boss.hp", value: Binding(get: { Double(wave.bossHp) }, set: { model.draft.waves[i].bossHp = bossHpRounded($0) }),
+                          range: 100...1000, step: Double(Stage.bossHpStep),
+                          nudge: { model.draft.waves[i].bossHp = bossHpRounded(Double(wave.bossHp + $0 * Stage.bossHpStep)) },
+                          typeStep: Double(Stage.bossHpStep)) { String(Int($0)) }
+                KeepBulletsToggle(isOn: Binding(get: { wave.kb }, set: { model.draft.waves[i].kb = $0 }), idPrefix: "editor.wave.keepbullets.\(i)")
+                TalkEditor(talk: Binding(get: { wave.talk }, set: { model.draft.waves[i].talk = $0 }), idPrefix: "editor.wave.talk.\(i)")
                 // ボスの段階の数と名前・必殺技、倒したときの1UP(1.3.0)。見つけやすいように「かんたん」でも出す
                 BossPhaseControls(phases: Binding(get: { wave.phases }, set: { model.draft.waves[i].phases = $0 }),
                                   info: Binding(get: { wave.phaseInfo }, set: { model.draft.waves[i].phaseInfo = $0 }),
@@ -1634,4 +1646,10 @@ struct EmitterListSheet: View {
         if boss && !ph.isEmpty { parts.append(ph.map { String(format: L("play.phase"), $0) }.joined(separator: ", ")) }
         return parts.joined(separator: "  ")
     }
+}
+
+/// ボスの体力を、10 きざみ・100〜1000 に収める(1.6.0。以前は 50 きざみ)
+func bossHpRounded(_ v: Double) -> Int {
+    let step = Double(Stage.bossHpStep)
+    return Int(min(1000, max(100, (v / step).rounded() * step)))
 }

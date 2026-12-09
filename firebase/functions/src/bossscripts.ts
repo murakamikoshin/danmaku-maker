@@ -34,7 +34,7 @@ export interface BossBullet {
 
 /** 見えず、当たらない(待機中の弾・暗転の印) */
 export const isDormant = (b: { script: number; age: number; fuse?: number }): boolean =>
-  ((b.script === HOLD_SCRIPT || b.script === MISSILE_SCRIPT || b.script === YOYO_SCRIPT) && b.age < (b.fuse ?? 0)) || b.script === DARK_SCRIPT;
+  ((b.script === HOLD_SCRIPT || b.script === MISSILE_SCRIPT || b.script === YOYO_SCRIPT) && b.age < (b.fuse ?? 0)) || b.script === DARK_SCRIPT || b.script === 50;   // 50 = パック4の予告の印(当たらない)
 
 export const plainBullet = (x: number, y: number, vx: number, vy: number, color: number, look: number): BossBullet =>
   ({ x, y, vx, vy, color, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 0, script: 0, age: 0, look });

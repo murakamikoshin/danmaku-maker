@@ -65,15 +65,16 @@ describe("ランク戦: サーバーの計算はアプリ(Swift)と同じ", () =
 // 1.5.2 までのアプリ(版 2。乱入なし)の照合データ。新しい版を出したあとも、古いアプリと同じ計算のままであること
 const v2: Fixture[] = JSON.parse(readFileSync(new URL("./fixtures/ranked_fixtures_v2.json", import.meta.url), "utf8"));
 describe("弾幕バトル: 古いアプリ(版 2)の計算も残っている", () => {
-  it("受け付ける版は 3 と 2 だけ", () => {
-    expect(RANKED_STAGE_VERSION).toBe(3);
-    expect([...RANKED_VERSIONS].sort()).toEqual([2, 3]);
-    expect([2, 3, 1, 4, "3", undefined, null].map(rankedVersionOf)).toEqual([2, 3, null, null, null, null, null]);
+  it("受け付ける版は 4・3・2 だけ", () => {
+    expect(RANKED_STAGE_VERSION).toBe(4);
+    expect([...RANKED_VERSIONS].sort()).toEqual([2, 3, 4]);
+    expect([2, 3, 4, 1, 5, "3", undefined, null].map(rankedVersionOf)).toEqual([2, 3, 4, null, null, null, null, null]);
     expect(v2.length).toBeGreaterThan(0);
   });
   it("種は版ごとに別。版 2 の種は、これまでと同じ計算", () => {
     expect(weekSeeds(2900, "", 2)).not.toEqual(weekSeeds(2900, "", 3));
-    expect(weekSeeds(2900, "", 3)).toEqual(weekSeeds(2900, ""));
+    expect(weekSeeds(2900, "", 3)).not.toEqual(weekSeeds(2900, "", 4));
+    expect(weekSeeds(2900, "", 4)).toEqual(weekSeeds(2900, ""));
   });
   it("版 2 には乱入がない", () => {
     expect(rankedStage(1, 2).emitters.length).toBe(rankedStage(1, 3).emitters.length - 2);
@@ -88,6 +89,31 @@ describe("弾幕バトル: 古いアプリ(版 2)の計算も残っている", (
     it(`版 2 の種 ${f.seed} 動き${f.style}: 結果が同じ`, () => {
       const d = decodeReplay(f.replay, 40_000)!;
       expect(rankedScore(f.seed, d.moves, d.steps, 2)).toEqual({ ticks: f.ticks, grazes: f.grazes });
+    });
+  }
+});
+
+// 1.5.3〜1.5.6 のアプリ(版 3。四隅を弱める前)の照合データ。版 4 を出したあとも、同じ計算のままであること
+const v3: Fixture[] = JSON.parse(readFileSync(new URL("./fixtures/ranked_fixtures_v3.json", import.meta.url), "utf8"));
+describe("弾幕バトル: 版 3 の計算も残っている", () => {
+  it("照合データがある", () => expect(v3.length).toBe(48));
+  it("版 4 は、版 3 と「四隅から」の数だけが違う", () => {
+    for (const seed of [1, 42, 777]) {
+      const a = rankedStage(seed, 3).emitters, b = rankedStage(seed, 4).emitters;
+      expect(b.length).toBe(a.length);
+      a.forEach((e, i) => expect({ ...b[i], c: e.t === "corner" ? e.c : b[i]!.c }).toEqual(e));
+    }
+  });
+  for (const seed of [...new Set(v3.map((f) => f.seed))]) {
+    const f = v3.find((x) => x.seed === seed)!;
+    it(`版 3 の種 ${seed} から同じステージができる`, () => {
+      expect(rankedStage(seed, 3).emitters.map((e) => norm(e as unknown as Record<string, unknown>))).toEqual(f.stage.emitters.map(norm));
+    });
+  }
+  for (const f of v3) {
+    it(`版 3 の種 ${f.seed} 動き${f.style}: 結果が同じ`, () => {
+      const d = decodeReplay(f.replay, 40_000)!;
+      expect(rankedScore(f.seed, d.moves, d.steps, 3)).toEqual({ ticks: f.ticks, grazes: f.grazes });
     });
   }
 });

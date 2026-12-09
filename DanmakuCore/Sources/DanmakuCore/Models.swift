@@ -9,7 +9,7 @@ public enum DanmakuConfig {
     /// 10=1.5.1〜の弾の大きさ・白い弾・画面の外から戻る弾・発射位置のランダム・段階ごとのボスの動き、
     /// 11=1.5.2〜の耐久の段階・8色目と9色目の弾、12=1.5.4〜の逆再生・発射台の動き・1より遅い弾、13=1.5.6〜のボスの「動かない」)。
     /// サーバーが、これより高いレベルのステージに needs を付けたら、遊ばせずにアップデートを案内する
-    public static let contentLevel = 13
+    public static let contentLevel = 14
     public static let width = 360.0
     public static let height = 540.0
     /// 固定ステップ（秒）。描画フレームとは無関係に、必ずこの刻みで進める
@@ -251,17 +251,43 @@ public enum Pattern: String, Codable, CaseIterable, Sendable {
     case santaTree
     /// 真夜中の配達(覚醒: 箱とキャンディが増える)
     case santaDelivery
+    // 弾幕パック4(課金。1.6.0 で追加。弾の出し方は Pack4Patterns.swift、サーバーは pack4.ts)。**必ずいちばん後ろに足す**(並びの番号が種に入る)
+    /// 警報の豪雨: 自機のいる場所に縦の帯の予告が出て、その帯に弾が一気に降る
+    case zoneRain
+    /// 包囲網: 自機のまわりに円の予告が出て、円の上の弾が中心へ閉じてくる
+    case encircle
+    /// スライドレーザー: 縦の光線が、画面の端から横へ動いていく
+    case slideLaser
+    /// 突き上げ: 画面の下の端から、上へ弾が出てくる
+    case uprising
+    /// ピンボール: 上下左右の壁で、3回はね返る
+    case pinball
+    /// ループ弾: 左右の端を越えると、反対の端から出てくる
+    case wrapShot
+    /// 置き土産: 進んだ跡に、しばらく残る弾を置いていく
+    case trailDrop
+    /// ステップ弾: 進んでは止まる、をくり返す
+    case stepShot
+    /// 振り子: 下へ広がりながら、大きく左右に揺れる
+    case pendulum
+    /// 星座: 画面のあちこちに星が光って止まり、いっせいに飛んでくる
+    case constellation
+    /// 近接信管: 自機に近づくと、小さな弾の輪にはじける
+    case proximity
 
     var index: Int32 { Int32(Pattern.allCases.firstIndex(of: self)!) }
 
     /// 買わないと、ステージ作りで選べないパターン(遊ぶのは誰でもできる)
-    public var isPaid: Bool { Pattern.paid.contains(self) || Pattern.pack2.contains(self) || Pattern.pack3.contains(self) }
+    public var isPaid: Bool { Pattern.paid.contains(self) || Pattern.pack2.contains(self) || Pattern.pack3.contains(self) || Pattern.pack4.contains(self) }
     public static let paid: [Pattern] = [.homing, .flower, .star, .heart, .beam, .cross, .accel, .bounce, .stopgo, .split, .timed]
     /// 弾幕パック2のパターンか(買わないと、ステージ作りで選べない)
     public var isPack2: Bool { Pattern.pack2.contains(self) }
     /// 弾幕パック3(1.4.2)のパターン(ショップに出す順)。買わないと、ステージ作りで選べない
     public static let pack3: [Pattern] = [.radialLaser, .lightning, .carpetBomb, .dashShot, .implode, .pincer, .whirlwind, .bounceBall, .needle, .trackLaser, .blinkShot]
     public var isPack3: Bool { Pattern.pack3.contains(self) }
+    /// 弾幕パック4(1.6.0)のパターン(ショップに出す順)。買わないと、ステージ作りで選べない
+    public static let pack4: [Pattern] = [.zoneRain, .encircle, .slideLaser, .uprising, .pinball, .wrapShot, .trailDrop, .stepShot, .pendulum, .constellation, .proximity]
+    public var isPack4: Bool { Pattern.pack4.contains(self) }
 
     /// 堕天使だけが使える技(並びは、出す順)
     public static let fallenAngel: [Pattern] = [.angelFeather, .angelHalo, .angelTwin, .angelCross, .angelParadise]
@@ -380,6 +406,10 @@ public struct Wave: Codable, Equatable, Sendable {
     /// 耐久の段階(1.5.2。段階1から順に、耐える秒数。0 はふつうの段階。段階の数と同じ長さ)。nil は全部ふつう。
     /// 耐久の段階では、ボスに攻撃が効かず、決めた秒数がたつと次の段階へ進む(最後の段階なら倒したことになる)。needs: 11
     public var pd: [Int]?
+    /// 段階が変わっても、画面の弾を消さない(1.6.0 から。true だけ入れる。ボスの場面だけ)。needs: 14
+    public var kb: Bool?
+    /// 会話(1.6.0 から。ボスの場面が始まる前に出す。見た目だけで、計算には関わらない)。nil はなし
+    public var talk: [TalkLine]?
 
     /// ボスの段階の数(1〜5)
     public var phaseCount: Int { phases ?? 3 }
@@ -463,8 +493,9 @@ public struct Wave: Codable, Equatable, Sendable {
         return f.allSatisfy { $0 == 0 } ? nil : f
     }
 
+    /// 1(1.6.0 から)は、最初から覚醒している(needs: 14)。段階なし(1段階)のボスでも 1 は選べる
     static func sanitizedAwaken(_ v: Int?, phases: Int = 3) -> Int? {
-        guard let v, phases >= 2, (2...phases).contains(v) else { return nil }
+        guard let v, (1...max(1, phases)).contains(v) else { return nil }
         return v
     }
 
@@ -531,7 +562,7 @@ public struct Wave: Codable, Equatable, Sendable {
         let isBoss = kind == .boss
         let allowed = isBoss ? Wave.bossDurations : Wave.surviveDurations
         let d = allowed.contains(durationSec) ? durationSec : (isBoss ? 60 : 20)
-        let hp = isBoss ? Int((clamp(Double(bossHp ?? 400), 100, 1000) / 50).rounded()) * 50 : nil
+        let hp = isBoss ? Int((clamp(Double(bossHp ?? 400), 100, 1000) / Double(Stage.bossHpStep)).rounded()) * Stage.bossHpStep : nil
         let look = isBoss ? Wave.sanitizedBossLook(bossLook) : nil
         let mv = isBoss ? Int(clamp(Double(bossMove ?? 0), 0, Double(Simulation.bossMoveCount - 1)).rounded()) : nil
         let nPh = isBoss ? (Wave.sanitizedPhaseCount(phases) ?? 3) : 3
@@ -549,7 +580,8 @@ public struct Wave: Codable, Equatable, Sendable {
                     yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
                     sz: m.sz, om: m.om, jr: m.jr,
                     bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil,
-                    rv: m.rv, mv: !isBoss || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt)
+                    rv: m.rv, mv: !isBoss || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt,
+                    bn: m.bn, bo: m.bo, bb: m.bb, hl: Emitter.healPatternOK(m.t) ? m.hl : nil, gz: m.gz, gt: m.gt)
         }
         var out = Wave(kind: kind, durationSec: d, bossHp: hp, bossMove: mv, emitters: isBoss ? Array(ems) : Wave.fixedTiming(Array(ems), limit: d), warning: (isBoss && warning == true) ? true : nil,
                     defeat: isBoss ? Wave.sanitizedDefeat(defeat) : nil,
@@ -569,8 +601,59 @@ public struct Wave: Codable, Equatable, Sendable {
         out.pm = isBoss ? Wave.sanitizedPhaseMoves(pm, phases: nPh, base: mv ?? 0) : nil
         out.pd = isBoss ? Wave.sanitizedPhaseHolds(pd, phases: nPh) : nil
         out.noCutIn = (isBoss && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
+        out.kb = isBoss && kb == true ? true : nil
+        out.talk = isBoss ? TalkLine.sanitized(talk) : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out
+    }
+}
+
+/// 会話の1行(1.6.0)。ボスの場面が始まる前に、画面の下に順に出す。見た目だけで、計算・ランキングには関わらない
+public struct TalkLine: Codable, Equatable, Sendable {
+    /// 話す側: 0 = ボス(上に出す)、1 = 自機(下に出す)
+    public var w: Int
+    /// 話す人の名前(10文字まで)。nil は名前を出さない
+    public var n: String?
+    /// せりふ(1〜60文字。改行は1つまで)
+    public var x: String
+    public init(w: Int, n: String? = nil, x: String) { self.w = w; self.n = n; self.x = x }
+
+    public static let maxLines = 12
+    public static let maxName = 10
+    public static let maxText = 60
+
+    /// 長さはサーバーと同じく、文字の部品(Unicode のコードポイント)で数える
+    static func cut(_ v: String, _ n: Int) -> String {
+        var scalars = String.UnicodeScalarView()
+        scalars.append(contentsOf: v.unicodeScalars.prefix(n))
+        return String(scalars)
+    }
+    /// 名前: 改行は空白に、前後の空白を除き、10文字まで。空なら nil
+    public static func sanitizedName(_ v: String?) -> String? {
+        guard let v else { return nil }
+        let one = v.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        let c = cut(one, maxName).trimmingCharacters(in: .whitespaces)
+        return c.isEmpty ? nil : c
+    }
+    /// せりふ: \r は除き、改行は最初の1つだけ残す(2つめからは空白)。前後の空白・改行を除き、60文字まで。空なら nil
+    public static func sanitizedText(_ v: String) -> String? {
+        var t = v.replacingOccurrences(of: "\r", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let first = t.firstIndex(of: "\n") {
+            let head = t[...first]
+            let tail = t[t.index(after: first)...].replacingOccurrences(of: "\n", with: " ")
+            t = String(head) + tail
+        }
+        let c = cut(t, maxText).trimmingCharacters(in: .whitespacesAndNewlines)
+        return c.isEmpty ? nil : c
+    }
+    /// 空のせりふは捨て、12行まで。何も残らなければ nil
+    public static func sanitized(_ list: [TalkLine]?) -> [TalkLine]? {
+        guard let list else { return nil }
+        let out = list.compactMap { l -> TalkLine? in
+            guard let x = sanitizedText(l.x) else { return nil }
+            return TalkLine(w: l.w == 1 ? 1 : 0, n: sanitizedName(l.n), x: x)
+        }
+        return out.isEmpty ? nil : Array(out.prefix(maxLines))
     }
 }
 
@@ -680,11 +763,23 @@ public struct Emitter: Codable, Equatable, Sendable {
     public var mw: Int?
     /// 動きの1周の秒数(1.5.4 から): nil = Emitter.movePeriodDefault。1〜10 の 0.5 刻み
     public var mt: Double?
+    /// 撃つ秒と止める秒(1.6.0 から。2つそろって使う): 開始(s)から数えて、bn 秒撃って bo 秒休む、をくり返す。0.5〜30 の 0.5 刻み。needs: 14
+    public var bn: Double?
+    public var bo: Double?
+    /// はね返る弾が、画面の下の端でもはね返る(1.6.0 から。1 だけ)。はね返る回数は左右と同じ数を使う。needs: 14
+    public var bb: Int?
+    /// 回復の弾(1.6.0 から。1 だけ。有料): この発射台の弾は、自機が触れると消えて、ライフ・HP が1回復する(最初の数まで)。当たってもやられない。needs: 14
+    public var hl: Int?
+    /// だんだん大きく・小さく(1.6.0 から。膨らむ泡を持つ人の特典): 弾の大きさが、撃ってから gt 秒かけて gz % になる。
+    /// 0〜300 の 10 刻み(0 は消えてなくなる)。gt は 0.5〜10 の 0.5 刻み(nil は 2 秒)。needs: 14
+    public var gz: Int?
+    public var gt: Double?
 
     public init(t: Pattern, x: Double = 0.5, y: Double = 0.2, s: Double = 0, e: Double = 30,
                 i: Double = 1, c: Int = 16, v: Double = 2, r: Double = 0, k: Int = 0, ph: Int = 0, p: Int = 0, a: Int = 0, path: [Double]? = nil, sh: Int? = nil, mir: Int? = nil, aim: Int? = nil, yr: Int? = nil,
                 sz: Int? = nil, om: Int? = nil, jr: Int? = nil, bc: Double? = nil, bf: Double? = nil,
-                rv: Int? = nil, mv: Int? = nil, mw: Int? = nil, mt: Double? = nil) {
+                rv: Int? = nil, mv: Int? = nil, mw: Int? = nil, mt: Double? = nil,
+                bn: Double? = nil, bo: Double? = nil, bb: Int? = nil, hl: Int? = nil, gz: Int? = nil, gt: Double? = nil) {
         self.t = t; self.x = x; self.y = y; self.s = s; self.e = e
         self.i = i; self.c = c; self.v = v; self.r = r; self.k = k; self.ph = ph; self.p = p; self.a = a
         self.path = path
@@ -704,7 +799,50 @@ public struct Emitter: Codable, Equatable, Sendable {
         self.mv = move
         self.mw = move == nil ? nil : Emitter.sanitizedMoveWidth(mw)
         self.mt = move == nil ? nil : Emitter.sanitizedMovePeriod(mt)
+        let burst = free ? Emitter.sanitizedBurst(bn, bo) : nil
+        self.bn = burst?.on; self.bo = burst?.off
+        self.bb = free && bb == 1 ? 1 : nil
+        self.hl = free && hl == 1 ? 1 : nil
+        self.gz = free ? Emitter.sanitizedGrowSize(gz) : nil
+        self.gt = self.gz == nil ? nil : Emitter.sanitizedGrowTime(gt)
     }
+
+    /// 撃つ秒・止める秒の範囲(0.5 刻み)
+    public static let burstRange = 0.5...30.0
+    public static func sanitizedBurst(_ on: Double?, _ off: Double?) -> (on: Double, off: Double)? {
+        guard let on, let off, on.isFinite, off.isFinite else { return nil }
+        func c(_ v: Double) -> Double { (min(max(v, burstRange.lowerBound), burstRange.upperBound) * 2).rounded() / 2 }
+        return (c(on), c(off))
+    }
+    /// 撃つ・止めるをくり返す発射台で、時刻 t(場面の経過秒)が止める時間にあたるなら、次に撃ち始める時刻。撃つ時間なら nil。
+    /// 開始(s)から数える。ゲーム・見本・サーバー(fullsim.ts の burstResume)で同じ式
+    public static func burstResume(_ m: Emitter, at t: Double) -> Double? {
+        guard let on = m.bn, let off = m.bo else { return nil }
+        let cyc = on + off
+        let u = t - m.s
+        if u < 0 { return nil }
+        // 小数の誤差で、撃ち始めの時刻ちょうどが「前の周の止める時間」に見えないよう、わずかに足して周を数える
+        let k = ((u + 1e-9) / cyc).rounded(.down)
+        let f = u - k * cyc
+        if f < on - 1e-9 { return nil }
+        let r = m.s + (k + 1) * cyc
+        return r > t ? r : nil   // 先へ進まない答えは返さない(同じ時刻をくり返して止まらなくなるのを防ぐ)
+    }
+    /// だんだん大きく・小さくの、最後の大きさ(%)と、かける秒数の範囲
+    public static let growSizeRange = 0...300
+    public static let growTimeRange = 0.5...10.0
+    public static let growTimeDefault = 2.0
+    public static func sanitizedGrowSize(_ v: Int?) -> Int? {
+        guard let v else { return nil }
+        let c = min(max(v, growSizeRange.lowerBound), growSizeRange.upperBound)
+        return Int((Double(c) / 10).rounded()) * 10
+    }
+    public static func sanitizedGrowTime(_ v: Double?) -> Double? {
+        guard let v, v.isFinite else { return nil }
+        let c = (min(max(v, growTimeRange.lowerBound), growTimeRange.upperBound) * 2).rounded() / 2
+        return c == growTimeDefault ? nil : c
+    }
+    public var growSeconds: Double { gt ?? Emitter.growTimeDefault }
 
     /// 弾の速さの範囲(1.5.4 から下限 0.1。1 より遅い弾は needs: 12)
     public static let speedRange = 0.1...5.0
@@ -778,6 +916,40 @@ public struct Emitter: Codable, Equatable, Sendable {
                     var rng = Mulberry32(seed: 1), out: [Bullet] = []
                     Emit.emit(m, shot: shot, cx: 180, cy: 108, px: 180, py: 459, rng: &rng, into: &out, awakened: awakened, salt: 0)
                     if out.contains(where: { $0.isBeam }) { found.insert(t); break search }
+                }
+            }
+        }
+        return found
+    }()
+    /// 回復の弾にできるパターン(光線・爆風・地雷・閉じる輪・竜王の技など、ふつうの弾でないものを出すパターンは除く)。一度だけ、実際に撃たせて調べる
+    public static let healPatterns: Set<Pattern> = {
+        var found: Set<Pattern> = []
+        for t in Pattern.allCases where t.dragonMove == nil && t.bossCharacter == nil {
+            if t == .custom { found.insert(t); continue }
+            let m = Emitter(t: t, c: 8)
+            var ok = true
+            for awakened in [false, true] {
+                for shot in 0..<8 {
+                    var rng = Mulberry32(seed: 1), out: [Bullet] = []
+                    Emit.emit(m, shot: shot, cx: 180, cy: 108, px: 180, py: 459, rng: &rng, into: &out, awakened: awakened, salt: 0)
+                    if out.contains(where: { !$0.canHeal }) { ok = false }
+                }
+            }
+            if ok { found.insert(t) }
+        }
+        return found
+    }()
+    public static func healPatternOK(_ t: Pattern) -> Bool { healPatterns.contains(t) }
+    /// はね返る弾を出すパターン(下の端でもはね返る設定を出すもの)。一度だけ、実際に撃たせて調べる
+    public static let bouncePatterns: Set<Pattern> = {
+        var found: Set<Pattern> = []
+        for t in Pattern.allCases where t.dragonMove == nil && t != .custom {
+            let m = Emitter(t: t, c: 8)
+            search: for awakened in [false, true] {
+                for shot in 0..<8 {
+                    var rng = Mulberry32(seed: 1), out: [Bullet] = []
+                    Emit.emit(m, shot: shot, cx: 180, cy: 108, px: 180, py: 459, rng: &rng, into: &out, awakened: awakened, salt: 0)
+                    if out.contains(where: { $0.bounces > 0 && !$0.isBeam && !$0.isBlast }) { found.insert(t); break search }
                 }
             }
         }
@@ -899,16 +1071,16 @@ public struct Emitter: Codable, Equatable, Sendable {
     public func fires(inPhase phase: Int) -> Bool { ph == 0 || Emitter.phases(of: ph).contains(phase) }
 
     /// 向きを回せるパターンか(雨・横切り・隅・掃射は、向きが決まっているので回せない)
-    public var canRotate: Bool { ![.rain, .sweep, .sideL, .sideR, .corner, .lightning, .pincer].contains(t) }
+    public var canRotate: Bool { ![.rain, .sweep, .sideL, .sideR, .corner, .lightning, .pincer, .zoneRain, .slideLaser, .uprising, .constellation].contains(t) }
 
     /// 発射台の位置を使わないパターン(画面の端・四隅・上から出る)。雑魚も出ない
-    public static let positionless: Set<Pattern> = [.rain, .sideL, .sideR, .corner, .lightning, .pincer]
+    public static let positionless: Set<Pattern> = [.rain, .sideL, .sideR, .corner, .lightning, .pincer, .zoneRain, .encircle, .slideLaser, .uprising, .constellation]
     public var isPositionless: Bool { Emitter.positionless.contains(t) }
 
     /// ボス戦で、好きな場所から出すか
     public var firesFromPoint: Bool { p == 1 }
 
-    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr, bc, bf, nm, rv, mv, mw, mt }
+    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr, bc, bf, nm, rv, mv, mw, mt, bn, bo, bb, hl, gz, gt }
 
     /// 出す場所が標準(ボス)のときは、データに入れない(これまでの投稿と同じ形のまま)
     public func encode(to encoder: Encoder) throws {
@@ -935,6 +1107,13 @@ public struct Emitter: Codable, Equatable, Sendable {
             try c.encode(mv, forKey: .mv)
             if let mw = Emitter.sanitizedMoveWidth(mw) { try c.encode(mw, forKey: .mw) }
             if let mt = Emitter.sanitizedMovePeriod(mt) { try c.encode(mt, forKey: .mt) }
+        }
+        if let b = Emitter.sanitizedBurst(bn, bo) { try c.encode(b.on, forKey: .bn); try c.encode(b.off, forKey: .bo) }
+        if bb == 1 { try c.encode(1, forKey: .bb) }
+        if hl == 1 { try c.encode(1, forKey: .hl) }
+        if let gz = Emitter.sanitizedGrowSize(gz) {
+            try c.encode(gz, forKey: .gz)
+            if let gt = Emitter.sanitizedGrowTime(gt) { try c.encode(gt, forKey: .gt) }
         }
     }
 
@@ -968,6 +1147,12 @@ public struct Emitter: Codable, Equatable, Sendable {
         mv = Emitter.positionless.contains(t) ? nil : EmitterMove.sanitized((try? d.decodeIfPresent(Int.self, forKey: .mv)) ?? nil)
         mw = mv == nil ? nil : Emitter.sanitizedMoveWidth((try? d.decodeIfPresent(Int.self, forKey: .mw)) ?? nil)
         mt = mv == nil ? nil : Emitter.sanitizedMovePeriod((try? d.decodeIfPresent(Double.self, forKey: .mt)) ?? nil)
+        let burst = Emitter.sanitizedBurst((try? d.decodeIfPresent(Double.self, forKey: .bn)) ?? nil, (try? d.decodeIfPresent(Double.self, forKey: .bo)) ?? nil)
+        bn = burst?.on; bo = burst?.off
+        bb = (try? d.decodeIfPresent(Int.self, forKey: .bb)).flatMap { $0 == 1 ? 1 : nil }
+        hl = (try? d.decodeIfPresent(Int.self, forKey: .hl)).flatMap { $0 == 1 ? 1 : nil }
+        gz = Emitter.sanitizedGrowSize((try? d.decodeIfPresent(Int.self, forKey: .gz)) ?? nil)
+        gt = gz == nil ? nil : Emitter.sanitizedGrowTime((try? d.decodeIfPresent(Double.self, forKey: .gt)) ?? nil)
     }
 }
 
@@ -1014,6 +1199,8 @@ struct WaveSpec {
     }
     /// 耐久の段階の秒数(nil は全部ふつうの段階。ダメージ勝負では使わない)
     var holds: [Int]?
+    /// 段階が変わっても弾を消さない(1.6.0)
+    var keepBullets = false
     /// 段階 phase(1〜)で耐える秒数(0 はふつうの段階)
     func hold(inPhase phase: Int) -> Int {
         guard !damage, let h = holds, phase >= 1, phase <= h.count else { return 0 }
@@ -1104,6 +1291,10 @@ public struct Stage: Codable, Equatable, Sendable {
     public var pd: [Int]?
     /// 竜王だけ: 姿が変わるときのカットインを出さない(Wave.noCutIn と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。見た目だけ。1.4.0 から
     public var noCutIn: Bool?
+    /// 段階が変わっても弾を消さない(Wave.kb と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。1.6.0 から(needs: 14)
+    public var kb: Bool?
+    /// 会話(Wave.talk と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。1.6.0 から。見た目だけ
+    public var talk: [TalkLine]?
 
     public var lookBullets: Theme { themeBullets ?? .classic }
     public var lookBackground: Theme { themeBackground ?? .classic }
@@ -1194,7 +1385,7 @@ public struct Stage: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case name, mode, durationSec, bossHp, bossMove, emitters, formatVersion, lifeMode, lifeCount, bgm
         case themeBullets, themeBackground, themeShip, hideMarkers, waves, bossWarning, bossDefeat, bossSize, mooks, bossLook, mookLook, shot, rewardFx, awaken, previewStart, noPreview, bossX, bossY
-        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd
+        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk
     }
 
     public static func homeShift(_ v: Double?, _ standard: Double, _ size: Double) -> Double { ((v ?? standard) - standard) * size }
@@ -1204,11 +1395,11 @@ public struct Stage: Codable, Equatable, Sendable {
         if mode == .sequence, let ws = waves, !ws.isEmpty {
             return ws.map { w in
                 WaveSpec(boss: w.kind == .boss, damage: false, limit: Double(w.durationSec), hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, warning: w.warning == true, defeat: w.defeatEffect, size: w.bossSize ?? 1, look: w.bossLook ?? 0, mooks: w.mooks, mookLook: w.mookLook ?? 0, mooksBreakable: w.mooks != nil && w.mooksBreakable == true, mookHits: Wave.sanitizedMookHits(w.mookHits) ?? DanmakuConfig.mookHp, mooksClear: w.kind == .survive && w.mooks != nil && w.mooksBreakable == true && w.mooksClear == true, awaken: w.awaken, forms: w.kind == .boss ? w.forms : nil, homeDX: Stage.homeShift(w.bossX, 0.5, DanmakuConfig.width), homeDY: Stage.homeShift(w.bossY, 0.2, DanmakuConfig.height), bodyHit: w.kind == .boss && w.bodyHit == true,
-                         phases: w.kind == .boss ? w.phaseCount : 3, oneUp: w.kind == .boss ? (w.oneUp ?? 0) : 0, moves: w.kind == .boss ? w.pm : nil, holds: w.kind == .boss ? w.pd : nil)
+                         phases: w.kind == .boss ? w.phaseCount : 3, oneUp: w.kind == .boss ? (w.oneUp ?? 0) : 0, moves: w.kind == .boss ? w.pm : nil, holds: w.kind == .boss ? w.pd : nil, keepBullets: w.kind == .boss && w.kb == true)
             }
         }
         return [WaveSpec(boss: mode != .survive, damage: mode == .damage, limit: Double(timeLimitSec), hp: bossHp ?? 0, move: bossMove ?? 0, emitters: emitters, warning: bossWarning == true, defeat: bossDefeatEffect, size: bossSize ?? 1, look: bossLook ?? 0, mooks: mooks, mookLook: mookLook ?? 0, mooksBreakable: mooks != nil && mooksBreakable == true, mookHits: Wave.sanitizedMookHits(mookHits) ?? DanmakuConfig.mookHp, mooksClear: mode == .survive && mooks != nil && mooksBreakable == true && mooksClear == true, awaken: awaken, forms: mode != .survive ? forms : nil, homeDX: Stage.homeShift(bossX, 0.5, DanmakuConfig.width), homeDY: Stage.homeShift(bossY, 0.2, DanmakuConfig.height), bodyHit: mode != .survive && bodyHit == true,
-                         phases: mode != .survive ? (phases ?? 3) : 3, moves: mode != .survive ? pm : nil, holds: mode == .boss ? pd : nil)]
+                         phases: mode != .survive ? (phases ?? 3) : 3, moves: mode != .survive ? pm : nil, holds: mode == .boss ? pd : nil, keepBullets: mode != .survive && kb == true)]
     }
 
     /// 場面 i の竜王で、姿が変わるときのカットインを出さないか(見た目だけ)
@@ -1239,6 +1430,9 @@ public struct Stage: Codable, Equatable, Sendable {
     /// 実際に使う制限時間(秒)。無制限のときは打ち切りの長さ
     public var timeLimitSec: Int { isUnlimitedTime ? Stage.unlimitedCapSec : durationSec }
 
+    /// ボスの HP の刻み(1.6.0 から 10。それまでは 50。50 で割り切れない HP は needs: 14)
+    public static let bossHpStep = 10
+    public static let legacyBossHpStep = 50
     /// 選べるライフの数と HP の範囲
     public static let livesRange = 1...5
     public static let hpRange = 3...20
@@ -1292,6 +1486,8 @@ public struct Stage: Codable, Equatable, Sendable {
         bodyHit = try? d.decodeIfPresent(Bool.self, forKey: .bodyHit)
         phases = (try? d.decodeIfPresent(Int.self, forKey: .phases)) ?? nil
         phaseInfo = (try? d.decodeIfPresent([PhaseInfo].self, forKey: .phaseInfo)) ?? nil
+        kb = (try? d.decodeIfPresent(Bool.self, forKey: .kb)) ?? nil
+        talk = (try? d.decodeIfPresent([TalkLine].self, forKey: .talk)) ?? nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1335,6 +1531,8 @@ public struct Stage: Codable, Equatable, Sendable {
         try c.encodeIfPresent(noCutIn, forKey: .noCutIn)
         try c.encodeIfPresent(previewStart, forKey: .previewStart)
         try c.encodeIfPresent(noPreview, forKey: .noPreview)
+        try c.encodeIfPresent(kb, forKey: .kb)
+        try c.encodeIfPresent(talk, forKey: .talk)
     }
 
     public static let durations: [Mode: [Int]] = [
@@ -1386,7 +1584,7 @@ public struct Stage: Codable, Equatable, Sendable {
         // 選択肢にない値は、標準の長さに丸める(生き残りは20秒、ボス戦とダメージ勝負は60秒)
         let d = allowed.contains(durationSec) ? durationSec : (mode == .survive ? 20 : 60)
         let isBoss = mode == .boss
-        let hp = isBoss ? Int((clamp(Double(bossHp ?? 400), 100, 1000) / 50).rounded()) * 50 : nil
+        let hp = isBoss ? Int((clamp(Double(bossHp ?? 400), 100, 1000) / Double(Stage.bossHpStep)).rounded()) * Stage.bossHpStep : nil
         let isBossMode = mode == .boss || mode == .damage
         let look = isBossMode ? Wave.sanitizedBossLook(bossLook) : nil
         let mv = isBossMode ? Int(clamp(Double(bossMove ?? 0), 0, Double(Simulation.bossMoveCount - 1)).rounded()) : nil
@@ -1408,7 +1606,8 @@ public struct Stage: Codable, Equatable, Sendable {
                     yr: Emitter.sanitizedHeightRange(m.yr, pattern: Wave.allowedPattern(m.t, look: look)),
                     sz: m.sz, om: m.om, jr: m.jr,
                     bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil,
-                    rv: m.rv, mv: mode == .survive || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt)
+                    rv: m.rv, mv: mode == .survive || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt,
+                    bn: m.bn, bo: m.bo, bb: m.bb, hl: Emitter.healPatternOK(m.t) ? m.hl : nil, gz: m.gz, gt: m.gt)
         }
         // 耐久: 標準(ライフ1)は未指定に揃える。サーバーの検証と同じ丸め方
         let lm = effectiveLifeMode, lc = effectiveLifeCount
@@ -1447,6 +1646,8 @@ public struct Stage: Codable, Equatable, Sendable {
         out.pm = isBossMode ? Wave.sanitizedPhaseMoves(pm, phases: nPh, base: mv ?? 0) : nil
         out.pd = mode == .boss ? Wave.sanitizedPhaseHolds(pd, phases: nPh) : nil
         out.noCutIn = (isBossMode && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
+        out.kb = isBossMode && kb == true ? true : nil
+        out.talk = isBossMode ? TalkLine.sanitized(talk) : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out
     }

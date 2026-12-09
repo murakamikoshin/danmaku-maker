@@ -74,6 +74,17 @@ describe("スワイプ弾幕のサーバー", () => {
     expect(await callErr("swipeSubmitRun", { runId: start.runId, clips: [], handle: { a: 1, n: 2 } })).toMatch(/run-closed/);
   }, 120_000);
 
+  it("1.6.0 からのアプリ(gv: 2)は「四隅から」を弱めた一覧、古いアプリはこれまでの一覧を使う", async () => {
+    await seedPool(["SWPG1"]);
+    const old = (await db.doc("swipePools/meta").get()).get("current") as string;
+    await signUp();
+    // 新しい一覧がまだ無ければ、新しいアプリもこれまでの一覧を使う
+    expect((await call("swipeUseStamina", { gv: 2 })).poolVersion).toBe(old);
+    await db.doc("swipePools/meta").update({ current2: `${old}h` });
+    expect((await call("swipeUseStamina", { gv: 2 })).poolVersion).toBe(`${old}h`);
+    expect((await call("swipeUseStamina", {})).poolVersion).toBe(old);
+  });
+
   it("他人のプレイや、でたらめな記録は受け付けない", async () => {
     await seedPool(["SWPB1", "SWPB2"]);
     await signUp();

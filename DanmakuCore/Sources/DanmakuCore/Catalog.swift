@@ -70,6 +70,12 @@ public enum Product: Hashable, Sendable {
     case patternPack2
     /// 弾幕パック3の全部入り(全方位レーザー・落雷・爆撃ラインなど11個。1.4.2)
     case patternPack3
+    /// 弾幕パック4の全部入り(警報の豪雨・包囲網・スライドレーザーなど11個。1.6.0)
+    case patternPack4
+    /// ボスの動き「自機を追う」(1.6.0)。ステージ作りで使える(遊ぶのは誰でもできる)
+    case bossChase
+    /// 回復の弾(1.6.0)。ステージ作りで使える(遊ぶのは誰でもできる)
+    case healShot
     /// 弾幕パターン作成モード(弾の出る位置と軌道を線で描いて、自分だけの弾幕を作る)
     case patternMaker
     /// 発射台の動き(円・8の字・ジグザグ・自機を追う。1.5.4)。ステージ作りで使える(遊ぶのは誰でもできる)
@@ -99,6 +105,9 @@ public enum Product: Hashable, Sendable {
         case .patternPack: return Product.idPrefix + "patternpack"
         case .patternPack2: return Product.idPrefix + "patternpack2"
         case .patternPack3: return Product.idPrefix + "patternpack3"
+        case .patternPack4: return Product.idPrefix + "patternpack4"
+        case .bossChase: return Product.idPrefix + "bossmove.chase"
+        case .healShot: return Product.idPrefix + "healshot"
         case .patternMaker: return Product.idPrefix + "patternmaker"
         case .move(let m): return Product.idPrefix + "move." + m.productKey
         case .movePack: return Product.idPrefix + "movepack"
@@ -117,6 +126,9 @@ public enum Product: Hashable, Sendable {
         if id == Product.idPrefix + "patternpack" { self = .patternPack; return }
         if id == Product.idPrefix + "patternpack2" { self = .patternPack2; return }
         if id == Product.idPrefix + "patternpack3" { self = .patternPack3; return }
+        if id == Product.idPrefix + "patternpack4" { self = .patternPack4; return }
+        if id == Product.idPrefix + "bossmove.chase" { self = .bossChase; return }
+        if id == Product.idPrefix + "healshot" { self = .healShot; return }
         if id == Product.idPrefix + "patternmaker" { self = .patternMaker; return }
         if id == Product.idPrefix + "lifetime" { self = .lifetime; return }
         if id == Product.idPrefix + "movepack" { self = .movePack; return }
@@ -155,10 +167,13 @@ public enum Product: Hashable, Sendable {
         case .set: return 200
         case .shot: return 300
         case .customImages: return 500
-        case .pattern(let p): return [.homing, .mine, .meteor, .gridLaser, .radialLaser, .lightning, .carpetBomb].contains(p) ? 300 : 100
+        case .pattern(let p): return [.homing, .mine, .meteor, .gridLaser, .radialLaser, .lightning, .carpetBomb, .zoneRain, .encircle, .slideLaser].contains(p) ? 300 : 100
         case .patternPack: return 600
         case .patternPack2: return 600
         case .patternPack3: return 600
+        case .patternPack4: return 600
+        case .bossChase: return 100
+        case .healShot: return 100
         case .patternMaker: return 1000
         case .move: return 100
         case .movePack: return 300
@@ -185,6 +200,10 @@ public enum Product: Hashable, Sendable {
         list.append(.patternPack2)
         for p in Pattern.pack3 { list.append(.pattern(p)) }
         list.append(.patternPack3)
+        for p in Pattern.pack4 { list.append(.pattern(p)) }
+        list.append(.patternPack4)
+        list.append(.bossChase)
+        list.append(.healShot)
         list.append(.patternMaker)
         for m in EmitterMove.paid { list.append(.move(m)) }
         list.append(.movePack)
@@ -243,6 +262,7 @@ public struct Ownership: Equatable, Sendable {
         if pattern.isAd { return hasLifetime || adPatterns.contains(pattern) }
         if pattern.isPack2 { return hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack2) }
         if pattern.isPack3 { return hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack3) }
+        if pattern.isPack4 { return hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack4) }
         return !pattern.isPaid || hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack)
     }
 
@@ -283,6 +303,13 @@ public struct Ownership: Equatable, Sendable {
         move.isFree || hasLifetime || owned.contains(.move(move)) || owned.contains(.movePack)
     }
 
+    /// ボスの動き「自機を追う」を、ステージ作りで使えるか
+    public var hasBossChase: Bool { hasLifetime || owned.contains(.bossChase) }
+    /// 回復の弾を、ステージ作りで使えるか
+    public var hasHealShot: Bool { hasLifetime || owned.contains(.healShot) }
+    /// だんだん大きく・小さく(1.6.0)を使えるか: 膨らむ泡を持っている人の特典(膨らむ泡・弾幕パック2・永久買い切りパック)
+    public var hasGrowSize: Bool { has(.bubble) }
+
     /// 弾幕パターン作成モードを使えるか
     public var hasPatternMaker: Bool { hasLifetime || owned.contains(.patternMaker) }
 
@@ -300,6 +327,9 @@ public struct Ownership: Equatable, Sendable {
         case .patternPack: return !Pattern.paid.allSatisfy { has($0) }
         case .patternPack2: return !Pattern.pack2.allSatisfy { has($0) }
         case .patternPack3: return !Pattern.pack3.allSatisfy { has($0) }
+        case .patternPack4: return !Pattern.pack4.allSatisfy { has($0) }
+        case .bossChase: return !hasBossChase
+        case .healShot: return !hasHealShot
         case .patternMaker: return !hasPatternMaker
         case .move(let m): return !has(m)
         case .movePack: return !EmitterMove.paid.allSatisfy { has($0) }

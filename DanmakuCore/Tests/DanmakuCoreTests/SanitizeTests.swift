@@ -20,8 +20,10 @@ final class SanitizeTests: XCTestCase {
         XCTAssertEqual([m.c, m.k, m.ph], [36, Emitter.lastColor, 3])   // 色の番号の最後は 1.5.2 から 8
     }
 
-    func testBossHpRoundsTo50() {
-        XCTAssertEqual(Stage(name: "a", mode: .boss, durationSec: 30, bossHp: 423, emitters: []).sanitized().bossHp, 400)
+    func testBossHpRoundsTo10() {
+        // 1.6.0 から 10 きざみ(それまでは 50 きざみ)
+        XCTAssertEqual(Stage(name: "a", mode: .boss, durationSec: 30, bossHp: 423, emitters: []).sanitized().bossHp, 420)
+        XCTAssertEqual(Stage(name: "a", mode: .boss, durationSec: 30, bossHp: 1234, emitters: []).sanitized().bossHp, 1000)
         XCTAssertEqual(Stage(name: "a", mode: .boss, durationSec: 30, bossHp: 10, emitters: []).sanitized().bossHp, 100)
     }
 

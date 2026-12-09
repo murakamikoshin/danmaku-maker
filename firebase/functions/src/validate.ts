@@ -1,13 +1,16 @@
 import { MOOK_LOOK_MAX } from "./ownership.js";
 import { isPack3Pattern } from "./pack3.js";
+import { isPack4Pattern } from "./pack4.js";
 import { validatePath } from "./custompath.js";
 import { containsNgWord, stripInvisible } from "./ngwords/index.js";
 
 /** ボスの動きの種類の数。0=止まる(キャラクターのボスは、その場でゆらゆら) 1=横にゆっくり 2=横にはやい 3=上下 4=円 5=8の字 6=ワープ 7=円(逆) 8=8の字(逆) 9=横ゆっくり(逆) 10=横はやい(逆)
  *  11=動かない(1.5.6〜。キャラクターのボスも、ゆれずに止まる。needs: 13)(Swift の Simulation.bossMoveCount と同じ) */
-export const BOSS_MOVE_COUNT = 12;
+export const BOSS_MOVE_COUNT = 13;
 /** 完全に止まる動き(1.5.6〜) */
 export const BOSS_MOVE_STILL = 11;
+/** 自機を追う(1.6.0〜。有料。needs: 14) */
+export const BOSS_MOVE_CHASE_V = 12;
 
 export const WAVE_DURATIONS = { survive: [10, 20, 30, 45, 60, 90, 120], boss: [30, 60, 90, 120, 180] } as const;
 export const MAX_WAVES = 6;
@@ -19,7 +22,9 @@ export const PATTERNS = ["ring", "spiral", "aim", "rain", "sweep", "sideL", "sid
   // 弾幕パック3(1.4.2)
   "radialLaser", "lightning", "carpetBomb", "dashShot", "implode", "pincer", "whirlwind", "bounceBall", "needle", "trackLaser", "blinkShot",
   // ノエル(期間限定のボス、1.5.0)
-  "santaGift", "santaBell", "santaCane", "santaTree", "santaDelivery"] as const;
+  "santaGift", "santaBell", "santaCane", "santaTree", "santaDelivery",
+  // 弾幕パック4(1.6.0)
+  "zoneRain", "encircle", "slideLaser", "uprising", "pinball", "wrapShot", "trailDrop", "stepShot", "pendulum", "constellation", "proximity"] as const;
 export type Pattern = (typeof PATTERNS)[number];
 export type Mode = "survive" | "boss" | "damage" | "sequence";
 export type WaveKind = "survive" | "boss";
@@ -63,6 +68,49 @@ export interface Emitter {
   /** 動く幅(px。10〜150 の 10 刻み。60 は入れない)と、1周の秒数(1〜10 の 0.5 刻み。4 は入れない)。mv があるときだけ */
   mw?: number;
   mt?: number;
+  /** 撃つ秒と止める秒(1.6.0 から。2つそろって。0.5〜30 の 0.5 刻み。needs: 14) */
+  bn?: number;
+  bo?: number;
+  /** はね返る弾が、下の端でもはね返る(1.6.0 から。1 だけ。needs: 14) */
+  bb?: 1;
+  /** 回復の弾(1.6.0 から。1 だけ。needs: 14) */
+  hl?: 1;
+  /** だんだん大きく・小さく(1.6.0 から): 最後の大きさ(0〜300 の 10 刻み)と、かける秒数(0.5〜10 の 0.5 刻み。2 は入れない)。needs: 14 */
+  gz?: number;
+  gt?: number;
+}
+
+/** 会話の1行(アプリの TalkLine と同じ): w 0 = ボス・1 = 自機、n 名前(10文字まで)、x せりふ(1〜60文字・2行まで) */
+export interface TalkLine { w: 0 | 1; n?: string; x: string }
+export const MAX_TALK_LINES = 12, MAX_TALK_NAME = 10, MAX_TALK_TEXT = 60;
+/** 会話を検証する。空のせりふは捨てる。NGワード・URL は拒否。何も残らなければ undefined */
+export function talkVal(v: unknown, boss: boolean): { ok: true; v?: TalkLine[] } | { ok: false; error: string } {
+  if (v === undefined || v === null) return { ok: true };
+  if (!boss || !Array.isArray(v) || v.length > MAX_TALK_LINES) return { ok: false, error: "talk" };
+  const out: TalkLine[] = [];
+  for (const item of v) {
+    if (!isObj(item) || (item.w !== 0 && item.w !== 1) || typeof item.x !== "string") return { ok: false, error: "talk" };
+    const text = normalizeMultiline(stripInvisible(item.x), 2);
+    if (text === null || len(text) > MAX_TALK_TEXT) return { ok: false, error: "talk" };
+    if (text === "") continue;
+    let name: string | undefined;
+    if (item.n !== undefined && item.n !== null) {
+      if (typeof item.n !== "string") return { ok: false, error: "talk" };
+      const nm = stripInvisible(item.n).replace(/\s+/g, " ").trim();
+      if (len(nm) > MAX_TALK_NAME) return { ok: false, error: "talk" };
+      if (nm !== "") name = nm;
+    }
+    if (hasLink(text) || (name !== undefined && hasLink(name))) return { ok: false, error: "talk-link" };
+    if (hasNg(text) || (name !== undefined && containsNgWord(name))) return { ok: false, error: "talk-ng-word" };
+    out.push({ w: item.w, ...(name !== undefined ? { n: name } : {}), x: text });
+  }
+  return { ok: true, v: out.length > 0 ? out : undefined };
+}
+/** 段階が変わっても弾を消さない: true / false / 無し。true はボスだけ */
+function keepVal(v: unknown, boss: boolean): { ok: boolean; v?: true } {
+  if (v === undefined || v === null || v === false) return { ok: true };
+  if (v !== true || !boss) return { ok: false };
+  return { ok: true, v: true };
 }
 
 /** ボスの段階の名前と必殺技(見た目だけ。アプリの PhaseInfo と同じ) */
@@ -109,6 +157,10 @@ export interface Wave {
   pm?: number[];
   /** 耐久の段階の秒数(0 はふつう。段階の数と同じ長さ)。1.5.2 から(needs: 11) */
   pd?: number[];
+  /** 段階が変わっても弾を消さない(true だけ入れる)。ボスだけ。1.6.0 から(needs: 14) */
+  kb?: true;
+  /** 会話(ボスの場面の前に出す。見た目だけ)。1.6.0 から */
+  talk?: TalkLine[];
   /** ボスの位置(動きの中心。x は 0.2〜0.8、y は 0.1〜0.3、0.05 刻み。標準=x 0.5, y 0.2 は入れない) */
   bossX?: number;
   bossY?: number;
@@ -170,6 +222,10 @@ export interface Stage {
   pm?: number[];
   /** 耐久の段階の秒数(0 はふつう。段階の数と同じ長さ)。1.5.2 から(needs: 11) */
   pd?: number[];
+  /** 段階が変わっても弾を消さない(true だけ入れる)。ボスだけ。1.6.0 から(needs: 14) */
+  kb?: true;
+  /** 会話(ボスの場面の前に出す。見た目だけ)。1.6.0 から */
+  talk?: TalkLine[];
   /** 竜王だけ: 姿が変わるときのカットインを出さない(true だけ入れる。Wave と同じ)。見た目だけ。1.4.0 から */
   noCutIn?: true;
   /** 自機の撃ち方(標準=standard は入れない)。作者が決めて、遊ぶ全員がその撃ち方で遊ぶ */
@@ -275,7 +331,7 @@ function mookHitsVal(v: unknown, breakable: boolean): { ok: boolean; v?: number 
 /** 雑魚を全部倒したら次へ: true / false / 無し。true は、耐える場面で倒せる雑魚が1体以上いるときだけ(画面の端から撃つ種類には雑魚が出ない) */
 function mooksClearVal(v: unknown, allowed: boolean, ems: readonly Emitter[]): { ok: boolean; v?: true } {
   if (v === undefined || v === null || v === false) return { ok: true };
-  if (v !== true || !allowed || !ems.some((m) => !["rain", "sideL", "sideR", "corner", "lightning", "pincer"].includes(m.t))) return { ok: false };
+  if (v !== true || !allowed || !ems.some((m) => !["rain", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "encircle", "slideLaser", "uprising", "constellation"].includes(m.t))) return { ok: false };
   return { ok: true, v: true };
 }
 /** 弾の色の番号の最後(アプリの Emitter.darkColor と同じ)。0〜4 はテーマの色、5 は 1.4.3 からの黒っぽい暗い色(needs: 8) */
@@ -292,7 +348,11 @@ const SIZE_MIN = 50, SIZE_MAX = 200, JITTER_MIN = 10, JITTER_MAX = 150;
 export const SPEED_MIN = 0.1, SPEED_LEGACY_MIN = 1;
 /** 発射台の動きの数(アプリの EmitterMove と同じ)と、幅・1周の秒数の標準と範囲(アプリの Emitter.moveWidthDefault など と同じ) */
 export const MOVE_KINDS = 6, MOVE_WIDTH_DEFAULT = 60, MOVE_WIDTH_MIN = 10, MOVE_WIDTH_MAX = 150, MOVE_PERIOD_DEFAULT = 4, MOVE_PERIOD_MIN = 1, MOVE_PERIOD_MAX = 10;
-const NO_POSITION: readonly string[] = ["rain", "sideL", "sideR", "corner", "lightning", "pincer"];
+const NO_POSITION: readonly string[] = ["rain", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "encircle", "slideLaser", "uprising", "constellation"];
+/** 撃つ秒・止める秒の範囲、だんだん大きく・小さくの範囲(アプリの Emitter.burstRange / growSizeRange / growTimeRange と同じ) */
+export const BURST_MIN = 0.5, BURST_MAX = 30, GROW_SIZE_MIN = 0, GROW_SIZE_MAX = 300, GROW_TIME_MIN = 0.5, GROW_TIME_MAX = 10, GROW_TIME_DEFAULT = 2;
+/** ボスの HP の刻み(1.6.0 から 10。50 で割り切れないものは needs: 14) */
+export const BOSS_HP_STEP = 10, LEGACY_BOSS_HP_STEP = 50;
 
 /** 0.1 刻みの数か(範囲の中)。そうでなければ null */
 const tenths = (v: unknown, lo: number, hi: number): number | null => {
@@ -425,7 +485,7 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     const aim = item.aim === 1 || item.aim === 2 ? item.aim : 0;
     if ([x, y, s, e, i, c, v, r, k, ph, fp, ang, sh, mir].some((n) => n === null)) return { ok: false, error: "emitter-range" };
     // 回せないパターン(雨・横切り・隅・掃射)に角度は付けられない
-    if (ang !== 0 && ["rain", "sweep", "sideL", "sideR", "corner", "lightning", "pincer"].includes(item.t as string)) return { ok: false, error: "emitter-range" };
+    if (ang !== 0 && ["rain", "sweep", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "slideLaser", "uprising", "constellation"].includes(item.t as string)) return { ok: false, error: "emitter-range" };
     // 高さの範囲: 左から・右からだけ、1 か 2(アプリの Emitter.sanitizedHeightRange と同じ)
     const yr = item.yr === undefined || item.yr === null ? 0 : item.yr;
     if (yr !== 0 && !((yr === 1 || yr === 2) && (item.t === "sideL" || item.t === "sideR"))) return { ok: false, error: "emitter-range" };
@@ -450,6 +510,17 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     const mt = item.mt === undefined || item.mt === null ? MOVE_PERIOD_DEFAULT : num(item.mt, MOVE_PERIOD_MIN, MOVE_PERIOD_MAX);
     if (mw === null || mw % 10 !== 0 || mt === null || Math.round(mt * 2) !== mt * 2) return { ok: false, error: "emitter-range" };
     if (mv === 0 && (mw !== MOVE_WIDTH_DEFAULT || mt !== MOVE_PERIOD_DEFAULT)) return { ok: false, error: "emitter-range" };
+    // 撃つ・止める(2つそろって。0.5 刻み)・下でもはね返る・回復の弾・だんだん大きく/小さく(1.6.0)。竜王の大技には付けない
+    const halves = (x: unknown, lo: number, hi: number): number | null => (typeof x === "number" && Number.isFinite(x) && x >= lo && x <= hi && Math.round(x * 2) === x * 2 ? x : null);
+    const hasBn = item.bn !== undefined && item.bn !== null, hasBo = item.bo !== undefined && item.bo !== null;
+    if (hasBn !== hasBo || (hasBn && bigDragon)) return { ok: false, error: "emitter-range" };
+    const bn = hasBn ? halves(item.bn, BURST_MIN, BURST_MAX) : 0, bo = hasBo ? halves(item.bo, BURST_MIN, BURST_MAX) : 0;
+    const bb = item.bb === undefined || item.bb === null ? 0 : item.bb === 1 && !bigDragon ? 1 : null;
+    const hl = item.hl === undefined || item.hl === null ? 0 : item.hl === 1 && !bigDragon ? 1 : null;
+    const gz = item.gz === undefined || item.gz === null ? -1 : !bigDragon ? int(item.gz, GROW_SIZE_MIN, GROW_SIZE_MAX) : null;
+    const gt = item.gt === undefined || item.gt === null ? GROW_TIME_DEFAULT : halves(item.gt, GROW_TIME_MIN, GROW_TIME_MAX);
+    if (bn === null || bo === null || bb === null || hl === null || gz === null || gt === null || (gz >= 0 && gz % 10 !== 0)) return { ok: false, error: "emitter-range" };
+    if (gz < 0 && gt !== GROW_TIME_DEFAULT) return { ok: false, error: "emitter-range" };
     // 描いた軌道は、custom のときだけ付き、custom には必ず付く
     const isCustom = item.t === "custom";
     const path = isCustom ? validatePath(item.path) : null;
@@ -457,7 +528,9 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     if (opts.survive && fp === 1) return { ok: false, error: "emitter-point" };
     if (opts.survive && ph !== 0) return { ok: false, error: "emitter-range" };
     if (opts.survive && (s! >= opts.limit || e! <= s!)) return { ok: false, error: "emitter-timing" };
-    list.push({ t: item.t as Pattern, x: r2(x!), y: r2(y!), s: r2(s!), e: r2(e!), i: r2(i!), c: c!, v: r2(v!), r: Math.round(r!), k: k!, ph: ph!, ...(fp === 1 ? { p: 1 as const } : {}), ...(ang !== 0 ? { a: ang! } : {}), ...(path ? { path } : {}), ...(sh ? { sh: sh as 1 | 2 | 3 } : {}), ...(mir === 1 ? { mir: 1 as const } : {}), ...(aim ? { aim: aim as 1 | 2 } : {}), ...(yr ? { yr: yr as 1 | 2 } : {}), ...(sz !== 100 ? { sz } : {}), ...(om === 1 ? { om: 1 as const } : {}), ...(jr ? { jr } : {}), ...(bc !== 1 ? { bc } : {}), ...(bf ? { bf } : {}), ...(rv === 1 ? { rv: 1 as const } : {}), ...(mv ? { mv, ...(mw !== MOVE_WIDTH_DEFAULT ? { mw } : {}), ...(mt !== MOVE_PERIOD_DEFAULT ? { mt } : {}) } : {}) });
+    list.push({ t: item.t as Pattern, x: r2(x!), y: r2(y!), s: r2(s!), e: r2(e!), i: r2(i!), c: c!, v: r2(v!), r: Math.round(r!), k: k!, ph: ph!, ...(fp === 1 ? { p: 1 as const } : {}), ...(ang !== 0 ? { a: ang! } : {}), ...(path ? { path } : {}), ...(sh ? { sh: sh as 1 | 2 | 3 } : {}), ...(mir === 1 ? { mir: 1 as const } : {}), ...(aim ? { aim: aim as 1 | 2 } : {}), ...(yr ? { yr: yr as 1 | 2 } : {}), ...(sz !== 100 ? { sz } : {}), ...(om === 1 ? { om: 1 as const } : {}), ...(jr ? { jr } : {}), ...(bc !== 1 ? { bc } : {}), ...(bf ? { bf } : {}), ...(rv === 1 ? { rv: 1 as const } : {}), ...(mv ? { mv, ...(mw !== MOVE_WIDTH_DEFAULT ? { mw } : {}), ...(mt !== MOVE_PERIOD_DEFAULT ? { mt } : {}) } : {}),
+      ...(hasBn ? { bn: bn!, bo: bo! } : {}), ...(bb === 1 ? { bb: 1 as const } : {}), ...(hl === 1 ? { hl: 1 as const } : {}),
+      ...(gz >= 0 ? { gz, ...(gt !== GROW_TIME_DEFAULT ? { gt } : {}) } : {}) });
   }
   return { ok: true, list };
 }
@@ -498,7 +571,7 @@ function validateWaves(raw: unknown): { ok: true; list: Wave[]; total: number } 
     let bossHp: number | null = null, bossMove: number | null = null;
     if (kind === "boss") {
       bossHp = int(w.bossHp, 100, 1000);
-      if (bossHp === null || bossHp % 50 !== 0) return { ok: false, error: "wave-boss-hp" };
+      if (bossHp === null || bossHp % BOSS_HP_STEP !== 0) return { ok: false, error: "wave-boss-hp" };
       const mv = int(w.bossMove, 0, BOSS_MOVE_COUNT - 1);
       if (mv === null) return { ok: false, error: "wave-boss-move" };
       bossMove = mv;
@@ -529,7 +602,7 @@ function validateWaves(raw: unknown): { ok: true; list: Wave[]; total: number } 
     const wBossLook = optInt(w.bossLook, 0, BOSS_LOOK_MAX, 0);
     const wSize = sizeValFor(wBossLook.ok ? wBossLook.v : undefined, w.bossSize);
     const wMookLook = optInt(w.mookLook, 0, MOOK_LOOK_MAX, 0);
-    const wAwaken = optInt(w.awaken, 2, wN, null);
+    const wAwaken = optInt(w.awaken, 1, wN, null);
     const wHx = homeVal(w.bossX, 0.2, 0.8, 0.5), wHy = homeVal(w.bossY, 0.1, 0.3, 0.2);
     if (!wHx.ok || !wHy.ok || ((wHx.v !== undefined || wHy.v !== undefined) && kind !== "boss")) return { ok: false, error: "wave-look" };
     if (!wSize.ok || !wMooks.ok || !wBossLook.ok || !wMookLook.ok || !wAwaken.ok) return { ok: false, error: "wave-look" };
@@ -561,6 +634,10 @@ function validateWaves(raw: unknown): { ok: true; list: Wave[]; total: number } 
     if (!wPm.ok) return { ok: false, error: "wave-look" };
     const wPd = phaseHoldsVal((w as { pd?: unknown }).pd, wN, kind === "boss");
     if (!wPd.ok) return { ok: false, error: "wave-look" };
+    const wKb = keepVal((w as { kb?: unknown }).kb, kind === "boss");
+    if (!wKb.ok) return { ok: false, error: "wave-look" };
+    const wTalk = talkVal((w as { talk?: unknown }).talk, kind === "boss");
+    if (!wTalk.ok) return wTalk;
     total += d;
     list.push({ kind, durationSec: d, bossHp, bossMove, emitters: em.list, ...(warning ? { warning } : {}), ...(defeat !== undefined ? { defeat } : {}),
       ...(wSize.v !== undefined ? { bossSize: wSize.v } : {}), ...(wMooks.v !== undefined ? { mooks: wMooks.v } : {}), ...(w.mooksBreakable === true && wMooks.v !== undefined ? { mooksBreakable: true as const, ...(wHits.v !== undefined ? { mookHits: wHits.v } : {}), ...(wClear.v ? { mooksClear: true as const } : {}) } : {}),
@@ -570,7 +647,8 @@ function validateWaves(raw: unknown): { ok: true; list: Wave[]; total: number } 
       ...(wBody === true ? { bodyHit: true as const } : {}),
       ...(wPhases.v !== undefined ? { phases: wPhases.v } : {}), ...(wInfo.v ? { phaseInfo: wInfo.v } : {}),
       ...(wForms.v ? { forms: wForms.v } : {}), ...(wDragon && wCut === true ? { noCutIn: true as const } : {}),
-      ...(wOneUp.v !== undefined ? { oneUp: wOneUp.v as 1 | 2 } : {}), ...(wPm.v ? { pm: wPm.v } : {}), ...(wPd.v ? { pd: wPd.v } : {}) });
+      ...(wOneUp.v !== undefined ? { oneUp: wOneUp.v as 1 | 2 } : {}), ...(wPm.v ? { pm: wPm.v } : {}), ...(wPd.v ? { pd: wPd.v } : {}),
+      ...(wKb.v ? { kb: true as const } : {}), ...(wTalk.v ? { talk: wTalk.v } : {}) });
   }
   // 1UP は、次の場面があるボスだけ(最後のボスを倒したらクリア)
   if (list[list.length - 1]?.oneUp !== undefined) return { ok: false, error: "wave-look" };
@@ -614,7 +692,7 @@ export function validatePublish(input: unknown): Validated {
   let bossMove: number | null = null;
   if (mode === "boss") {
     bossHp = int(input.bossHp, 100, 1000);
-    if (bossHp === null || bossHp % 50 !== 0) return { ok: false, error: "boss-hp" };
+    if (bossHp === null || bossHp % BOSS_HP_STEP !== 0) return { ok: false, error: "boss-hp" };
   }
   if (mode === "boss" || mode === "damage") {
     const mv = int(input.bossMove, 0, BOSS_MOVE_COUNT - 1);
@@ -692,7 +770,7 @@ export function validatePublish(input: unknown): Validated {
   const bBossLook = optInt(input.bossLook, 0, BOSS_LOOK_MAX, 0);
   const bSize = sizeValFor(bBossLook.ok ? bBossLook.v : undefined, input.bossSize);
   const bMookLook = optInt(input.mookLook, 0, MOOK_LOOK_MAX, 0);
-  const bAwaken = optInt(input.awaken, 2, bN, null);
+  const bAwaken = optInt(input.awaken, 1, bN, null);
   const bHx = homeVal(input.bossX, 0.2, 0.8, 0.5), bHy = homeVal(input.bossY, 0.1, 0.3, 0.2);
   if (!bHx.ok || !bHy.ok || ((bHx.v !== undefined || bHy.v !== undefined) && mode !== "boss" && mode !== "damage")) return { ok: false, error: "look" };
   if (!bSize.ok || !bMooks.ok || !bBossLook.ok || !bMookLook.ok || !bAwaken.ok) return { ok: false, error: "look" };
@@ -722,6 +800,10 @@ export function validatePublish(input: unknown): Validated {
   if (!bPm.ok) return { ok: false, error: "look" };
   const bPd = phaseHoldsVal((input as { pd?: unknown }).pd, bN, mode === "boss");
   if (!bPd.ok) return { ok: false, error: "look" };
+  const bKb = keepVal((input as { kb?: unknown }).kb, mode === "boss" || mode === "damage");
+  if (!bKb.ok) return { ok: false, error: "look" };
+  const bTalk = talkVal((input as { talk?: unknown }).talk, mode === "boss" || mode === "damage");
+  if (!bTalk.ok) return bTalk;
   // 遊べるアプリの版: 体当たり(1.2.1〜)は 3、新しいボスなど(1.2.0〜)は 2
   // 2つの段階で撃つ発射台(1.2.1〜)も 3
   // 狙い方・4〜5段階・1UP(1.3.0〜)は 4(1.2.1 は 3 まで遊べるので、それより上にする)
@@ -750,7 +832,11 @@ export function validatePublish(input: unknown): Validated {
   // 動かない(キャラクターのボスもゆれない。1.5.6〜)は 13(古い版は 10 に丸めて、横に動いてしまう)
   const usesStill = bossMove === BOSS_MOVE_STILL || (bPm.v ?? []).includes(BOSS_MOVE_STILL)
     || (waves ?? []).some((w) => w.bossMove === BOSS_MOVE_STILL || (w.pm ?? []).includes(BOSS_MOVE_STILL));
-  const needs = usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
+  // 撃つ・止める・下でもはね返る・回復の弾・大きさの変化・ボスが自機を追う・最初から覚醒・弾を消さない・50 で割り切れない HP(1.6.0〜)は 14
+  const uses160 = allEms.some((m) => isPack4Pattern(m.t) || m.bn !== undefined || m.bb !== undefined || m.hl !== undefined || m.gz !== undefined)
+    || bossMove === BOSS_MOVE_CHASE_V || (bPm.v ?? []).includes(BOSS_MOVE_CHASE_V) || bAwaken.v === 1 || bKb.v === true || (bossHp !== null && bossHp % LEGACY_BOSS_HP_STEP !== 0)
+    || (waves ?? []).some((w) => w.bossMove === BOSS_MOVE_CHASE_V || (w.pm ?? []).includes(BOSS_MOVE_CHASE_V) || w.awaken === 1 || w.kb === true || (w.bossHp !== null && w.bossHp % LEGACY_BOSS_HP_STEP !== 0));
+  const needs = uses160 ? 14 : usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
     : contentLevelOf(bBossLook.v, waves, bSize.v, { bossMove, bossX: bHx.v, bossY: bHy.v, ...(input.mooksBreakable === true && bMooks.v !== undefined ? { mooksBreakable: true as const } : {}) });
   // 自機の絵の ID(形だけ確かめる)
   const skinRaw = (input as { shipSkin?: unknown }).shipSkin;
@@ -808,7 +894,8 @@ export function validatePublish(input: unknown): Validated {
       ...(previewStart !== undefined ? { previewStart } : {}), ...(noPreview ? { noPreview } : {}),
       ...(bBody === true ? { bodyHit: true as const } : {}), ...(desc ? { desc } : {}),
       ...(bPhases.v !== undefined ? { phases: bPhases.v } : {}), ...(bInfo.v ? { phaseInfo: bInfo.v } : {}),
-      ...(bForms.v ? { forms: bForms.v } : {}), ...(bDragon && bCut === true ? { noCutIn: true as const } : {}), ...(bPm.v ? { pm: bPm.v } : {}), ...(bPd.v ? { pd: bPd.v } : {}) },
+      ...(bForms.v ? { forms: bForms.v } : {}), ...(bDragon && bCut === true ? { noCutIn: true as const } : {}), ...(bPm.v ? { pm: bPm.v } : {}), ...(bPd.v ? { pd: bPd.v } : {}),
+      ...(bKb.v ? { kb: true as const } : {}), ...(bTalk.v ? { talk: bTalk.v } : {}) },
   };
 }
 

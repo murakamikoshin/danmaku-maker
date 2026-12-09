@@ -81,7 +81,7 @@ final class FixtureExportTests: XCTestCase {
     func testExportFixtures() throws {
         guard let path = ProcessInfo.processInfo.environment["EXPORT_SIM_FIXTURES"] else { throw XCTSkip("書き出し先が未指定") }
         // パック3(1.4.2)より前のパターンだけ(あとから足したパターンで、これまでのケースの中身が変わらないように)
-        let all: [DanmakuCore.Pattern] = DanmakuCore.Pattern.allCases.filter { !$0.isPack3 }
+        let all: [DanmakuCore.Pattern] = DanmakuCore.Pattern.allCases.filter { !$0.isPack3 && !$0.isPack4 }
         var stages: [(String, Stage)] = []
         for (i, p) in all.enumerated() {
             stages.append(("survive-\(p.rawValue)", Stage(name: "s", mode: .survive, durationSec: 20, emitters: emitters([p, all[(i + 3) % all.count]], boss: false)).sanitized()))
@@ -668,10 +668,54 @@ final class FixtureExportTests: XCTestCase {
                                              lifeMode: .hp, lifeCount: 8).sanitized()))
         stages.append(("boss-slow-rev", Stage(name: "s", mode: .boss, durationSec: 60, bossHp: 200, bossMove: 1,
                                               emitters: reversed(slowed(emitters([.ring, .aim, .homing, .rain], boss: true), v: 0.35)), lifeMode: .hp, lifeCount: 8).sanitized()))
+        // 1.6.0: 撃つ・止める、下でもはね返る、回復の弾、だんだん大きく・小さく、ボスが自機を追う、最初から覚醒、弾を消さない、10 刻みの HP
+        func v160(_ list: [Emitter], bn: Double? = nil, bo: Double? = nil, bb: Int? = nil, hl: Int? = nil, gz: Int? = nil, gt: Double? = nil) -> [Emitter] {
+            list.map { var e = $0; e.bn = bn; e.bo = bo; e.bb = bb; e.hl = hl; e.gz = gz; e.gt = gt; return e }
+        }
+        stages.append(("survive-burst", Stage(name: "b", mode: .survive, durationSec: 30,
+                                              emitters: v160(emitters([.ring, .aim, .spiral, .flower], boss: false), bn: 1.5, bo: 2), lifeMode: .hp, lifeCount: 10).sanitized()))
+        stages.append(("boss-burst-floor", Stage(name: "b", mode: .boss, durationSec: 60, bossHp: 230, bossMove: 3,
+                                                 emitters: v160(emitters([.bounce, .swayFan, .bounceRing, .giantOrb, .ring], boss: true), bn: 0.5, bo: 1, bb: 1), lifeMode: .hp, lifeCount: 12).sanitized()))
+        stages.append(("survive-heal", Stage(name: "h", mode: .survive, durationSec: 30,
+                                             emitters: v160(emitters([.rain, .aim], boss: false), hl: 1) + emitters([.ring, .spiral], boss: false), lifeMode: .lives, lifeCount: 3).sanitized()))
+        stages.append(("boss-heal-hp", Stage(name: "h", mode: .boss, durationSec: 60, bossHp: 310, bossMove: 1,
+                                             emitters: v160(emitters([.ring, .accel], boss: true), hl: 1) + emitters([.aim, .flower], boss: true), lifeMode: .hp, lifeCount: 6).sanitized()))
+        stages.append(("survive-grow", Stage(name: "g", mode: .survive, durationSec: 20,
+                                             emitters: v160(emitters([.ring, .aim, .split], boss: false), gz: 250, gt: 3.5) + v160(emitters([.spiral, .chargeBeam], boss: false), gz: 0), lifeMode: .hp, lifeCount: 9).sanitized()))
+        stages.append(("boss-grow-shrink", Stage(name: "g", mode: .boss, durationSec: 60, bossHp: 270, bossMove: 5,
+                                                 emitters: v160(sized(emitters([.ring, .mine, .bubble, .sweepLaser], boss: true), sz: 160), gz: 40, gt: 1), lifeMode: .hp, lifeCount: 9).sanitized()))
+        for look in [0, BossCharacter.kitsune.rawValue, BossCharacter.mech.rawValue] {
+            var st = Stage(name: "c", mode: .boss, durationSec: 90, bossHp: 420, bossMove: Simulation.chaseMove,
+                           emitters: emitters([.ring, .aim, .spiral], boss: true), lifeMode: .hp, lifeCount: 10, bossLook: look == 0 ? nil : look, awaken: 1, bossX: 0.3)
+            st.kb = true
+            st.pm = [12, 4, 12]
+            stages.append(("boss-chase-\(look)", st.sanitized()))
+        }
+        do {
+            var st = Stage(name: "d", mode: .damage, durationSec: 60, bossMove: Simulation.chaseMove, emitters: emitters([.ring, .aim], boss: true), lifeMode: .hp, lifeCount: 10)
+            st.kb = true
+            stages.append(("damage-chase", st.sanitized()))
+            var w1 = Wave(kind: .boss, durationSec: 60, bossHp: 130, bossMove: Simulation.chaseMove, emitters: v160(emitters([.aim, .bounce], boss: true), bn: 2, bo: 0.5, bb: 1), awaken: 1)
+            w1.kb = true; w1.phases = 1
+            var w2 = Wave(kind: .boss, durationSec: 60, bossHp: 170, bossMove: 2, emitters: v160(emitters([.ring, .spiral], boss: true), hl: 1, gz: 180))
+            w2.pm = [2, 12, 12]
+            stages.append(("seq-160", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .lives, lifeCount: 4, waves: [w1, w2]).sanitized()))
+        }
+        // 弾幕パック4(1.6.0): 1つずつ(生き残り・ボス戦)、左右反転・狙い方・大きさの変化つき
+        for (i, p) in DanmakuCore.Pattern.pack4.enumerated() {
+            let d = p.pack4Defaults!
+            let e = Emitter(t: p, x: 0.3 + 0.04 * Double(i), y: 0.2, s: 0, e: 30, i: d.i, c: d.c, v: d.v, r: d.r, k: i % 5)
+            stages.append(("survive-p4-\(p.rawValue)", Stage(name: "p", mode: .survive, durationSec: 20, emitters: [e, Emitter(t: .ring, x: 0.5, y: 0.15, s: 0, e: 20, i: 1.2, c: 12, v: 2, r: 5, k: 2)], lifeMode: .hp, lifeCount: 12).sanitized()))
+            var m = e; m.mir = 1; m.p = 1; m.aim = i % 3 == 0 ? 2 : (i % 3 == 1 ? 1 : nil); m.a = p == .pendulum ? 20 : 0
+            var g = e; g.gz = 160; g.sz = 80
+            stages.append(("boss-p4-\(p.rawValue)", Stage(name: "p", mode: .boss, durationSec: 60, bossHp: 260, bossMove: 4, emitters: [m, g], lifeMode: .hp, lifeCount: 12).sanitized()))
+        }
 
         var cases: [Case] = []
         var seed: UInt64 = 1
+        let exportStart = Date()
         for (name, st) in stages {
+            print("fixture stage \(name) at \(Int(Date().timeIntervalSince(exportStart)))s")   // 進み具合(遅いときに、どこで止まっているかわかるように)
             for shot in ShotType.allCases {
                 for style in (name.hasPrefix("bodyhit") ? Array(0..<5) : Array(0..<4)) {
                     seed += 1

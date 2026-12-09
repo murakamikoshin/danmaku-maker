@@ -306,6 +306,8 @@ struct BossMoveCards: View {
     @Binding var move: Int
     /// キャラクターのボスか。キャラクターのボスは、0 が「その場でゆらゆら」で、「動かない」は 11(1.5.6。それまでは 0 でもゆれていた)
     var character = false
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    @State private var shopOpen = false
     /// 見本の速さ(ゲームの 1.6 倍。短い枠で動きが分かるように)
     private static let demoSpeed = 1.6
     /// 逆向きの動き(7〜10)と、もとの動き。向きがある動き(横ゆっくり・横はやい・円・8の字)だけ、逆向きにできる
@@ -313,7 +315,9 @@ struct BossMoveCards: View {
     private var base: Int { Self.reversePairs.first { $0.value == move }?.key ?? move }
     private var reversed: Bool { (7...10).contains(move) }
     /// 並べるカード(動きの番号)。キャラクターのボスは、先頭が「動かない」(11)で、最後に「ゆらゆら」(0)
-    private var cards: [Int] { character ? [Simulation.stillMove, 1, 2, 3, 4, 5, 6, 0] : Array(0..<7) }
+    private var cards: [Int] { (character ? [Simulation.stillMove, 1, 2, 3, 4, 5, 6, 0] : Array(0..<7)) + [Simulation.chaseMove] }
+    /// 「自機を追う」(1.6.0。買うと使える)。選んであれば、外せるように錠はかけない
+    private func locked(_ id: Int) -> Bool { id == Simulation.chaseMove && !cosmetics.ownership.hasBossChase && move != id }
     private func isSelected(_ id: Int) -> Bool {
         if base == id { return true }
         // 図形のボスは 0 と 11 が同じ動き(止まる)
@@ -324,11 +328,29 @@ struct BossMoveCards: View {
         if id == 0 && character { return L("editor.boss.move.sway") }
         return L("editor.boss.move.\(id)")
     }
+    /// 「自機を追う」の見本: 左右に動く自機(見本だけの動き)を、ゲームと同じ速さ・幅の上限で追う
+    /// 見本の自機の横の位置
+    static func chaseDemoPlayer(t: Double) -> Double { DanmakuConfig.width / 2 + sin(t * 0.9) * 150 }
+    static func chaseDemoX(t: Double) -> Double {
+        let W = DanmakuConfig.width
+        var dx = 0.0
+        let dt = 1.0 / 30.0
+        var s = max(0, t - 12)
+        while s < t {
+            let px = chaseDemoPlayer(t: s)
+            let want = min(Simulation.bossChaseRange, max(-Simulation.bossChaseRange, px - W / 2))
+            let step = Simulation.bossChaseSpeed * dt
+            dx += min(step, max(-step, want - dx))
+            s += dt
+        }
+        return W / 2 + dx
+    }
     /// 見本の位置。キャラクターのボスの「ゆらゆら」は、ゲームの定位置のゆれ(BossCharacter.position)を図形の高さで
     private func demoPoint(_ id: Int, t: Double) -> Point {
         if id == 0 && character {
             return Point(x: DanmakuConfig.width / 2 + sin(t * 60 * 0.012) * 30, y: DanmakuConfig.height * 0.18 + sin(t * 60 * 0.02) * 5)
         }
+        if id == Simulation.chaseMove { return Point(x: Self.chaseDemoX(t: t), y: DanmakuConfig.height * 0.18) }
         return Simulation.bossPoint(move: shown(id), t: t)
     }
     private var canReverse: Bool { Self.reversePairs[base] != nil }
@@ -336,6 +358,10 @@ struct BossMoveCards: View {
     var body: some View {
         VStack(spacing: 10) {
             grid
+            if move == Simulation.chaseMove {
+                Text("editor.boss.move.chase.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             if canReverse {
                 HStack {
                     Image(systemName: "arrow.left.arrow.right").font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.pinkColor)
@@ -346,6 +372,7 @@ struct BossMoveCards: View {
                 .accessibilityIdentifier("editor.boss.reverse")
             }
         }
+        .sheet(isPresented: $shopOpen) { ShopView(focus: "moves") }
     }
 
     private func shown(_ i: Int) -> Int { (reversed ? Self.reversePairs[i] : nil) ?? i }
@@ -355,8 +382,10 @@ struct BossMoveCards: View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
             ForEach(cards, id: \.self) { i in
                 let selected = isSelected(i)
+                let lock = locked(i)
                 Button {
                     gameTap()
+                    if lock { shopOpen = true; return }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { move = (reversed ? Self.reversePairs[i] : nil) ?? i }
                 } label: {
                     VStack(spacing: 4) {
@@ -384,6 +413,13 @@ struct BossMoveCards: View {
                         Text(label(i)).font(.system(size: 11, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.6)
                             .foregroundStyle(GameStyle.text)
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if lock {
+                            Image(systemName: "lock.fill").font(.system(size: 9, weight: .heavy)).foregroundStyle(GameStyle.yellow)
+                                .padding(3).background(Color.black.opacity(0.55), in: Circle())
+                        }
+                    }
+                    .opacity(lock ? 0.7 : 1)
                     .frame(maxWidth: .infinity).padding(.vertical, 6).padding(.horizontal, 3)
                     .background(selected ? AnyShapeStyle(GameStyle.yellow.opacity(0.16)) : AnyShapeStyle(GameStyle.panelHi), in: PixelRect(cornerRadius: 12))
                     .overlay(PixelRect(cornerRadius: 12).strokeBorder(selected ? GameStyle.yellow : Color.clear, lineWidth: 2))
@@ -465,6 +501,7 @@ struct PatternTiles: View {
         if DanmakuCore.Pattern.ad.contains(p) { return "adpatterns" }
         if DanmakuCore.Pattern.pack2.contains(p) { return "patterns2" }
         if DanmakuCore.Pattern.pack3.contains(p) { return "patterns3" }
+        if DanmakuCore.Pattern.pack4.contains(p) { return "patterns4" }
         if p == .custom { return "maker" }
         if let b = p.bossCharacter { return "boss.\(b.productKey)" }
         return "patterns"
@@ -490,6 +527,8 @@ struct PatternTiles: View {
             grid(DanmakuCore.Pattern.pack2)
             Text("editor.pattern.pack3section").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
             grid(DanmakuCore.Pattern.pack3)
+            Text("editor.pattern.pack4section").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
+            grid(DanmakuCore.Pattern.pack4)
             customSection
         }
     }
@@ -498,7 +537,7 @@ struct PatternTiles: View {
     /// (古いステージで旧渦巻きを選んでいるときだけ、そのまま見えるように残す)
     private var freePatterns: [DanmakuCore.Pattern] {
         var list: [DanmakuCore.Pattern] = []
-        for p in DanmakuCore.Pattern.allCases where !p.isAd && !p.isPack2 && !p.isPack3 && p != .custom && p != .swirl && p.bossCharacter == nil {
+        for p in DanmakuCore.Pattern.allCases where !p.isAd && !p.isPack2 && !p.isPack3 && !p.isPack4 && p != .custom && p != .swirl && p.bossCharacter == nil {
             if p == .spiral {
                 list.append(.swirl)
                 if selection == .spiral { list.append(.spiral) }
@@ -873,6 +912,67 @@ struct PatternIcon: View {
                 dot(c.x, 5, 3.4)
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - 11, y: c.y - 6, width: 22, height: 22)), with: .color(col))
                 ctx.fill(Path(ellipseIn: CGRect(x: c.x - 5, y: c.y - 2, width: 7, height: 7)), with: .color(.white.opacity(0.6)))
+            case .zoneRain:
+                // 警報の豪雨: 縦の帯の予告(赤い点線)と、その中に降る弾
+                let band = CGRect(x: c.x - 8, y: 2, width: 16, height: h - 4)
+                ctx.stroke(Path(band), with: .color(.red.opacity(0.7)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                for (x, y) in [(c.x - 4, 8.0), (c.x + 3, 15), (c.x - 2, 22), (c.x + 5, 28), (c.x - 5, 34)] { dot(x, y, 2) }
+            case .encircle:
+                // 包囲網: 自機のまわりの円の予告と、円の上の弾
+                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - 15, y: c.y - 15, width: 30, height: 30)), with: .color(.red.opacity(0.7)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                for i in 0..<8 { let a = Double(i) * .pi / 4; dot(c.x + cos(a) * 15, c.y + sin(a) * 15, 2.2) }
+                dot(c.x, c.y, 1.6)
+            case .slideLaser:
+                // スライドレーザー: 縦の光線が、横へずれていく(残像つき)
+                for (k, x) in [10.0, 18, 26].enumerated() {
+                    ctx.fill(Path(CGRect(x: x - 1.5, y: 3, width: 3, height: h - 6)), with: .color(col.opacity(0.3 + 0.35 * Double(k))))
+                }
+                ctx.fill(Path(CGRect(x: 33, y: 3, width: 4, height: h - 6)), with: .color(col))
+            case .uprising:
+                // 突き上げ: 下の端から上へ
+                for (i, x) in [7.0, 15, 23, 31].enumerated() { for k in 0..<3 { dot(x + Double(i % 2) * 2, h - 4 - Double(k) * 8 - Double(i % 2) * 5, 2 - Double(k) * 0.3) } }
+            case .pinball:
+                // ピンボール: 四方の壁ではね返る折れ線
+                let pts: [(Double, Double)] = [(c.x, 5), (w - 4, 16), (c.x + 4, h - 4), (5, 26), (14, 6)]
+                var p = Path(); p.move(to: CGPoint(x: pts[0].0, y: pts[0].1)); for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.0, y: q.1)) }
+                ctx.stroke(p, with: .color(col.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                dot(14, 6, 3)
+            case .wrapShot:
+                // ループ弾: 右の端から出て、左の端から戻ってくる
+                for k in 0..<3 { dot(c.x + 6 + Double(k) * 6, c.y - 4 + Double(k) * 2, 2.2) }
+                for k in 0..<2 { dot(3 + Double(k) * 6, c.y + 4 + Double(k) * 2, 2.2) }
+                ctx.stroke(Path(CGRect(x: 1, y: 2, width: w - 2, height: h - 4)), with: .color(col.opacity(0.3)), style: StrokeStyle(lineWidth: 1, dash: [2, 3]))
+            case .trailDrop:
+                // 置き土産: 進んだ跡に、薄い弾が残る
+                dot(c.x, 5, 3.4)
+                for k in 1...4 { ctx.fill(Path(ellipseIn: CGRect(x: c.x + Double(k) * 3 - 2, y: 5 + Double(k) * 7 - 2, width: 4, height: 4)), with: .color(col.opacity(0.45))) }
+                dot(c.x + 15, 38, 2.6)
+            case .stepShot:
+                // ステップ弾: 間をあけて進む(止まっては進む)
+                dot(c.x, c.y, 3)
+                for arm in 0..<6 {
+                    let a = Double(arm) * .pi / 3
+                    for k in [1.0, 2.6] { dot(c.x + cos(a) * k * 6, c.y + sin(a) * k * 6, 2) }
+                }
+            case .pendulum:
+                // 振り子: 下へ広がる扇の上を、左右に揺れる弾
+                dot(c.x, 5, 3.4)
+                var arc = Path(); arc.addArc(center: CGPoint(x: c.x, y: 5), radius: 28, startAngle: .degrees(50), endAngle: .degrees(130), clockwise: false)
+                ctx.stroke(arc, with: .color(col.opacity(0.45)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                for a in [55.0, 90, 125] { dot(c.x + cos(a * .pi / 180) * 28, 5 + sin(a * .pi / 180) * 28, 2.2) }
+            case .constellation:
+                // 星座: あちこちの星が、線で結ばれる
+                let stars: [(Double, Double)] = [(7, 8), (18, 14), (30, 6), (34, 20), (12, 26)]
+                var p = Path(); p.move(to: CGPoint(x: stars[0].0, y: stars[0].1)); for q in stars.dropFirst() { p.addLine(to: CGPoint(x: q.0, y: q.1)) }
+                ctx.stroke(p, with: .color(col.opacity(0.4)), lineWidth: 1)
+                for q in stars { dot(q.0, q.1, 2.2) }
+                dot(c.x, h - 5, 2.8)
+            case .proximity:
+                // 近接信管: 自機の近くで、輪にはじける
+                dot(c.x, 5, 3.4)
+                dot(c.x, 15, 2.6)
+                ctx.stroke(Path(ellipseIn: CGRect(x: c.x - 10, y: 22, width: 20, height: 16)), with: .color(.red.opacity(0.5)), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                for k in 0..<6 { let a = Double(k) * .pi / 3; dot(c.x + cos(a) * 7, 30 + sin(a) * 6, 1.6) }
             default:
                 // 広告で解放するパターン: 実際に出る弾を少し進めた形を、小さく描く(ゲームと同じ計算)
                 for q in PatternIcon.sample(pattern) { dot(q.x * w, q.y * h, 1.5) }

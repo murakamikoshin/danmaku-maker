@@ -36,7 +36,7 @@ struct ShopView: View {
         static func containing(_ id: String) -> ShopTab? {
             switch id {
             case "lifetime", "daily": return .deals
-            case "adpatterns", "patterns", "patterns2", "patterns3", "maker", "moves": return .patterns
+            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves", "extras": return .patterns
             case "shots": return .shots
             case "customimages", "ships": return .looks
             case _ where id.hasPrefix("theme."): return .looks
@@ -169,6 +169,9 @@ struct ShopView: View {
                         packTitle: "shop.pattern2.pack").id("patterns2")
             PatternShop(patterns: Pattern.pack3, pack: .patternPack3, title: "shop.pattern3.title", footer: "shop.pattern3.footer",
                         packTitle: "shop.pattern3.pack").id("patterns3")
+            PatternShop(patterns: Pattern.pack4, pack: .patternPack4, title: "shop.pattern4.title", footer: "shop.pattern4.footer",
+                        packTitle: "shop.pattern4.pack").id("patterns4")
+            ExtraShop().id("extras")
             MoveShop().id("moves")
             MakerCard().id("maker")
         case .shots:
@@ -893,6 +896,82 @@ private struct PatternShop: View {
     }
 }
 
+/// ステージ作りの追加機能(1.6.0): ボスの動き「自機を追う」と、回復の弾。どちらも1つずつ。
+/// 見本は、ゲームと同じ計算(ボスの動きの見本・発射台の見本)で動かす
+private struct ExtraShop: View {
+    var body: some View {
+        ShopCard(title: "shop.extra.title", footer: "shop.extra.footer") {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ExtraTile(product: .bossChase, name: "shop.extra.chase", desc: "shop.extra.chase.desc") {
+                        BossChaseDemo()
+                    }
+                    ExtraTile(product: .healShot, name: "shop.extra.heal", desc: "shop.extra.heal.desc") {
+                        EmitterPreview(emitter: ExtraShop.healDemo, isBoss: false, look: PreviewLook())
+                    }
+                }
+                .padding(.horizontal, 2).padding(.vertical, 2)
+            }
+        }
+    }
+
+    /// 回復の弾の見本: 自機を狙う扇の弾が、回復の弾になる
+    static var healDemo: Emitter {
+        var m = Emitter(t: .aim, x: 0.5, y: 0.15, e: 60, i: 1.2, c: 3, v: 1.6, r: 40, k: 3)
+        m.hl = 1
+        return m
+    }
+}
+
+private struct ExtraTile<Demo: View>: View {
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    let product: Product
+    let name: LocalizedStringKey
+    let desc: LocalizedStringKey
+    @ViewBuilder var demo: Demo
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            demo
+                .background(GameStyle.night, in: PixelRect(cornerRadius: 12))
+                .clipShape(PixelRect(cornerRadius: 12))
+            Text(name).font(.display(16))
+            Text(desc).font(.caption).foregroundStyle(.secondary)
+                .frame(minHeight: 44, alignment: .topLeading).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                if cosmetics.ownership.canBuy(product) { PriceButton(product: product) }
+                else { Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green) }
+            }
+        }
+        .padding(12)
+        .frame(width: 200)
+        .background(GameStyle.panel, in: PixelRect(cornerRadius: 18))
+        .overlay(PixelRect(cornerRadius: 18).stroke(GameStyle.edge, lineWidth: 1.5))
+    }
+}
+
+/// ボスの動き「自機を追う」の見本。左右に動く自機を、ゲームと同じ速さ・幅の上限で追う
+private struct BossChaseDemo: View {
+    var body: some View {
+        let ship = SpriteFactory.shipImage(.classic)
+        VisibleTimeline(interval: 1.0 / 30.0) { tl in
+            Canvas { ctx, size in
+                let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+                let s = size.width / DanmakuConfig.width
+                let px = BossMoveCards.chaseDemoPlayer(t: t)
+                let bx = BossMoveCards.chaseDemoX(t: t)
+                let side = EnemyArt.bossPoints(size: 1) * s
+                let by = DanmakuConfig.height * 0.18 * s
+                ctx.fill(GameBossShape().path(in: CGRect(x: bx * s - side / 2, y: by - side / 2, width: side, height: side)),
+                         with: .color(GameStyle.pinkColor), style: FillStyle(eoFill: true))
+                ctx.draw(Image(uiImage: ship), in: CGRect(x: px * s - 10 * s, y: size.height - 50 * s, width: 20 * s, height: 24 * s))
+            }
+        }
+        .aspectRatio(DanmakuConfig.width / PatternDemoEngine.fieldHeight, contentMode: .fit)
+    }
+}
+
 /// 発射台の動き(1.5.4): 円・8の字・ジグザグ・自機を追う。1つずつと、全部入り。左右・上下の往復は無料
 private struct MoveShop: View {
     @EnvironmentObject private var cosmetics: CosmeticsStore
@@ -973,12 +1052,17 @@ private struct PatternTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             PatternDemo(pattern: pattern)
-                .aspectRatio(PatternDemoEngine.fieldWidth / PatternDemoEngine.fieldHeight, contentMode: .fit)
+                .aspectRatio(PatternDemoEngine.fieldWidth / PatternDemoEngine.fieldHeight(for: pattern), contentMode: .fit)
                 .background(GameStyle.night, in: PixelRect(cornerRadius: 12))
                 .clipShape(PixelRect(cornerRadius: 12))
             Text(L("pattern.\(pattern.rawValue)")).font(.display(16))
             Text(L("shop.pattern.\(pattern.rawValue)")).font(.caption).foregroundStyle(.secondary)
                 .frame(minHeight: 44, alignment: .topLeading).fixedSize(horizontal: false, vertical: true)
+            if pattern == .bubble {
+                // 膨らむ泡を持っている人の特典(1.6.0): 弾をだんだん大きく・小さくする設定も使える
+                Label("shop.bubble.bonus", systemImage: "gift.fill").font(.caption2.bold()).foregroundStyle(GameStyle.yellow)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
                 Spacer()
                 if cosmetics.ownership.has(pattern) {
@@ -1030,6 +1114,9 @@ final class PatternDemoEngine {
     /// 見せる範囲(論理px)。実際の画面は 360×540 で、その上の 360×fieldHeight を縦横同じ倍率で見せる
     static let fieldWidth = 360.0
     static let fieldHeight = 330.0
+    /// 弾幕パック4は、画面の下の端・画面全体を使うので、ゲームと同じ 540 の高さで見せる
+    static func fieldHeight(for p: Pattern) -> Double { p.isPack4 ? DanmakuConfig.height : fieldHeight }
+    private var height = PatternDemoEngine.fieldHeight
 
     private var t = 0.0
     private var next: [Double] = []
@@ -1051,6 +1138,10 @@ final class PatternDemoEngine {
     }
 
     func advance(to now: Date, pattern: Pattern) {
+        if key != AnyHashable(pattern) {
+            height = Self.fieldHeight(for: pattern)
+            player = Point(x: player.x, y: height - 40)
+        }
         var m = Emitter.make(pattern, end: 60)
         m.k = pattern == .heart ? 0 : (pattern == .flower ? 3 : pattern == .star ? 2 : 1)
         advance(to: now, emitters: [m], key: pattern)
@@ -1083,7 +1174,8 @@ final class PatternDemoEngine {
                 continue
             }
             if motion == .gone { continue }   // 撃ち終わったチャージビーム
-            if b.x < -20 || b.x > DanmakuConfig.width + 20 || b.y < -20 || b.y > Self.fieldHeight + 20 { continue }
+            if !b.stepScale(dt: dt) { continue }
+            if b.x < -20 || b.x > DanmakuConfig.width + 20 || b.y < -20 || b.y > height + 20 { continue }
             bullets[w] = b; w += 1
         }
         bullets.removeSubrange(w...)

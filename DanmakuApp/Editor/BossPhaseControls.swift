@@ -153,7 +153,13 @@ struct PhaseMovePicker: View {
 
     /// 選べる動き(並びは、ボスの動きの欄と同じ。逆向きは、その次に置く)
     private static let order = [0, 1, 9, 2, 10, 3, 4, 7, 5, 8, 6]
-    private var order: [Int] { character ? [Simulation.stillMove] + Array(Self.order.dropFirst()) + [0] : Self.order }
+    private var order: [Int] {
+        let base = character ? [Simulation.stillMove] + Array(Self.order.dropFirst()) + [0] : Self.order
+        // 「自機を追う」(1.6.0)は、買ってあるか、どこかの段階で選んであるときだけ出す
+        let used = (0..<count).contains { value($0) == Simulation.chaseMove }
+        return cosmetics.ownership.hasBossChase || used ? base + [Simulation.chaseMove] : base
+    }
+    @EnvironmentObject private var cosmetics: CosmeticsStore
 
     private func name(_ m: Int) -> String {
         if m == 0 && character { return L("editor.boss.move.sway") }

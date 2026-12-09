@@ -19,6 +19,8 @@ for (const [id, name] of [['pattern.radialLaser', 'Omni Laser Pattern'], ['patte
 for (const [id, name] of [['boss.santa', 'Santa Girl Noel Boss'], ['mooks.xmas', 'Christmas Minions'], ['ship.sleigh_xmas', 'Sleigh Ship'], ['ship.reindeer_xmas', 'Reindeer Ship'], ['ship.snowflake_xmas', 'Snowflake Ship'], ['xmas.bullets', 'Christmas Bullets'], ['xmas.background', 'Christmas Background'], ['xmas.ship', 'Christmas Ship'], ['xmas.set', 'Christmas Set'], ['pack.xmas', 'Christmas Pack']]) items.push([id, name]);
 // 発射台の動き(2026-12-03 追加。1.5.4)
 for (const [id, name] of [['move.circle', 'Emitter Move Circle'], ['move.eight', 'Emitter Move Figure 8'], ['move.zigzag', 'Emitter Move Zigzag'], ['move.chase', 'Emitter Move Chase'], ['movepack', 'Emitter Moves Pack']]) items.push([id, name]);
+// 弾幕パック4・ステージ作りの追加機能(2026-12-09 追加。1.6.0)
+for (const [id, name] of [['pattern.zoneRain', 'Alert Downpour Pattern'], ['pattern.encircle', 'Encirclement Pattern'], ['pattern.slideLaser', 'Sliding Laser Pattern'], ['pattern.uprising', 'Uprising Pattern'], ['pattern.pinball', 'Pinball Pattern'], ['pattern.wrapShot', 'Loop Shot Pattern'], ['pattern.trailDrop', 'Parting Gift Pattern'], ['pattern.stepShot', 'Step Shot Pattern'], ['pattern.pendulum', 'Pendulum Pattern'], ['pattern.constellation', 'Constellation Pattern'], ['pattern.proximity', 'Proximity Fuse Pattern'], ['patternpack4', 'Pattern Pack 4'], ['bossmove.chase', 'Boss Move Chase'], ['healshot', 'Healing Bullets']]) items.push([id, name]);
 const only = process.argv[2];
 
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');

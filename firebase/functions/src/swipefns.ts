@@ -48,7 +48,9 @@ export async function useStamina(uid: string, data: unknown) {
   const author = (data as { author?: unknown })?.author;
   if (author !== undefined && author !== null && (typeof author !== "string" || author.length < 1 || author.length > 128)) throw new HttpsError("invalid-argument", "author");
   const meta = await db().doc("swipePools/meta").get();
-  const version = meta.get("current") as string | undefined;
+  // 1.6.0 からのアプリは gv: 2 を送り、「四隅から」を弱めた生成(H で始まる ID)の一覧を使う。古いアプリは、これまでの一覧
+  const gv = (data as { gv?: unknown })?.gv === 2 ? 2 : 1;
+  const version = ((gv === 2 ? meta.get("current2") : undefined) ?? meta.get("current")) as string | undefined;
   if (!version) throw new HttpsError("failed-precondition", "pool-empty");
 
   const now = Date.now();
@@ -111,15 +113,22 @@ export async function buildPool(): Promise<{ version: string; count: number }> {
   // ボットでクリアできると確かめたランダム生成ステージ(アプリにも同じ生成のしかたが入っている)
   for (const [seed, hard, d] of GEN_SEEDS) entries.push({ id: genId(seed, hard), d, author: GEN_AUTHOR });
   if (entries.length === 0) return { version: "", count: 0 };
+  // 「四隅から」を弱めた版(1.6.0 から)。同じ種・難しさで、ID だけ H で始まる
+  const entries2: FeedEntry[] = GEN_SEEDS.map(([seed, hard, d]) => ({ id: genId(seed, hard, 2), d, author: GEN_AUTHOR }));
   const version = new Date().toISOString().replace(/[-:.TZ]/g, "").slice(0, 14);
   for (let i = 0; i * CHUNK < entries.length; i++) {
     await db().doc(`swipePools/${version}/chunks/${String(i).padStart(4, "0")}`).set({ entries: entries.slice(i * CHUNK, (i + 1) * CHUNK) });
   }
   await db().doc(`swipePools/${version}`).set({ count: entries.length, createdAt: Date.now() });
-  await db().doc("swipePools/meta").set({ current: version, count: entries.length, updatedAt: Date.now() });
-  // 古い版を消す(新しいほうから 3 つ残す)
+  const version2 = `${version}h`;
+  for (let i = 0; i * CHUNK < entries2.length; i++) {
+    await db().doc(`swipePools/${version2}/chunks/${String(i).padStart(4, "0")}`).set({ entries: entries2.slice(i * CHUNK, (i + 1) * CHUNK) });
+  }
+  await db().doc(`swipePools/${version2}`).set({ count: entries2.length, createdAt: Date.now() });
+  await db().doc("swipePools/meta").set({ current: version, current2: version2, count: entries.length, updatedAt: Date.now() });
+  // 古い版を消す(新しいほうから、それぞれ 3 つずつ残す)
   const all = (await db().collection("swipePools").select().get()).docs.map((d) => d.id).filter((id) => id !== "meta").sort().reverse();
-  for (const old of all.slice(3)) {
+  for (const old of [...all.filter((id) => !id.endsWith("h")).slice(3), ...all.filter((id) => id.endsWith("h")).slice(3)]) {
     await db().recursiveDelete(db().doc(`swipePools/${old}`));
   }
   return { version, count: entries.length };
@@ -224,7 +233,7 @@ export async function submitSwipeRun(uid: string, member: boolean, data: unknown
   const result = await playRunAsync(run.seed as number, usePool, blocked, async (id) => {
     if (!stageCache.has(id)) {
       const gen = parseGenId(id);
-      if (gen) { stageCache.set(id, { stage: generateStage(gen.seed, gen.hard), at: GEN_CLIP_AT }); return stageCache.get(id) ?? null; }
+      if (gen) { stageCache.set(id, { stage: generateStage(gen.seed, gen.hard, gen.version), at: GEN_CLIP_AT }); return stageCache.get(id) ?? null; }
       const s = await db().doc(`stages/${id}`).get();
       stageCache.set(id, s.exists && typeof s.get("clip.at") === "number" ? { stage: s.data() as SimStage, at: s.get("clip.at") as number } : null);
     }

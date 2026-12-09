@@ -45,6 +45,20 @@ public struct Bullet: Equatable, Sendable {
     public var charge: Double = DanmakuConfig.beamCharge
     /// 逆再生の弾(発射台の rv。1.5.4): 発射台に戻り着くまでの残り秒数(0 は、ふつうの弾)。戻り着いたら消える
     public var revLeft: Double = 0
+    /// 画面の下の端でもはね返る(発射台の bb。1.6.0)
+    public var floorBounce = false
+    /// 回復の弾(発射台の hl。1.6.0): 触れると消えて、ライフ・HP が1回復する。当たってもやられない
+    public var heal = false
+    /// だんだん大きく・小さく(発射台の gz。1.6.0): 1秒あたりの大きさの倍率の変化と、行き着く倍率(0 は消える)
+    public var scaleRate: Double = 0
+    public var scaleTo: Double = 1
+    /// だんだん大きく・小さく(1.6.0)の1ステップ。0 まで小さくなって消えたら false(ゲーム・見本・サーバーで同じ)
+    public mutating func stepScale(dt: Double) -> Bool {
+        if scaleRate == 0 { return true }
+        scale += scaleRate * dt
+        if (scaleRate > 0 && scale >= scaleTo) || (scaleRate < 0 && scale <= scaleTo) { scale = scaleTo; scaleRate = 0 }
+        return scale > 0
+    }
     /// 堕天使の技だけが使う、予備の数値(羽・破片・閉じる輪。意味は印ごとに違う)
     public var u0: Double = 0
     public var u1: Double = 0
@@ -70,6 +84,18 @@ public struct Bullet: Equatable, Sendable {
     public static let swayScript = 15
 
     public var isRing: Bool { script == Bullet.ringScript }
+    /// 回復の弾にできる、ふつうの弾か(光線・爆風・地雷・閉じる輪・竜王の弾などは除く)
+    var canHeal: Bool { !isBeam && !isBlast && !isMine && !isRing && script < Bullet.dragonPlainScript && script != Bullet.featherScript && script != Bullet.shardScript }
+
+    /// 左右の壁(と、floorBounce なら下の端)ではね返る。はね返る回数は共通
+    mutating func wallBounce(width W: Double) {
+        guard bounces > 0 else { return }
+        if x < 0 { x = -x; vx = -vx; bounces -= 1 }
+        else if x > W { x = 2 * W - x; vx = -vx; bounces -= 1 }
+        if floorBounce && bounces > 0 && y > DanmakuConfig.height && vy > 0 {
+            y = 2 * DanmakuConfig.height - y; vy = -vy; bounces -= 1
+        }
+    }
 
     /// 逆再生できる弾の印(ふつうの弾・止まる・分裂・時差・ブーメラン・巨大・蛇行・ジグザグ)。光線・爆風・地雷・ボスの技の弾は、そのまま撃つ
     static let reversibleScripts: Set<Int> = [0, 1, 2, 3, 5, 6, 9, 10]
@@ -107,7 +133,8 @@ public struct Bullet: Equatable, Sendable {
         let w = DanmakuConfig.width
         x = w - x; vx = -vx
         switch script {
-        case Bullet.beamScript, Bullet.boomerangScript, Bullet.weaveScript, Bullet.zigzagScript: turn = -turn
+        case Bullet.beamScript: turn = -turn; gravity = -gravity   // スライドレーザーの横の速さも反対に
+        case Bullet.boomerangScript, Bullet.weaveScript, Bullet.zigzagScript: turn = -turn
         case Bullet.shardScript, Bullet.ringScript: u0 = w - u0; u2 = Double.pi - u2; turn = -turn
         case Bullet.foldScript: u1 = -u1
         case Bullet.swayScript: if u3 != 1 { u2 = -u2 }
@@ -119,6 +146,7 @@ public struct Bullet: Equatable, Sendable {
         case Bullet.wobbleScript, Bullet.hookScript: u0 = -u0
         case Bullet.kaiyuScript: u0 = w - u0; u2 = Double.pi - u2; turn = -turn
         case Bullet.whirlScript: u0 = w - u0; u2 = Double.pi - u2; turn = -turn
+        case Bullet.pendulumScript: u0 = w - u0; u2 = Double.pi - u2; u3 = -u3
         default: break
         }
         if follow != nil { follow!.ox = w - follow!.ox }
@@ -224,6 +252,7 @@ public struct Bullet: Equatable, Sendable {
     /// 地雷のときは、爆風と、まわりに散る弾の輪
     public func fragments() -> [Bullet] {
         if script == Bullet.branchScript { return branchChildren() }
+        if script == Bullet.proximityScript { return proximityChildren() }
         if isMine {
             let speed = (vx * vx + vy * vy).squareRoot()
             let base = atan2(vy, vx)
@@ -291,6 +320,8 @@ extension Bullet {
                 let na = atan2(vy, vx) + turn * dt
                 vx = cos(na); vy = sin(na)
             }
+            // スライドレーザー(パック4): 撃っている間、横に動く(gravity が横の速さ)
+            if gravity != 0 && age >= charge { x += gravity * dt }
             return .alive
         }
         if isBlast {
@@ -334,6 +365,7 @@ extension Bullet {
             y = u1 + sin(ang) * maxSpeed * e * 0.8
             return .alive
         }
+        if script >= Bullet.markScript, let m = advancePack4Script(dt: dt, playerX: playerX, playerY: playerY) { return m }
         if script >= Bullet.dashScript, let m = advancePack3Script(dt: dt) { return m }
         if script >= Bullet.dragonPlainScript, let m = advanceDragonScript(dt: dt) { return m }
         if let m = advanceBossScript(dt: dt, playerX: playerX, playerY: playerY) { return m }
@@ -395,10 +427,7 @@ extension Bullet {
                 }
             }
             x += vx * dt; y += vy * dt
-            if bounces > 0 {
-                if x < 0 { x = -x; vx = -vx; bounces -= 1 }
-                else if x > W { x = 2 * W - x; vx = -vx; bounces -= 1 }
-            }
+            wallBounce(width: W)
             return .alive
         }
         if script == Bullet.boomerangScript {
@@ -411,10 +440,7 @@ extension Bullet {
                 homeLeft -= dt
             }
             x += vx * dt; y += vy * dt
-            if bounces > 0 {
-                if x < 0 { x = -x; vx = -vx; bounces -= 1 }
-                else if x > W { x = 2 * W - x; vx = -vx; bounces -= 1 }
-            }
+            wallBounce(width: W)
             return .alive
         }
         var frozen = false
@@ -462,10 +488,7 @@ extension Bullet {
         if gravity != 0 { vy += gravity * dt }
         if grow != 0 { radius = min(growMax, radius + grow * dt) }
         if !frozen { x += vx * dt; y += vy * dt }
-        if bounces > 0 {
-            if x < 0 { x = -x; vx = -vx; bounces -= 1 }
-            else if x > W { x = 2 * W - x; vx = -vx; bounces -= 1 }
-        }
+        wallBounce(width: W)
         return .alive
     }
 }
@@ -680,6 +703,8 @@ public enum Emit {
             emitKitsune(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out, awakened: awakened, salt: salt)
         case .radialLaser, .lightning, .carpetBomb, .dashShot, .implode, .pincer, .whirlwind, .bounceBall, .needle, .trackLaser, .blinkShot:
             emitPack3(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out)
+        case .zoneRain, .encircle, .slideLaser, .uprising, .pinball, .wrapShot, .trailDrop, .stepShot, .pendulum, .constellation, .proximity:
+            emitPack4(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out)
         case .angelTwin, .angelFeather, .angelHalo, .angelCross, .angelParadise:
             emitFallenAngel(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out, awakened: awakened, salt: salt)
         default:
@@ -724,6 +749,10 @@ public struct Simulation {
     public private(set) var oneUpItem: Point?
     /// 取った1UP の数(画面で、取った音を鳴らすため)
     public private(set) var oneUpsTaken = 0
+    /// 回復の弾を取った回数(画面の演出用)
+    public private(set) var healsTaken = 0
+    /// 自機を追うボスの、中心からの横のずれ(px。1.6.0)。場面の始めに 0
+    public private(set) var bossChaseDX = 0.0
     public private(set) var lastDefeatEffect = DefeatEffect.standard
     /// スワイプ弾幕: かすった弾の数(合計)と、直前の 1 ステップでかすった弾。ビーム・爆風はかすりの対象にしない
     public private(set) var grazeCount = 0
@@ -762,9 +791,14 @@ public struct Simulation {
 
     /// ボスの動きの種類の数。0=止まる(キャラクターのボスは、その場でゆらゆら) 1=横にゆっくり 2=横にはやい 3=上下 4=円 5=8の字 6=ワープ(決まった場所へすっと移る)
     /// 7〜10 は逆向き。11=動かない(1.5.6〜。キャラクターのボスも、ゆれずに止まる。needs: 13)
-    public static let bossMoveCount = 12
+    public static let bossMoveCount = 13
     /// 完全に止まる動き(1.5.6〜)
     public static let stillMove = 11
+    /// 自機を追う(1.6.0〜。有料): 画面の上で、自機の真上へ向かって横に動く。needs: 14
+    public static let chaseMove = 12
+    /// 自機を追うボスの、横の速さ(px/秒)と、中心から動ける幅(px)
+    public static let bossChaseSpeed = 70.0
+    public static let bossChaseRange = 140.0
 
     /// ワープの移動先(画面の幅・高さに対する割合)。4 秒ごとに次の場所へ、最後の 0.6 秒でなめらかに移る
     static let warpPoints: [(x: Double, y: Double)] = [(0.5, 0.18), (0.22, 0.26), (0.78, 0.16), (0.35, 0.12), (0.68, 0.30), (0.5, 0.22)]
@@ -790,6 +824,8 @@ public struct Simulation {
             return Point(x: W * (a.x + (b.x - a.x) * s), y: H * (a.y + (b.y - a.y) * s))
         // 動かない(1.5.6〜): 0 と同じ場所で止まる(キャラクターのボスでも、ゆれない)
         case 11: return Point(x: W * 0.5, y: H * 0.18)
+        // 自機を追う(1.6.0〜): 中心の位置。横のずれはゲームの計算が持つ(bossPosition の chaseDX)
+        case 12: return Point(x: W * 0.5, y: H * 0.18)
         // 逆向き: 円・8の字・横ゆっくり・横はやい を、反対まわり・反対側から始める
         case 7: return Point(x: W * 0.5 + 85 * cos(t * 0.7), y: H * 0.2 - 45 * sin(t * 0.7))
         case 8: return Point(x: W * 0.5 - 115 * sin(t * 0.6), y: H * 0.2 + 40 * sin(t * 1.2))
@@ -890,6 +926,16 @@ public struct Simulation {
             if m.sz != nil || m.om == 1 {
                 let sc = m.bulletScale, wide = m.om == 1
                 for j in before..<out.count { out[j].scale = sc; out[j].wideCull = wide }
+            }
+            // 下の端でもはね返る・回復の弾・だんだん大きく/小さく(1.6.0。サーバーの fire と同じ)
+            if m.bb == 1 { for j in before..<out.count where out[j].bounces > 0 { out[j].floorBounce = true } }
+            if m.hl == 1 { for j in before..<out.count where out[j].canHeal { out[j].heal = true } }
+            if let gz = m.gz {
+                let to = Double(gz) / 100, secs = m.growSeconds
+                for j in before..<out.count {
+                    let rate = (to - out[j].scale) / secs
+                    if rate != 0 { out[j].scaleRate = rate; out[j].scaleTo = to }
+                }
             }
             // 逆再生(1.5.4): 画面の端から発射台へ戻ってくる弾にする
             if m.rv == 1 {
@@ -1032,6 +1078,7 @@ public struct Simulation {
         holdUntil = Double(spec.hold(inPhase: 1))
         phaseTimeOffset = 0
         moveFrom = nil
+        bossChaseDX = 0
         banner = 0
         flash = 0
         cooldown = 0
@@ -1100,12 +1147,12 @@ public struct Simulation {
 
     /// 本体のずれ(竜王)を足す前の、ボスの位置。段階ごとの動きの切り替えは、なめらかに移る
     var bossBase: Point {
-        var p = Simulation.bossPosition(character: spec.character, move: spec.move(inPhase: phase), homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT)
+        var p = Simulation.bossPosition(character: spec.character, move: spec.move(inPhase: phase), homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT, chaseDX: bossChaseDX)
         if let from = moveFrom {
             // サーバーの fullsim.ts と同じ式(なめらかな補間)
             let u = (waveT - moveChangeT) / Simulation.moveBlendSeconds
             if u < 1 {
-                let q = Simulation.bossPosition(character: spec.character, move: from, homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT)
+                let q = Simulation.bossPosition(character: spec.character, move: from, homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT, chaseDX: bossChaseDX)
                 let k = u <= 0 ? 0 : u * u * (3 - 2 * u)
                 p = Point(x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k)
             }
@@ -1114,15 +1161,17 @@ public struct Simulation {
     }
 
     /// ボスの、場面が始まって t 秒後の位置(動き・位置の指定・キャラクターを含む)。ゲームとエディタの発射台の見本で同じ式を使う
-    public static func bossPosition(character: BossCharacter?, move: Int, homeDX: Double, homeDY: Double, t: Double) -> Point {
+    public static func bossPosition(character: BossCharacter?, move: Int, homeDX: Double, homeDY: Double, t: Double, chaseDX: Double = 0) -> Point {
+        let cdx = move == chaseMove ? chaseDX : 0
         if let c = character {
             // キャラクターのボス: 動きの指定がなければ、これまで通りの定位置のゆれ。指定があれば、図形のボスと同じ動きを、キャラクターの高さで
             let base = move == 0 ? c.position(waveT: t)
-                : { let q = Simulation.bossPoint(move: move, t: t); return Point(x: q.x, y: q.y + BossCharacter.moveYOffset) }()
+                : { let q = Simulation.bossPoint(move: move, t: t); return Point(x: q.x + cdx, y: q.y + BossCharacter.moveYOffset) }()
             if move == 0 && homeDX == 0 && homeDY == 0 { return base }
             return Point(x: min(max(base.x + homeDX, 40), DanmakuConfig.width - 40), y: min(max(base.y + homeDY, 60), DanmakuConfig.height * 0.5))
         }
-        let p = Simulation.bossPoint(move: move, t: t)
+        var p = Simulation.bossPoint(move: move, t: t)
+        p.x += cdx
         if homeDX == 0 && homeDY == 0 { return p }
         // ボスの位置の指定: 動きの中心をずらす。画面の外に出ないよう、端で止める
         return Point(x: min(max(p.x + homeDX, 24), DanmakuConfig.width - 24), y: min(max(p.y + homeDY, 24), DanmakuConfig.height * 0.5))
@@ -1185,6 +1234,11 @@ public struct Simulation {
         }
         oneUpsTaken += 1
     }
+    /// 回復の弾を取った: ライフ・HP が1回復する(最初の数まで。サーバーの fullsim.ts と同じ)
+    private mutating func takeHeal() {
+        lifeLeft = min(lifeLeft + 1, max(lifeMax, lifeLeft))
+        healsTaken += 1
+    }
     /// HP 制で、1UP が回復する量
     public static let oneUpHeal = 3
     /// 1UP が落ちる速さ(px/秒)と、拾える距離(px)
@@ -1222,6 +1276,13 @@ public struct Simulation {
 
         // 自機を追う発射台(1.5.4): 自機が動いたあとに近づける(雑魚の当たり判定・発射より前)
         if waveT >= 0 { updateChase(dt) }
+        // 自機を追うボス(1.6.0): いまの動き(移っている途中なら前の動きも)が「自機を追う」なら、自機の真上へ近づける(サーバーと同じ)
+        if isBoss && waveT >= 0 && (spec.move(inPhase: phase) == Simulation.chaseMove || moveFrom == Simulation.chaseMove) {
+            let home = DanmakuConfig.width * 0.5 + spec.homeDX
+            let want = min(Simulation.bossChaseRange, max(-Simulation.bossChaseRange, player.x - home))
+            let lim = Simulation.bossChaseSpeed * dt
+            bossChaseDX += min(lim, max(-lim, want - bossChaseDX))
+        }
         let bp = isBoss ? bossPosition : Point(x: 0, y: 0)
         if isBoss {
             let ph = phaseOf()
@@ -1232,7 +1293,11 @@ public struct Simulation {
                 phase = ph
                 // 耐久の段階: 名前の帯(1.2 秒。撃たない)のあとから数える
                 holdUntil = max(0, waveT) + (ph > 1 ? Simulation.phaseBannerSeconds : 0) + Double(spec.hold(inPhase: ph))
-                if ph > 1 { bullets.removeAll(keepingCapacity: true); banner = Simulation.phaseBannerSeconds; dragon.abort() }
+                if ph > 1 {
+                    // 段階が変わっても弾を消さない(1.6.0)。竜王の弾は、技が終わるので消す
+                    if !spec.keepBullets || spec.character == .dragon { bullets.removeAll(keepingCapacity: true) }
+                    banner = Simulation.phaseBannerSeconds; dragon.abort()
+                }
             }
             // 耐久の段階: ボスに攻撃は効かない。時間がたったら、次の段階の始まりの HP まで減らす(最後の段階なら 0 = 倒した)
             let holding = spec.hold(inPhase: phase) > 0
@@ -1348,6 +1413,8 @@ public struct Simulation {
                         continue
                     }
                     while waveT >= next[idx] {
+                        // 撃つ・止めるをくり返す(1.6.0): 止める時間なら、次に撃ち始める時刻へ
+                        if let resume = Emitter.burstResume(m, at: next[idx]) { next[idx] = resume; continue }
                         // ボス戦でも、好きな場所から出せる(p == 1)。雨は、これまでどおり位置を使わない
                         let q = m.firesFromPoint ? emitterPoint(idx) : bp
                         let fx = q.x, fy = q.y
@@ -1361,6 +1428,7 @@ public struct Simulation {
                 } else {
                     let end = min(m.e, spec.limit)
                     while waveT >= next[idx] && next[idx] < end {
+                        if let resume = Emitter.burstResume(m, at: next[idx]) { next[idx] = resume; continue }
                         let before = bullets.count
                         let q = emitterPoint(idx)
                         fire(m, idx: idx, cx: q.x, cy: q.y, awakened: false, salt: 0)   // 耐えきる場面は、これまでどおり salt を使わない
@@ -1392,6 +1460,8 @@ public struct Simulation {
                 continue
             }
             if motion == .gone { continue }
+            // だんだん大きく・小さく(1.6.0): 行き着く大きさまで変える。0 まで小さくなったら消える(サーバーと同じ)
+            if !b.stepScale(dt: dt) { continue }
             if b.isDormant {
                 // 待機中の弾・暗転の印: 見えず、当たらない
                 bullets[w] = b; w += 1
@@ -1428,6 +1498,12 @@ public struct Simulation {
             if !b.isRing && (b.x < -cull || b.x > W + cull || b.y < -cull || b.y > H + cull) { continue }
             let dx = b.x - player.x, dy = b.y - player.y
             let d2 = dx * dx + dy * dy
+            if b.heal {
+                // 回復の弾(1.6.0): 触れたら消えて回復する。かすりには数えない
+                if d2 < b.hitDistanceSquared { takeHeal(); continue }
+                bullets[w] = b; w += 1
+                continue
+            }
             if d2 < b.hitDistanceSquared {
                 if invincible || tick < shieldUntilTick { continue }
                 lifeLeft -= 1

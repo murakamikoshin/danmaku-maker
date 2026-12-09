@@ -5,6 +5,9 @@ import DanmakuCore
 /// 発射台カード用のループプレビュー。DanmakuCore の emit をそのまま使い、ダミー自機が左右に動く
 final class PreviewEngine {
     static let height = 330.0
+    /// 見本の高さ。弾幕パック4は、画面の下の端・画面全体を使うので、ゲームと同じ 540 を見せる
+    static func height(for m: Emitter) -> Double { m.t.isPack4 ? DanmakuConfig.height : height }
+    private var fieldH = PreviewEngine.height
     private var t = 0.0
     private var next = 0.0
     private var shot = 0
@@ -37,11 +40,12 @@ final class PreviewEngine {
         if current != key {
             current = key
             t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0
+            fieldH = PreviewEngine.height(for: m)
         }
         let dt = min(0.05, last.map { now.timeIntervalSince($0) } ?? 0)
         last = now
         t += dt
-        player = Point(x: 180 + sin(t * 0.9) * 90, y: PreviewEngine.height - 40)
+        player = Point(x: 180 + sin(t * 0.9) * 90, y: fieldH - 40)
         let atBoss = boss && !m.firesFromPoint
         // ボスは、ステージで決めた動き・位置のとおりに動きながら撃つ(ゲームと同じ式)
         bossAt = look.bossPoint(t: t)
@@ -58,6 +62,8 @@ final class PreviewEngine {
         if character != nil { Emit.anchorScale = look.characterScale }
         defer { Emit.anchorScale = 1 }
         while t >= next {
+            // 撃つ・止めるのくり返し(1.6.0): 止める間は撃たない(ゲームと同じ)
+            if let resume = Emitter.burstResume(m, at: next) { next = resume; continue }
             let before = bullets.count
             // ゲームと同じ計算で、狙い方に合わせて撃つ
             Simulation.emitAimed(m, shot: shot, cx: cx, cy: cy, px: player.x, py: player.y, aimRng: &aimRng, rng: &rng, into: &bullets)
@@ -76,10 +82,11 @@ final class PreviewEngine {
                 continue
             }
             if motion == .gone { continue }   // 撃ち終わったチャージビーム
+            if !b.stepScale(dt: dt) { continue }   // だんだん小さくなって消えた弾
             // 画面の外で消える距離は、ゲームと同じ(「画面の外でも消さない」弾は、離れるまで残る)
             let cull = b.wideCull ? max(20, Emitter.wideMargin) : 20
             // 逆再生の弾は、画面の端(見本より下)から戻ってくるので、戻り着くまで消さない
-            if b.revLeft <= 0 && !b.isRing && (b.x < -cull || b.x > DanmakuConfig.width + cull || b.y < -cull || b.y > PreviewEngine.height + cull) { continue }
+            if b.revLeft <= 0 && !b.isRing && (b.x < -cull || b.x > DanmakuConfig.width + cull || b.y < -cull || b.y > fieldH + cull) { continue }
             bullets[w] = b; w += 1
         }
         bullets.removeSubrange(w...)
@@ -122,7 +129,7 @@ struct EmitterPreview: View {
         let bossImage = (own && look.customs.boss) ? CustomImageStore.load(.boss) : nil
         // 画面に映っていない見本は、計算も描画もしない(連戦で発射台が多いと、画面の外の見本まで動いて重くなっていた)
         Color.clear
-        .aspectRatio(DanmakuConfig.width / PreviewEngine.height, contentMode: .fit)
+        .aspectRatio(DanmakuConfig.width / PreviewEngine.height(for: emitter), contentMode: .fit)
         .overlay(GeometryReader { geo in
         // 60 コマまで(120Hz の画面で倍の回数を描かない)。画面から外れたカードは止める
         VisibleTimeline(interval: 1.0 / 60) { timeline in
@@ -335,7 +342,28 @@ extension GraphicsContext {
         if b.isBeam { drawBeam(b, color: color, scale: s); return }
         if b.isBlast { drawBlast(b, color: color, scale: s, time: time); return }
         let c = CGPoint(x: b.x * s, y: b.y * s)
-        if (b.isDormant && !b.dormantGlow) || b.blinkHidden { return }   // 待機中の弾・暗転の印・瞬間移動弾が飛ぶ直前は見えない
+        if b.isMark {
+            // 予告の印(パック4): 縦の帯か円を、赤い点線で(ゲームと同じ形)
+            let r = b.u1 * s
+            let rect = b.markIsCircle ? CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
+                                      : CGRect(x: c.x - r, y: 0, width: r * 2, height: DanmakuConfig.height * s)
+            let path = b.markIsCircle ? Path(ellipseIn: rect) : Path(rect)
+            let p = b.fuse > 0 ? min(1, b.age / b.fuse) : 1
+            fill(path, with: .color(.red.opacity(0.06 + 0.14 * p)))
+            stroke(path, with: .color(.red.opacity(0.45 + 0.45 * p)), style: StrokeStyle(lineWidth: 1.5 * s, dash: [6 * s, 4 * s]))
+            return
+        }
+        if (b.isDormant && !b.dormantGlow) || b.blinkHidden { return }
+        if b.heal {
+            // 回復の弾(1.6.0): 緑の玉に白い十字(ゲームでは緑に光らせる)
+            let rr = max(6, b.radius + 4) * s * sizeBoost * CGFloat(b.scale)
+            fill(Path(ellipseIn: CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)), with: .color(.green.opacity(0.85)))
+            var plus = Path()
+            plus.move(to: CGPoint(x: c.x - rr * 0.5, y: c.y)); plus.addLine(to: CGPoint(x: c.x + rr * 0.5, y: c.y))
+            plus.move(to: CGPoint(x: c.x, y: c.y - rr * 0.5)); plus.addLine(to: CGPoint(x: c.x, y: c.y + rr * 0.5))
+            stroke(plus, with: .color(.white), lineWidth: max(1, rr * 0.3))
+            return
+        }   // 待機中の弾・暗転の印・瞬間移動弾が飛ぶ直前は見えない
         if let art = BulletArt.image(look: b.look) {
             // ボス専用の弾: ドット絵を、進む向きへ回して描く(最近傍補間)
             var g = self

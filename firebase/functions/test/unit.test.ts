@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { awardsFor, bestCrownTitle, crownOfTitle, goldShipsFor, rewardShipOrder } from "../src/titles.js";
-import { beamHits, bossPoint, blastHits, monthOf, MONTH_GRACE_MS, playedMonth, recentMonth, usesMonth } from "../src/fullsim.js";
+import { beamHits, bossPoint, blastHits, burstResume, monthOf, MONTH_GRACE_MS, playedMonth, recentMonth, usesMonth } from "../src/fullsim.js";
 import { crossedMilestone, pushLang, pushText, tokyoMonth, PUSH_KINDS, OPT_IN_KINDS } from "../src/notify.js";
 import { containsNgWord } from "../src/ngwords/index.js";
 import { ID_ALPHABET, isValidShortId, newShortId, normalizeShortId } from "../src/shortId.js";
@@ -58,14 +58,17 @@ describe("validatePublish", () => {
   it("unlisted でなければ、クリア記録なしは拒否のまま", () => {
     expect(validatePublish(good({ clearReplay: undefined, unlisted: false }))).toEqual({ ok: false, error: "replay" });
   });
-  it("ボス: HP は 100〜1000 の 50 刻み", () => {
+  it("ボス: HP は 100〜1000 の 10 刻み(1.6.0 から。50 刻みでない値を使うステージは needs: 14)", () => {
     const boss = { mode: "boss", durationSec: 60, bossMove: 1 };
-    expect(validatePublish(good({ ...boss, bossHp: 400 })).ok).toBe(true);
-    expect(validatePublish(good({ ...boss, bossHp: 420 }))).toEqual({ ok: false, error: "boss-hp" });
+    const hp400 = validatePublish(good({ ...boss, bossHp: 400 }));
+    expect(hp400.ok && (hp400.stage.needs ?? 1) < 14).toBe(true);
+    const hp420 = validatePublish(good({ ...boss, bossHp: 420 }));
+    expect(hp420.ok && [hp420.stage.bossHp, hp420.stage.needs]).toEqual([420, 14]);
+    expect(validatePublish(good({ ...boss, bossHp: 425 }))).toEqual({ ok: false, error: "boss-hp" });
     expect(validatePublish(good({ ...boss, bossHp: 50 }))).toEqual({ ok: false, error: "boss-hp" });
-    // ボスの動きは 0〜6(止まる・横2種類・上下・円・8の字・ワープ)。7 以上・負・小数・文字は拒否
-    for (const mv of [3, 4, 5, 6, 7, 8, 9, 10]) expect(validatePublish(good({ ...boss, bossHp: 400, bossMove: mv })).ok).toBe(true);
-    for (const bad of [12, 13, -1, 1.5, "2"]) expect(validatePublish(good({ ...boss, bossHp: 400, bossMove: bad }))).toEqual({ ok: false, error: "boss-move" });
+    // ボスの動きは 0〜12(12 = 自機を追う、1.6.0 から)。13 以上・負・小数・文字は拒否
+    for (const mv of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) expect(validatePublish(good({ ...boss, bossHp: 400, bossMove: mv })).ok).toBe(true);
+    for (const bad of [13, 14, -1, 1.5, "2"]) expect(validatePublish(good({ ...boss, bossHp: 400, bossMove: bad }))).toEqual({ ok: false, error: "boss-move" });
   });
   it("オブジェクト以外は拒否", () => {
     expect(validatePublish(null)).toEqual({ ok: false, error: "invalid-data" });
@@ -579,16 +582,19 @@ describe("撃ち方・ボスの大きさと見た目・雑魚・パターンの�
     expect(std.ok && "bossSize" in std.stage).toBe(false);
     // キャラクターの大きさは 20〜60 だけ(図形のボスの 0〜2 や、範囲外は不正)
     for (const bad of [2, 19, 61, 44.5]) expect(validatePublish(boss({ bossLook: 5, bossMove: 0, bossSize: bad }))).toEqual({ ok: false, error: "look" });
-    expect(validatePublish(boss({ bossLook: 5, bossMove: 12 }))).toEqual({ ok: false, error: "boss-move" });
+    expect(validatePublish(boss({ bossLook: 5, bossMove: 13 }))).toEqual({ ok: false, error: "boss-move" });
     expect(validatePublish(good({ bossLook: 5 }))).toEqual({ ok: false, error: "look" });
   });
 
-  it("覚醒する段階(2か3)は、ボス戦だけ受け付ける", () => {
+  it("覚醒する段階(1〜3)は、ボス戦だけ受け付ける。第1段階からの覚醒は 1.6.0 から(needs: 14)", () => {
     const a = validatePublish(boss({ bossLook: 5, bossMove: 0, awaken: 3 }));
     expect(a.ok && a.stage.awaken).toBe(3);
+    expect(a.ok && (a.stage.needs ?? 1) < 14).toBe(true);
+    const one = validatePublish(boss({ bossLook: 5, bossMove: 0, awaken: 1 }));
+    expect(one.ok && [one.stage.awaken, one.stage.needs]).toEqual([1, 14]);
     const b = validatePublish(boss({}));
     expect(b.ok && "awaken" in b.stage).toBe(false);
-    for (const bad of [1, 4, 0, "2", 2.5]) expect(validatePublish(boss({ awaken: bad }))).toEqual({ ok: false, error: "look" });
+    for (const bad of [4, 0, "2", 2.5]) expect(validatePublish(boss({ awaken: bad }))).toEqual({ ok: false, error: "look" });
     expect(validatePublish(good({ awaken: 2 }))).toEqual({ ok: false, error: "look" });
   });
 
@@ -1491,7 +1497,7 @@ describe("1.5.1: 弾の大きさ・画面の外でも消さない・発射位置
     const same = validatePublish(boss({ bossMove: 2, pm: [2, 2, 2] }));
     expect(same.ok && ["pm" in same.stage, (same.stage.needs ?? 1) < 10]).toEqual([false, true]);
     expect(validatePublish(boss({ bossMove: 1, pm: [1, 4] })).ok).toBe(false);
-    expect(validatePublish(boss({ bossMove: 1, pm: [1, 4, 12] })).ok).toBe(false);
+    expect(validatePublish(boss({ bossMove: 1, pm: [1, 4, 13] })).ok).toBe(false);
     expect(validatePublish(good({ pm: [1, 4, 6] })).ok).toBe(false);
     const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 0, emitters: [em()], pm: [0, 5, 6] }] }));
     expect(seq.ok && [seq.stage.waves![0]!.pm, seq.stage.needs]).toEqual([[0, 5, 6], 10]);
@@ -1503,7 +1509,13 @@ describe("1.5.1: 弾の大きさ・画面の外でも消さない・発射位置
     expect(pm.ok && pm.stage.needs).toBe(13);
     const seq = validatePublish(good({ mode: "sequence", durationSec: 60, emitters: [], waves: [{ kind: "boss", durationSec: 60, bossHp: 300, bossMove: 11, emitters: [em()] }] }));
     expect(seq.ok && seq.stage.needs).toBe(13);
-    expect(validatePublish(boss({ bossMove: 12 })).ok).toBe(false);
+    expect(validatePublish(boss({ bossMove: 13 })).ok).toBe(false);
+  });
+  it("自機を追う(12)は 1.6.0 から。使うステージは needs: 14", () => {
+    const r = validatePublish(boss({ bossMove: 12 }));
+    expect(r.ok && [r.stage.bossMove, r.stage.needs]).toEqual([12, 14]);
+    const pm = validatePublish(boss({ bossMove: 1, pm: [1, 12, 4] }));
+    expect(pm.ok && pm.stage.needs).toBe(14);
   });
   it("動かない(11)のボスは、0 と同じ場所で止まる", () => {
     for (let t = 0; t < 30; t += 0.37) expect(bossPoint(11, t)).toEqual(bossPoint(0, t));
@@ -1571,5 +1583,79 @@ describe("1.5.4: 逆再生・発射台の動き・1 より遅い弾", () => {
     expect(validatePublish(good({ emitters: [em({ v: 0.05 })] }))).toEqual({ ok: false, error: "emitter-range" });
     const one = validatePublish(good({ emitters: [em({ v: 1 })] }));
     expect(one.ok && (one.stage.needs ?? 1) < 12).toBe(true);
+  });
+});
+
+describe("1.6.0: 撃つ・止める・下でもはね返る・回復の弾・大きさの変化・弾幕パック4・段階で弾を残す・会話", () => {
+  const boss = (o: object = {}) => good({ mode: "boss", durationSec: 60, bossHp: 400, bossMove: 0, emitters: [em()], ...o });
+  const needsOf = (r: ReturnType<typeof validatePublish>) => (r.ok ? r.stage.needs ?? 1 : -1);
+
+  it("撃つ・止める(bn/bo)は 2 つそろって 0.5〜30 秒・0.5 刻み。使うと needs: 14", () => {
+    const r = validatePublish(good({ emitters: [em({ bn: 1.5, bo: 2 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.bn, r.stage.emitters[0]!.bo, r.stage.needs]).toEqual([1.5, 2, 14]);
+    for (const bad of [{ bn: 1 }, { bo: 1 }, { bn: 0.3, bo: 1 }, { bn: 1, bo: 31 }, { bn: 1.2, bo: 1 }]) expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+
+  it("下でもはね返る(bb)・回復の弾(hl)は 1 だけ。使うと needs: 14", () => {
+    for (const ok of [{ bb: 1 }, { hl: 1 }]) expect(needsOf(validatePublish(good({ emitters: [em(ok)] })))).toBe(14);
+    for (const bad of [{ bb: 2 }, { hl: true }, { hl: 0.5 }]) expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+
+  it("大きさの変化(gz)は 0〜300 の 10 刻み、時間(gt)は gz があるときだけ。使うと needs: 14", () => {
+    const r = validatePublish(good({ emitters: [em({ gz: 0, gt: 3.5 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.gz, r.stage.emitters[0]!.gt, r.stage.needs]).toEqual([0, 3.5, 14]);
+    const std = validatePublish(good({ emitters: [em({ gz: 200, gt: 2 })] }));
+    expect(std.ok && "gt" in std.stage.emitters[0]!).toBe(false);   // 標準の時間(2秒)は保存しない
+    for (const bad of [{ gz: 305 }, { gz: 15 }, { gz: -10 }, { gt: 3 }, { gz: 100, gt: 11 }]) expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+
+  it("弾幕パック4のパターンを使うと needs: 14。決まった場所から撃たないパターンは位置の動き・ずれを付けない", () => {
+    for (const t of ["zoneRain", "encircle", "slideLaser", "uprising", "pinball", "wrapShot", "trailDrop", "stepShot", "pendulum", "constellation", "proximity"]) {
+      const r = validatePublish(good({ emitters: [em({ t, r: 10 })] }));
+      expect(r.ok && [r.stage.emitters[0]!.t, r.stage.needs]).toEqual([t, 14]);
+    }
+  });
+
+  it("段階で弾を残す(kb)はボスだけ。使うと needs: 14", () => {
+    const r = validatePublish(boss({ kb: true }));
+    expect(r.ok && [r.stage.kb, r.stage.needs]).toEqual([true, 14]);
+    const off = validatePublish(boss({ kb: false }));
+    expect(off.ok && ["kb" in off.stage, needsOf(off) < 14]).toEqual([false, true]);
+    expect(validatePublish(good({ kb: true })).ok).toBe(false);
+  });
+
+  it("会話はボスだけ。12 行・名前 10 文字・せりふ 60 文字まで。空のせりふは捨て、リンク・NGワードは拒否。古いアプリは会話を飛ばすだけなので needs は上げない", () => {
+    const r = validatePublish(boss({ talk: [{ w: 0, n: " 魔王 ", x: "よく来たな" }, { w: 1, x: "  " }, { w: 1, x: "負けない!" }] }));
+    expect(r.ok && r.stage.talk).toEqual([{ w: 0, n: "魔王", x: "よく来たな" }, { w: 1, x: "負けない!" }]);
+    expect(needsOf(r) < 14).toBe(true);
+    const empty = validatePublish(boss({ talk: [{ w: 0, x: "" }] }));
+    expect(empty.ok && "talk" in empty.stage).toBe(false);
+    const line = { w: 0, x: "あ" };
+    expect(validatePublish(boss({ talk: Array(13).fill(line) })).ok).toBe(false);
+    expect(validatePublish(boss({ talk: [{ w: 2, x: "あ" }] })).ok).toBe(false);
+    expect(validatePublish(boss({ talk: [{ w: 0, n: "あ".repeat(11), x: "あ" }] })).ok).toBe(false);
+    expect(validatePublish(boss({ talk: [{ w: 0, x: "あ".repeat(61) }] })).ok).toBe(false);
+    expect(validatePublish(boss({ talk: [{ w: 0, x: "1行目\n2行目\n3行目" }] })).ok).toBe(false);
+    expect(validatePublish(boss({ talk: [{ w: 0, x: "https://example.com を見て" }] }))).toEqual({ ok: false, error: "talk-link" });
+    expect(validatePublish(boss({ talk: [{ w: 0, x: "死ね" }] }))).toEqual({ ok: false, error: "talk-ng-word" });
+    expect(validatePublish(boss({ talk: [{ w: 0, n: "fuck", x: "やあ" }] }))).toEqual({ ok: false, error: "talk-ng-word" });
+    expect(validatePublish(good({ talk: [line] })).ok).toBe(false);   // 生き残りには会話を付けられない
+  });
+});
+
+describe("撃つ・止める(burstResume)", () => {
+  it("撃ち始めの時刻ちょうどでも、小数の誤差で同じ時刻を返し続けない(必ず先へ進む)", () => {
+    for (let s = 0; s <= 3.0001; s += 0.1) {
+      for (let on = 0.5; on <= 3; on += 0.5) {
+        for (let off = 0.5; off <= 3; off += 0.5) {
+          const m = { t: "ring", x: 0.5, y: 0.2, s, e: 60, i: 0.1, c: 8, v: 2, r: 0, k: 0, ph: 0, bn: on, bo: off } as never;
+          let t = s;
+          for (let n = 0; n < 400; n++) {
+            const r = burstResume(m, t);
+            if (r !== null) { expect(r).toBeGreaterThan(t); t = r; } else t += 0.1;
+          }
+        }
+      }
+    }
   });
 });

@@ -168,6 +168,7 @@ final class BattleModel: ObservableObject {
         let stage = RankedStage.stage(seed: m.seed)
         let loadout = CosmeticsStore.shared.forPlay(stage: stage, isTest: false)
         let scene = GameScene(stage: stage, loadout: loadout, effects: CosmeticsStore.shared.effectsOn)
+        scene.talkEnabled = false
         scene.invasions = RankedStage.invasions(seed: m.seed)
         if m.botMoves != nil { botSim = Simulation(stage: stage) }
         remote = nil; botDeadTick = nil; opponentAlive = true; opponentTime = 0; myTime = 0; lastSent = -100

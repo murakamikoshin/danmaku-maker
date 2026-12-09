@@ -32,7 +32,8 @@ final class BossCharacterTests: XCTestCase {
     func testAwakenOnlyForBossModesAndValidPhases() {
         XCTAssertEqual(boss(look: 5, awaken: 3).awaken, 3)
         XCTAssertEqual(boss(look: 0, awaken: 2).awaken, 2, "覚醒は図形のボスにも付けられる")
-        XCTAssertNil(boss(look: 5, awaken: 1).awaken)
+        XCTAssertEqual(boss(look: 5, awaken: 1).awaken, 1, "1.6.0 から第1段階からの覚醒も選べる")
+        XCTAssertNil(boss(look: 5, awaken: 0).awaken)
         XCTAssertNil(boss(look: 5, awaken: 4).awaken)
         XCTAssertNil(Stage(name: "s", mode: .survive, durationSec: 20, emitters: [], awaken: 3).sanitized().awaken)
         let w = Wave(kind: .boss, durationSec: 60, bossHp: 200, bossMove: 1, emitters: [], bossLook: 5, awaken: 2).sanitized()

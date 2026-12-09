@@ -3,11 +3,11 @@ import XCTest
 
 /// 1.5.6: ボスの「動かない」(キャラクターのボスが、その場でゆれていた)
 final class Release156Tests: XCTestCase {
-    func testContentLevel() { XCTAssertEqual(DanmakuConfig.contentLevel, 13) }
+    func testContentLevel() { XCTAssertGreaterThanOrEqual(DanmakuConfig.contentLevel, 13) }   // いまの値は Release160Tests
 
     func testStillMoveExists() {
         XCTAssertEqual(Simulation.stillMove, 11)
-        XCTAssertEqual(Simulation.bossMoveCount, 12)
+        XCTAssertGreaterThanOrEqual(Simulation.bossMoveCount, 12)   // 1.6.0 で「自機を追う」(12)が増えた
     }
 
     func testStillShapeBossMatchesMoveZero() {

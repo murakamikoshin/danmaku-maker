@@ -154,6 +154,10 @@ struct DraftWave: Codable, Equatable, Identifiable {
     var pm: [Int]?
     /// 耐久の段階(1.5.2)の秒数(段階1から。0 はふつう)。nil は全部ふつう
     var pd: [Int]?
+    /// 段階が変わっても、弾を消さない(1.6.0。ボスの場面だけ)
+    var kb: Bool?
+    /// ボスが出る前の会話(1.6.0。ボスの場面だけ)
+    var talk: [TalkLine]?
     var emitters: [Emitter]
 
     init(kind: WaveKind) {
@@ -179,6 +183,8 @@ struct DraftWave: Codable, Equatable, Identifiable {
         w.oneUp = kind == .boss ? oneUp : nil
         w.pm = kind == .boss ? EditorPhaseMoves.fixed(pm, base: bossMove) : nil
         w.pd = kind == .boss ? pd : nil
+        w.kb = kind == .boss && kb == true ? true : nil
+        w.talk = kind == .boss ? talk : nil
         return w
     }
 
@@ -273,12 +279,16 @@ struct Draft: Codable, Equatable {
     var pm: [Int]?
     /// 耐久の段階(1.5.2)の秒数(段階1から。0 はふつう)。nil は全部ふつう
     var pd: [Int]?
+    /// 段階が変わっても、弾を消さない(1.6.0。ボス戦・ダメージ勝負)
+    var kb: Bool?
+    /// ボスが出る前の会話(1.6.0。ボス戦・ダメージ勝負)
+    var talk: [TalkLine]?
 
     init() {}
 
     /// 前のバージョンで保存した下書き(耐久の項目がない)も読めるようにする
     init(from decoder: Decoder) throws {
-        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd }
+        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk }
         let c = try decoder.container(keyedBy: K.self)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         authorName = try c.decodeIfPresent(String.self, forKey: .authorName) ?? ""
@@ -322,6 +332,8 @@ struct Draft: Codable, Equatable {
         noCutIn = try? c.decodeIfPresent(Bool.self, forKey: .noCutIn)
         pm = try? c.decodeIfPresent([Int].self, forKey: .pm)
         pd = try? c.decodeIfPresent([Int].self, forKey: .pd)
+        kb = try? c.decodeIfPresent(Bool.self, forKey: .kb)
+        talk = try? c.decodeIfPresent([TalkLine].self, forKey: .talk)
     }
 
     /// ボスの段階の数を変える。覚醒の段階と、発射台の撃つ段階も、新しい数に収める(段階を減らしたとき、気づかないうちに覚醒が消えないように)
@@ -360,6 +372,8 @@ struct Draft: Codable, Equatable {
         st.noCutIn = ((mode == .boss || mode == .damage) && noCutIn == true) ? true : nil
         st.pm = (mode == .boss || mode == .damage) ? EditorPhaseMoves.fixed(pm, base: bossMove) : nil
         st.pd = mode == .boss ? pd : nil
+        st.kb = ((mode == .boss || mode == .damage) && kb == true) ? true : nil
+        st.talk = (mode == .boss || mode == .damage) ? talk : nil
         return st.sanitized()
     }
 

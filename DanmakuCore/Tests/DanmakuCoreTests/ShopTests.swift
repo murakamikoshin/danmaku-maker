@@ -63,7 +63,7 @@ final class ShopTests: XCTestCase {
         o.posts = 10
         XCTAssertTrue(o.hasUnlocked(.rainbow))
         XCTAssertFalse(Ownership(owned: Set(Product.all)).hasUnlocked(.gold), "買っても、投稿数で解放されるものは解放されない")
-        XCTAssertEqual(Product.all.count, 76)   // 発射台の動き(1.5.4)で5個。弾幕パック2で12個、ボス(堕天使・九尾の巫女・雪の女王・死神・深海の魔女・機神)で6個増えた(金魚姫で48個、竜王で49個、弾幕パック3の12個で61個)
+        XCTAssertEqual(Product.all.count, 90)   // 1.6.0 で14個。発射台の動き(1.5.4)で5個。弾幕パック2で12個、ボス(堕天使・九尾の巫女・雪の女王・死神・深海の魔女・機神)で6個増えた(金魚姫で48個、竜王で49個、弾幕パック3の12個で61個)
     }
 
     func testLifetimeGrantsPurchasableBossesButNotInviteOnly() {
@@ -125,7 +125,7 @@ final class ShopTests: XCTestCase {
 
     func testSeasonalBossStageSurvivesSanitizeAndNeedsNewApp() {
         XCTAssertEqual(BossCharacter.maxLook, 14)
-        XCTAssertEqual(DanmakuConfig.contentLevel, 13)   // 13 は 1.5.6 の「動かない」。8 は 1.4.3 の暗い色の弾。サンタ娘は 9(サーバーの needs も 9)。10 は 1.5.1、11 は 1.5.2、12 は 1.5.4 の要望の機能
+        XCTAssertEqual(DanmakuConfig.contentLevel, 14)   // 14 は 1.6.0 の要望の機能と弾幕パック4。13 は 1.5.6 の「動かない」。8 は 1.4.3 の暗い色の弾。サンタ娘は 9(サーバーの needs も 9)。10 は 1.5.1、11 は 1.5.2、12 は 1.5.4 の要望の機能
         let st = Stage(name: "x", mode: .boss, durationSec: 60, bossHp: 300, emitters: [], bossLook: 14).sanitized()
         XCTAssertEqual(st.bossLook, 14)
     }
@@ -240,8 +240,8 @@ final class ShopTests: XCTestCase {
     }
 
     func testProductIDRoundTrip() {
-        XCTAssertEqual(Product.all.count, 76)   // 発射台の動き(1.5.4)で5個(円・8の字・ジグザグ・自機を追う・全部入り)。弾幕パック3(1.4.2)で12個、クリスマス(1.5.0)で10個増えた(サンタ娘・雑魚・全部入り・自機3・テーマの部品3とセット)
-        XCTAssertEqual(Set(Product.all.map(\.id)).count, 76)
+        XCTAssertEqual(Product.all.count, 90)   // 1.6.0 で14個(弾幕パック4の11個と全部入り・ボスの動き「自機を追う」・回復の弾)。発射台の動き(1.5.4)で5個(円・8の字・ジグザグ・自機を追う・全部入り)。弾幕パック3(1.4.2)で12個、クリスマス(1.5.0)で10個増えた(サンタ娘・雑魚・全部入り・自機3・テーマの部品3とセット)
+        XCTAssertEqual(Set(Product.all.map(\.id)).count, 90)
         for p in Product.all { XCTAssertEqual(Product(id: p.id), p) }
         XCTAssertNil(Product(id: "com.koshin.danmakumaker.removeads"))
         XCTAssertNil(Product(id: "com.koshin.danmakumaker.classic.set"))

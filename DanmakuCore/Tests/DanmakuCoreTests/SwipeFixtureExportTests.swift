@@ -22,7 +22,7 @@ final class SwipeFixtureExportTests: XCTestCase {
         var prepared: [Prepared]
         var runs: [RunCase]
     }
-    struct Gen: Codable { var seed: UInt32; var hard: Int; var id: String; var stage: Stage }
+    struct Gen: Codable { var seed: UInt32; var hard: Int; var id: String; var stage: Stage; var version: Int? = nil }
     struct Out: Codable { var pool: [SwipeFeed.Entry]; var cases: [Case]; var generated: [Gen] }
 
     private func clipMoves(style: Int, count: Int, seed: Int) -> [Int] {
@@ -100,6 +100,9 @@ final class SwipeFixtureExportTests: XCTestCase {
             for k in 0..<4 {
                 let seed = UInt32(n * 1_000_003 + k * 7919 + 17) &* 2_654_435_761
                 generated.append(Gen(seed: seed, hard: hard, id: SwipeGenerator.id(seed: seed, hard: hard), stage: SwipeGenerator.stage(seed: seed, hard: hard)))
+                // 版 2(1.6.0 から。「四隅から」を弱めた)
+                generated.append(Gen(seed: seed, hard: hard, id: SwipeGenerator.id(seed: seed, hard: hard, version: 2),
+                                     stage: SwipeGenerator.stage(seed: seed, hard: hard, version: 2), version: 2))
             }
         }
         try enc.encode(Out(pool: pool, cases: cases, generated: generated)).write(to: URL(fileURLWithPath: path))

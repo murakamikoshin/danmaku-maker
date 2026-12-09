@@ -46,7 +46,7 @@ enum BattleService {
 
     /// ステージの作り方の版(サーバーの RANKED_STAGE_VERSION と同じ)。違う版どうしでは、同じ種でも別のステージになるので、
     /// 毎回サーバーに伝えて、合わなければ「アップデートが必要」で断ってもらう
-    static let stageVersion = 3
+    static let stageVersion = 4
 
     private static func call(_ name: String, _ data: [String: Any] = [:]) async throws -> [String: Any] {
         guard Backend.isAvailable else { throw Failure.unavailable }

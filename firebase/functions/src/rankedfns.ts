@@ -53,13 +53,13 @@ const RUN_KEEP_MS = 14 * 86_400_000;
 // ---- 週ごとの種 ----
 
 /** ランク戦のステージの作り方の版。2 = 自機狙いをやめて固定の向き・序盤から手ごたえ(1.3.0 のビルド87から) */
-export const RANKED_STAGE_VERSION: RankedVersion = 3;
+export const RANKED_STAGE_VERSION: RankedVersion = 4;
 /** いま受け付けている版(古いアプリも、同じ版どうしで遊べる)。種・待ち行列・ボットの記録は、版ごとに別 */
-export const RANKED_VERSIONS: readonly RankedVersion[] = [3, 2];
+export const RANKED_VERSIONS: readonly RankedVersion[] = [4, 3, 2];
 /** アプリが送った版。知らない版なら null */
 export const rankedVersionOf = (v: unknown): RankedVersion | null => RANKED_VERSIONS.find((x) => x === v) ?? null;
 /** 対戦の記録に残した版。書いていない記録は、版 2 だけだったころのもの */
-const matchVersion = (m: FirebaseFirestore.DocumentData): RankedVersion => (m.sv === 3 ? 3 : 2);
+const matchVersion = (m: FirebaseFirestore.DocumentData): RankedVersion => (m.sv === 4 ? 4 : m.sv === 3 ? 3 : 2);
 /** ボットの記録の置き場所(版 2 は、これまでと同じ名前) */
 const botDocId = (week: number, i: number, sv: RankedVersion): string => (sv === 2 ? `${week}_${i}` : `v${sv}_${week}_${i}`);
 

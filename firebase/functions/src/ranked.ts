@@ -44,13 +44,13 @@ export function rankedInvasions(seed: number): Emitter[] {
   });
 }
 
-/** ステージの作り方の版。2 = 乱入なし(1.5.2 まで)、3 = ボスの乱入あり(1.5.3 から)。サーバーは両方を計算できる */
-export type RankedVersion = 2 | 3;
-export function rankedStage(seed: number, version: RankedVersion = 3): SimStage {
+/** ステージの作り方の版。2 = 乱入なし(1.5.2 まで)、3 = ボスの乱入あり(1.5.3 から)、4 = 「四隅から」を弱めた(1.6.0 から)。サーバーは全部を計算できる */
+export type RankedVersion = 2 | 3 | 4;
+export function rankedStage(seed: number, version: RankedVersion = 4): SimStage {
   const invaded = version >= 3;
   const emitters: Emitter[] = [];
   for (let k = 0; k < RANKED_SEGMENTS; k++) {
-    const part = generateStage(rankedSegmentSeed(seed, k), rankedHard(k));
+    const part = generateStage(rankedSegmentSeed(seed, k), rankedHard(k), version >= 4 ? 2 : 1);
     const start = k * RANKED_SEGMENT_SEC;
     // 自機狙いをやめて、固定の向きに撃つ(二人とも同じ弾をよける。アプリの RankedStage と同じ)
     // 乱入の間は、ふだんの弾幕を休む
@@ -69,7 +69,7 @@ export interface RankedScore {
 }
 
 /** 操作の記録([dx, dy, ...])から結果を計算する。記録が尽きたら、その場で落ちたものとする */
-export function rankedScore(seed: number, moves: ArrayLike<number>, moveCount: number, version: RankedVersion = 3): RankedScore {
+export function rankedScore(seed: number, moves: ArrayLike<number>, moveCount: number, version: RankedVersion = 4): RankedScore {
   const sim = createSim(rankedStage(seed, version), "standard");
   const limit = (RANKED_DURATION + 3) * 120 + 144;
   while (sim.outcome === "playing" && sim.tick < limit) {

@@ -37,6 +37,19 @@ final class GameScene: SKScene {
     /// 弾幕バトルの 3・2・1 の間は、時間を進めない(SpriteView が場面の一時停止を解くことがあるので、止めるのは自分で持つ)。
     /// 止めている間の指の動きも捨てる(始まった瞬間に、ためた分だけ飛ばないように)
     var holding = false
+    /// ボスが出る前の会話(1.6.0)を出すか。対戦では出さない(相手を待たせないため)
+    var talkEnabled = true
+    /// いま出している会話(残りの行)。出している間は、ゲームの時間を止める(リプレイ・記録には影響しない)
+    private var talkLines: [TalkLine] = []
+    private var talkIndex = 0
+    private let talkNode = SKNode()
+    private let talkPanel = SKShapeNode()
+    private let talkName = SKLabelNode()
+    private let talkText = SKLabelNode()
+    private let talkHint = SKLabelNode()
+    private let talkSkip = SKLabelNode()
+    private var talkActive: Bool { talkIndex < talkLines.count }
+    private var pendingTalk: [TalkLine]?
     /// 次のステップで終える(弾幕バトルで、相手が落ちて勝ちが決まったとき)。記録はそこまで
     private var stopRequested = false
 
@@ -91,6 +104,8 @@ final class GameScene: SKScene {
     private var beamNodes: [(glow: SKShapeNode, core: SKShapeNode)] = []
     /// 爆風(隕石・地雷の爆発)の円。使い回す
     private var blastNodes: [SKShapeNode] = []
+    /// 予告の印(弾幕パック4の警報の豪雨・包囲網)。当たらない。点線の帯・円で、だんだん濃く
+    private var markNodes: [SKShapeNode] = []
     private var blastRadii: [CGFloat] = []
     private var shotNodes: [SKSpriteNode] = []
     private var markers: [SKShapeNode] = []
@@ -261,6 +276,27 @@ final class GameScene: SKScene {
             n.strokeColor = UIColor.red.withAlphaComponent(0.5 + 0.4 * p)
             n.lineWidth = 2
         }
+    }
+
+    /// 予告の印(パック4): 縦の帯か円を、赤い点線で。消える直前ほど濃く(エディタの見本と同じ形)
+    private func drawMark(_ b: Bullet, slot: Int) {
+        while markNodes.count <= slot {
+            let n = SKShapeNode()
+            n.zPosition = 3.3
+            addChild(n)
+            markNodes.append(n)
+        }
+        let n = markNodes[slot]
+        let r = CGFloat(b.u1)
+        let rect = b.markIsCircle ? CGRect(x: -r, y: -r, width: r * 2, height: r * 2) : CGRect(x: -r, y: -GameScene.H / 2, width: r * 2, height: GameScene.H)
+        let base = b.markIsCircle ? CGPath(ellipseIn: rect, transform: nil) : CGPath(rect: rect, transform: nil)
+        n.path = base.copy(dashingWithPhase: 0, lengths: [6, 4])
+        n.position = pos(b.x, b.y)
+        n.isHidden = false
+        let p = CGFloat(b.fuse > 0 ? min(1, b.age / b.fuse) : 1)
+        n.fillColor = UIColor.red.withAlphaComponent(0.06 + 0.14 * p)
+        n.strokeColor = UIColor.red.withAlphaComponent(0.45 + 0.45 * p)
+        n.lineWidth = 2
     }
 
     /// チャージビーム: ためている間は細い予告線(だんだん濃く太く)、撃っている間は太い光線と白い芯
@@ -720,6 +756,72 @@ final class GameScene: SKScene {
             centerLabel.fontColor = Palette.gold
             centerLabel.isHidden = false
         }
+        // ボスが出る前の会話(1.6.0): 会話がある場面に入ったら、時間を止めて出す
+        if talkEnabled && !isPreview && sim.isBoss {
+            let st = sim.stage
+            let lines = st.mode == .sequence ? (st.waves?.indices.contains(index) == true ? st.waves?[index].talk : nil) : st.talk
+            if let lines, !lines.isEmpty { pendingTalk = lines }   // 次の update で出す(対戦は、作ったあとで出さない設定にするため)
+        }
+    }
+
+    // MARK: 会話(1.6.0)
+
+    private func setupTalk() {
+        let W = GameScene.W
+        talkNode.zPosition = 30
+        talkNode.isHidden = true
+        talkPanel.path = CGPath(roundedRect: CGRect(x: -(W - 24) / 2, y: -44, width: W - 24, height: 88), cornerWidth: 10, cornerHeight: 10, transform: nil)
+        talkPanel.fillColor = UIColor(white: 0.04, alpha: 0.88)
+        talkPanel.lineWidth = 2
+        talkNode.addChild(talkPanel)
+        for l in [talkName, talkText, talkHint] {
+            l.horizontalAlignmentMode = .left
+            talkPanel.addChild(l)
+        }
+        talkName.verticalAlignmentMode = .top
+        talkName.position = CGPoint(x: -(W - 24) / 2 + 12, y: 38)
+        talkText.verticalAlignmentMode = .top
+        talkText.numberOfLines = 2
+        talkText.preferredMaxLayoutWidth = W - 52
+        talkText.position = CGPoint(x: -(W - 24) / 2 + 12, y: 18)
+        talkHint.horizontalAlignmentMode = .right
+        talkHint.verticalAlignmentMode = .bottom
+        talkHint.position = CGPoint(x: (W - 24) / 2 - 10, y: -40)
+        talkHint.attributedText = NSAttributedString(string: "▼", attributes: [.font: UIFont.systemFont(ofSize: 11, weight: .heavy), .foregroundColor: Palette.gold])
+        talkSkip.attributedText = NSAttributedString(string: L("play.talk.skip") + " ▶▶", attributes: [.font: UIFont.systemFont(ofSize: 13, weight: .heavy), .foregroundColor: UIColor.white])
+        talkSkip.horizontalAlignmentMode = .right
+        talkSkip.verticalAlignmentMode = .center
+        talkSkip.position = CGPoint(x: W - 14, y: GameScene.H - 70)
+        talkNode.addChild(talkSkip)
+        addChild(talkNode)
+    }
+
+    private func startTalk(_ lines: [TalkLine]) {
+        if talkNode.parent == nil { setupTalk() }
+        talkLines = lines
+        talkIndex = 0
+        showTalkLine()
+    }
+
+    private func showTalkLine() {
+        guard talkActive else { talkNode.isHidden = true; lastTime = nil; accumulator = 0; pending = .zero; return }
+        let line = talkLines[talkIndex]
+        let boss = line.w == 0
+        talkNode.isHidden = false
+        // ボスは上、自機は下に出す
+        talkPanel.position = CGPoint(x: GameScene.W / 2, y: boss ? GameScene.H - 150 : 120)
+        let color = boss ? UIColor(red: 1, green: 0.36, blue: 0.62, alpha: 1) : UIColor(red: 0.45, green: 0.85, blue: 1, alpha: 1)
+        talkPanel.strokeColor = color
+        talkName.attributedText = NSAttributedString(string: line.n ?? "", attributes: [.font: UIFont.systemFont(ofSize: 13, weight: .heavy), .foregroundColor: color])
+        talkText.attributedText = NSAttributedString(string: line.x, attributes: [.font: UIFont.systemFont(ofSize: 15, weight: .bold), .foregroundColor: UIColor.white])
+        talkText.position.y = line.n == nil ? 34 : 18
+    }
+
+    /// 会話中のタップ: 右上の「スキップ」なら全部飛ばし、ほかは次の行へ
+    private func tapTalk(at p: CGPoint) {
+        let local = convert(p, from: camera ?? self)
+        if local.x > GameScene.W - 120 && abs(local.y - talkSkip.position.y) < 28 { talkIndex = talkLines.count } else { talkIndex += 1 }
+        showTalkLine()
     }
 
     /// 被弾した場所から復活する（広告を見たあと／広告削除の購入者）
@@ -734,6 +836,7 @@ final class GameScene: SKScene {
     // MARK: 入力（画面のどこでもドラッグで相対移動）
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        if talkActive, let t = touches.first { tapTalk(at: t.location(in: camera ?? self)); return }
         if let t = touches.first { touchLast = t.location(in: camera ?? self) }
     }
 
@@ -787,7 +890,11 @@ final class GameScene: SKScene {
 
     override func update(_ currentTime: TimeInterval) {
         if isPreview && (GameScene.liveGameRunning || GameScene.activePreview !== self) { lastTime = nil; accumulator = 0; return }
-        if holding {
+        if let p = pendingTalk {
+            pendingTalk = nil
+            if talkEnabled { startTalk(p) }
+        }
+        if holding || talkActive {
             lastTime = nil; accumulator = 0; pending = .zero
             render(currentTime)
             return
@@ -854,6 +961,7 @@ final class GameScene: SKScene {
         }
         var beamCount = 0
         var blastCount = 0
+        var markCount = 0
         for i in 0..<bulletNodes.count {
             let n = bulletNodes[i]
             if i < bs.count {
@@ -870,6 +978,12 @@ final class GameScene: SKScene {
                     n.isHidden = true
                     drawBlast(b, slot: blastCount)
                     blastCount += 1
+                    continue
+                }
+                if b.isMark {
+                    n.isHidden = true
+                    drawMark(b, slot: markCount)
+                    markCount += 1
                     continue
                 }
                 if dragonActive && b.isDragon {
@@ -923,8 +1037,13 @@ final class GameScene: SKScene {
                 let shown = own.map { CGSize(width: size.width * $0, height: size.height * $0) } ?? size   // じぶんの画像の大きさ(見た目だけ)
                 if n.size != shown { n.size = shown }
                 n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14 + CGFloat(i) : 0
+                // 回復の弾(1.6.0): 緑に光らせる(ゆっくり明滅)
+                let healBlend: CGFloat = b.heal ? 0.9 : 0
+                if n.colorBlendFactor != healBlend { n.colorBlendFactor = healBlend; n.color = .green }
                 // 止まった地雷は点滅する(爆発が近いほど速く)
-                if b.mineStopped {
+                if b.heal {
+                    n.alpha = 0.75 + 0.25 * CGFloat(sin((lastTime ?? 0) * 6))
+                } else if b.mineStopped {
                     let fast = b.fuse - b.age < 0.8
                     n.alpha = sin((lastTime ?? 0) * (fast ? 40 : 14)) > 0 ? 1 : 0.35
                 } else if n.alpha != 1 { n.alpha = 1 }
@@ -935,6 +1054,7 @@ final class GameScene: SKScene {
 
         for i in beamCount..<beamNodes.count where !beamNodes[i].glow.isHidden { beamNodes[i].glow.isHidden = true }
         for i in blastCount..<blastNodes.count where !blastNodes[i].isHidden { blastNodes[i].isHidden = true }
+        for i in markCount..<markNodes.count where !markNodes[i].isHidden { markNodes[i].isHidden = true }
 
         updateDarkness(bs)
         updateWarpMarks(bs)

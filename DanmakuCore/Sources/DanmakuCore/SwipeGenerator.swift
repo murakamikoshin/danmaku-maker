@@ -10,8 +10,13 @@ public enum SwipeGenerator {
     /// 使うパターン。並びを変えると、同じ種でも別のステージになるので変えない
     public static let patterns: [Pattern] = [.ring, .spiral, .aim, .rain, .sideL, .sideR, .corner, .flower, .star, .cross, .sweep]
 
+    /// 生成のしかたの版。1 = これまで(ID は G で始まる)、2 = 「四隅から」を弱めた(1.6.0 から。ID は H で始まる)。
+    /// 版 2 の「四隅から」は、四隅それぞれの数を 1/4 にする(サーバーの cornerCount と同じ)
+    public static let currentVersion = 2
+    public static func cornerCount(_ c: Int) -> Int { max(2, (c + 3) / 4) }
+
     /// 種と難しさ（0〜999）からステージを作る
-    public static func stage(seed: UInt32, hard: Int) -> Stage {
+    public static func stage(seed: UInt32, hard: Int, version: Int = 1) -> Stage {
         let h = min(max(hard, 0), maxHard)
         var rng = Mulberry32(seed: seed)
         let count = 2 + h / 350
@@ -31,7 +36,8 @@ public enum SwipeGenerator {
             let turn = (Int(rng.next() * 8) - 4) * 45
 
             let interval = max(15, intervalBase * (1000 - h * 55 / 100) / 1000)
-            let c = countBase + h * 14 / 1000
+            let c0 = countBase + h * 14 / 1000
+            let c = version >= 2 && pattern == .corner ? cornerCount(c0) : c0
             let v = Double(speedBase + h * 8 / 1000) / 10
             let aimed: [Pattern] = [.aim, .corner]
             let r = aimed.contains(pattern) ? spread : spin
@@ -44,16 +50,16 @@ public enum SwipeGenerator {
 
     // MARK: クリップの ID（候補の一覧に入れる名前）。`G` + 種（16 進 8 桁）+ 難しさ（3 桁）
 
-    public static func id(seed: UInt32, hard: Int) -> String {
+    public static func id(seed: UInt32, hard: Int, version: Int = 1) -> String {
         let hex = String(seed, radix: 16)
-        return "G" + String(repeating: "0", count: 8 - hex.count) + hex + String(format: "%03d", min(max(hard, 0), maxHard))
+        return (version >= 2 ? "H" : "G") + String(repeating: "0", count: 8 - hex.count) + hex + String(format: "%03d", min(max(hard, 0), maxHard))
     }
 
-    public static func parse(id: String) -> (seed: UInt32, hard: Int)? {
-        guard id.count == 12, id.first == "G" else { return nil }
+    public static func parse(id: String) -> (seed: UInt32, hard: Int, version: Int)? {
+        guard id.count == 12, id.first == "G" || id.first == "H" else { return nil }
         let body = Array(id.dropFirst())
         guard let seed = UInt32(String(body[0..<8]), radix: 16), let hard = Int(String(body[8..<11])) else { return nil }
-        return (seed, hard)
+        return (seed, hard, id.first == "H" ? 2 : 1)
     }
 
     /// 生成したクリップの作者名の印（ブロックや自分のステージの除外に引っかからない）

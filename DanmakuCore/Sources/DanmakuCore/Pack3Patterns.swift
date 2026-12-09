@@ -200,5 +200,5 @@ public extension Pattern {
         }
     }
     /// 表(広告・パック2)か、パック3の初期値
-    var tableDefaults: (i: Double, c: Int, v: Double, r: Double)? { recipeDefaults ?? pack3Defaults }
+    var tableDefaults: (i: Double, c: Int, v: Double, r: Double)? { recipeDefaults ?? pack3Defaults ?? pack4Defaults }
 }

@@ -92,6 +92,7 @@ struct EmitterCard: View {
     @State private var patternOpen = false
     /// 持っていないパターンを押したときに開くショップ(開く先の商品のカード)。一覧の外のカード全体で持つ
     @State private var shopFocus: ShopFocus?
+    @EnvironmentObject private var cosmetics: CosmeticsStore
     struct ShopFocus: Identifiable { let id: String }
 
     /// 位置を選ばないパターン(画面の端や四隅などから出る)
@@ -333,6 +334,7 @@ struct EmitterCard: View {
             SliderRow(label: "editor.size", value: Binding(get: { Double(emitter.sz ?? 100) }, set: { emitter.sz = Emitter.sanitizedSize(Int($0)) }),
                       range: Double(Emitter.sizeRange.lowerBound)...Double(Emitter.sizeRange.upperBound), step: Double(Emitter.sizeStep),
                       onReset: resetter(emitter.sz != nil) { emitter.sz = nil }) { "\(Int($0))%" }
+            if advanced { newSettings }
             if advanced {
                 // 発射位置をずらす(1.5.1): 撃つたびに、ボスの位置(決めた場所)のまわりでランダムにずらす
                 SliderRow(label: "editor.jitter", value: Binding(get: { Double(emitter.jr ?? 0) }, set: { emitter.jr = Emitter.sanitizedJitter(Int($0)) }),
@@ -349,9 +351,9 @@ struct EmitterCard: View {
                     Text("editor.offscreen.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("emitter.offscreen.\(index)")
-                SliderRow(label: angleLabel, value: $emitter.r, range: -90...90, step: 1, disabled: [.rain, .heart, .lightning, .carpetBomb, .pincer, .whirlwind, .trackLaser].contains(emitter.t),
+                SliderRow(label: angleLabel, value: $emitter.r, range: -90...90, step: 1, disabled: [.rain, .heart, .lightning, .carpetBomb, .pincer, .whirlwind, .trackLaser, .encircle, .slideLaser, .uprising, .constellation].contains(emitter.t),
                           nudge: { emitter.r = min(90, max(-90, emitter.r.rounded() + Double($0))) },
-                          onReset: resetter(abs(emitter.r - defaults.r) > 0.001) { emitter.r = defaults.r }) { "\(Int($0))" + (emitter.t == .kitsuneTorii || emitter.t == .reaperDeadline ? "px" : "°") }
+                          onReset: resetter(abs(emitter.r - defaults.r) > 0.001) { emitter.r = defaults.r }) { "\(Int($0))" + (emitter.t == .kitsuneTorii || emitter.t == .reaperDeadline || emitter.t == .zoneRain ? "px" : "°") }
             }
             }   // if !isDragonMove
             }   // if !collapsed
@@ -408,6 +410,81 @@ struct EmitterCard: View {
         .accessibilityIdentifier("emitter.move.\(index)")
     }
 
+    /// 1.6.0 の設定: 撃つ・止めるのくり返し、下の端ではね返る、回復の弾(有料)、だんだん大きく・小さく(膨らむ泡を持つ人の特典)
+    @ViewBuilder private var newSettings: some View {
+        // 撃つ・止めるのくり返し
+        VStack(alignment: .leading, spacing: 2) {
+            toggleRow(icon: "playpause.fill", title: "editor.burst", isOn: Binding(get: { emitter.bn != nil }, set: { on in
+                if on { emitter.bn = 2; emitter.bo = 2 } else { emitter.bn = nil; emitter.bo = nil }
+            }))
+            if let on = emitter.bn, let off = emitter.bo {
+                SliderRow(label: "editor.burst.on", value: Binding(get: { on }, set: { v in setBurst(v, off) }), range: Emitter.burstRange, step: 0.5,
+                          nudge: { setBurst(on + Double($0) * 0.5, off) }) { String(format: "%g%@", $0, L("unit.s")) }
+                SliderRow(label: "editor.burst.off", value: Binding(get: { off }, set: { v in setBurst(on, v) }), range: Emitter.burstRange, step: 0.5,
+                          nudge: { setBurst(on, off + Double($0) * 0.5) }) { String(format: "%g%@", $0, L("unit.s")) }
+                Text("editor.burst.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityIdentifier("emitter.burst.\(index)")
+        // はね返る弾が、下の端でもはね返る
+        if Emitter.bouncePatterns.contains(emitter.t) {
+            VStack(alignment: .leading, spacing: 2) {
+                toggleRow(icon: "arrow.down.to.line", title: "editor.floorbounce", isOn: Binding(get: { emitter.bb == 1 }, set: { emitter.bb = $0 ? 1 : nil }))
+                Text("editor.floorbounce.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("emitter.floorbounce.\(index)")
+        }
+        // 回復の弾(有料。選んであれば外せる)
+        if Emitter.healPatternOK(emitter.t) {
+            let owned = cosmetics.ownership.hasHealShot
+            VStack(alignment: .leading, spacing: 2) {
+                toggleRow(icon: "cross.circle.fill", title: "editor.heal", locked: !owned && emitter.hl != 1,
+                          isOn: Binding(get: { emitter.hl == 1 }, set: { on in
+                              if on && !owned { shopFocus = ShopFocus(id: "extras"); return }
+                              emitter.hl = on ? 1 : nil
+                          }))
+                Text("editor.heal.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("emitter.heal.\(index)")
+        }
+        // だんだん大きく・小さく(膨らむ泡を持つ人の特典)
+        let growOwned = cosmetics.ownership.hasGrowSize
+        VStack(alignment: .leading, spacing: 2) {
+            toggleRow(icon: "arrow.up.left.and.arrow.down.right", title: "editor.grow", locked: !growOwned && emitter.gz == nil,
+                      isOn: Binding(get: { emitter.gz != nil }, set: { on in
+                          if on && !growOwned { shopFocus = ShopFocus(id: "patterns2"); return }
+                          emitter.gz = on ? 200 : nil
+                          if !on { emitter.gt = nil }
+                      }))
+            if let gz = emitter.gz {
+                SliderRow(label: "editor.grow.size", value: Binding(get: { Double(gz) }, set: { emitter.gz = Emitter.sanitizedGrowSize(Int($0)) }),
+                          range: Double(Emitter.growSizeRange.lowerBound)...Double(Emitter.growSizeRange.upperBound), step: 10,
+                          nudge: { emitter.gz = Emitter.sanitizedGrowSize(gz + $0 * 10) }) { $0 < 1 ? L("editor.grow.vanish") : "\(Int($0))%" }
+                SliderRow(label: "editor.grow.time", value: Binding(get: { emitter.growSeconds }, set: { emitter.gt = Emitter.sanitizedGrowTime($0) }),
+                          range: Emitter.growTimeRange, step: 0.5,
+                          nudge: { emitter.gt = Emitter.sanitizedGrowTime(emitter.growSeconds + Double($0) * 0.5) }) { String(format: "%g%@", $0, L("unit.s")) }
+            }
+            Text(growOwned ? "editor.grow.note" : "editor.grow.locked").font(.caption2).foregroundStyle(growOwned ? Color.secondary : GameStyle.yellow)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityIdentifier("emitter.grow.\(index)")
+    }
+
+    private func setBurst(_ on: Double, _ off: Double) {
+        if let b = Emitter.sanitizedBurst(on, off) { emitter.bn = b.on; emitter.bo = b.off }
+    }
+
+    /// 1行のスイッチ(アイコン・名前)。locked なら錠を出す(押すとショップ)
+    private func toggleRow(icon: String, title: LocalizedStringKey, locked: Bool = false, isOn: Binding<Bool>) -> some View {
+        HStack {
+            Image(systemName: icon).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.pinkColor)
+            Text(title).font(.system(size: 14, weight: .heavy)).foregroundStyle(GameStyle.text)
+            if locked { Image(systemName: "lock.fill").font(.system(size: 11, weight: .heavy)).foregroundStyle(GameStyle.yellow) }
+            Spacer()
+            GameToggle(isOn: isOn)
+        }
+    }
+
     /// 撃つ場所を選ぶ。「好きな場所」にしたとき、場所がボスのすぐ近く(初期値のまま)なら、少し離して変わったことが分かるようにする
     private func choosePoint(_ p: Int) {
         emitter.p = p
@@ -428,6 +505,12 @@ struct EmitterCard: View {
     private var angleLabel: LocalizedStringKey {
         switch emitter.t {
         case .ring, .spiral: return "angle.rotate"
+        // 弾幕パック4(1.6.0)
+        case .zoneRain: return "angle.band"
+        case .pendulum: return "angle.swing"
+        case .pinball, .trailDrop, .proximity: return "angle.spread"
+        case .wrapShot, .stepShot: return "angle.rotate"
+        case .encircle, .slideLaser, .uprising, .constellation: return "angle.none"
         case .radialLaser, .implode: return "angle.rotate"
         case .dashShot, .bounceBall, .needle, .blinkShot: return "angle.spread"
         case .lightning, .carpetBomb, .pincer, .whirlwind, .trackLaser: return "angle.none"

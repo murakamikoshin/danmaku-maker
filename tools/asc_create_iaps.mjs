@@ -142,6 +142,33 @@ products.push(
   { id: 'movepack', yen: 300, ref: 'Emitter Moves Pack', ja: ['発射台の動き(全部入り)', '円・8の字・ジグザグ・自機を追うの4つが使えます。'], en: ['Emitter Moves Pack', 'Unlocks Circle, Figure 8, Zigzag and Chase.'], notes: moveNotes },
 );
 
+// 弾幕パック4(2026-12-09 追加。1.6.0): バラ11個と全部入り。ショップの「弾幕パック4」のカードで買える
+const pattern4Notes = patternNotes.replace('scroll to "Bullet patterns"', 'scroll to "Bullet patterns 4"');
+for (const [id, en, ja, jaDesc, enDesc, yen] of [
+  ['pattern.zoneRain', 'Alert Downpour', '警報の豪雨', '予告の帯に、弾が一気に降る弾幕です。', 'Rain pours into a warning band.', 300],
+  ['pattern.encircle', 'Encirclement', '包囲網', '予告の円から、弾が閉じてくる弾幕です。', 'Bullets close in from a warning circle.', 300],
+  ['pattern.slideLaser', 'Sliding Laser', 'スライドレーザー', '縦の光線が横へすべる弾幕です。', 'A vertical beam that slides sideways.', 300],
+  ['pattern.uprising', 'Uprising', '突き上げ', '画面の下から弾が上がる弾幕です。', 'Bullets rise from the bottom.', 100],
+  ['pattern.pinball', 'Pinball', 'ピンボール', '四方の壁で3回はね返る弾幕です。', 'Bullets bounce off all four walls.', 100],
+  ['pattern.wrapShot', 'Loop Shot', 'ループ弾', '画面の端を越えて反対から出る弾幕です。', 'Bullets wrap around the screen sides.', 100],
+  ['pattern.trailDrop', 'Parting Gift', '置き土産', '通った跡に弾を残す弾幕です。', 'Bullets leave a lingering trail.', 100],
+  ['pattern.stepShot', 'Step Shot', 'ステップ弾', '進んでは止まる弾幕です。', 'Bullets that move in steps.', 100],
+  ['pattern.pendulum', 'Pendulum', '振り子', '大きく左右に揺れる弾幕です。', 'Bullets that swing left and right.', 100],
+  ['pattern.constellation', 'Constellation', '星座', 'あちこちの星が一斉に飛ぶ弾幕です。', 'Stars appear, then fly at you at once.', 100],
+  ['pattern.proximity', 'Proximity Fuse', '近接信管', '近づくと弾の輪にはじける弾幕です。', 'Bullets burst into a ring when close.', 100],
+]) {
+  products.push({ id, yen, ref: `${en} Pattern`, ja: [`${ja}の弾幕`, jaDesc], en: [`${en} Pattern`, enDesc], notes: pattern4Notes });
+}
+products.push({ id: 'patternpack4', yen: 600, ref: 'Pattern Pack 4', ja: ['弾幕パック4(全部入り)', '弾幕パック4の11種類が、すべて使えるようになります。'], en: ['Patterns Pack 4', 'Unlocks all 11 patterns in Pack 4.'], notes: pattern4Notes });
+// ステージ作りの追加機能(2026-12-09 追加。1.6.0): ボスの動き「自機を追う」と、回復の弾
+const extraNotes = (what) => `This is a one-time (non-consumable) purchase. To test: open the Shop tab (bottom of the screen), open the "Patterns" tab at the top and scroll to "Stage-making extras". After purchase, ${what} Anyone can play stages that use it without buying. Use "Restore Purchases" in the Shop to restore it. No account is required.`;
+products.push(
+  { id: 'bossmove.chase', yen: 100, ref: 'Boss Move Chase', ja: ['ボスの動き「自機を追う」', 'ボスが自機を左右に追いかけるようになります。'], en: ['Boss Move: Chase', 'Makes the boss follow your ship sideways.'],
+    notes: extraNotes('open the stage editor (Create), choose Boss mode, and select "Chase" under "Boss movement".') },
+  { id: 'healshot', yen: 100, ref: 'Healing Bullets', ja: ['回復の弾', '触れるとライフが回復する緑の弾を置けます。'], en: ['Healing Bullets', 'Green bullets that restore a life when touched.'],
+    notes: extraNotes('open the stage editor (Create), tap "Advanced", and turn on "Healing bullets" in an emitter card.') },
+);
+
 const NOTES = 'This is a one-time (non-consumable) purchase. To test: tap the palette icon at the top left of the home screen to open "Customize & Shop", then buy this item. It becomes available to use right away. Use "Restore Purchases" at the bottom of the same screen to restore it. No account is required.';
 
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');

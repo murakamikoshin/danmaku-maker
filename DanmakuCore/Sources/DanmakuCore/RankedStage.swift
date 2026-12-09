@@ -68,7 +68,8 @@ public enum RankedStage {
     public static func stage(seed: UInt32) -> Stage {
         var emitters: [Emitter] = []
         for k in 0..<segments {
-            let part = SwipeGenerator.stage(seed: segmentSeed(seed, k), hard: hard(segment: k))
+            // 版 4(1.6.0 から): 「四隅から」を弱めた生成を使う(サーバーの rankedStage の版 4 と同じ)
+            let part = SwipeGenerator.stage(seed: segmentSeed(seed, k), hard: hard(segment: k), version: 2)
             let start = Double(k * segmentSeconds)
             for var e in part.emitters {
                 e.s += start

@@ -34,7 +34,7 @@ final class SwipeMismatchReplayTests: XCTestCase {
             let go = Replay(encoded: (f["go"] as! [String: Any])["stringValue"] as! String)!.moves
             let mv = Replay(encoded: (f["moves"] as! [String: Any])["stringValue"] as! String)!.moves
             let g = SwipeGenerator.parse(id: id)!
-            let stage = SwipeGenerator.stage(seed: g.seed, hard: g.hard)
+            let stage = SwipeGenerator.stage(seed: g.seed, hard: g.hard, version: g.version)
             do {
                 var sc3 = scoring
                 var p3 = SwipeClipPlayer(stage: stage, at: SwipeGenerator.clipAt, scoring: &sc3)

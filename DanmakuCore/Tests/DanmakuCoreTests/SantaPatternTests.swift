@@ -21,10 +21,11 @@ final class SantaPatternTests: XCTestCase {
 
     func testPatternsAreLastInTheList() {
         // 技の並び順の番号は、ステージのシードの計算に入っている。途中に足すと、後ろの技を使う既存のステージの弾の出方が変わる(1.5.0 の作業中に実際に起きた)。
-        // ノエルの技は、いちばん後ろの5つ。その直前は、弾幕パック3の最後(blinkShot)
+        // いちばん後ろは弾幕パック4の11個(1.6.0)。その前がノエルの技の5つ、さらにその前が弾幕パック3の最後(blinkShot)
         let all = DanmakuCore.Pattern.allCases
-        XCTAssertEqual(Array(all.suffix(5)), [.santaGift, .santaBell, .santaCane, .santaTree, .santaDelivery])
-        XCTAssertEqual(all[all.count - 6], .blinkShot)
+        XCTAssertEqual(Array(all.suffix(11)), DanmakuCore.Pattern.pack4)
+        XCTAssertEqual(Array(all.dropLast(11).suffix(5)), [.santaGift, .santaBell, .santaCane, .santaTree, .santaDelivery])
+        XCTAssertEqual(all[all.count - 17], .blinkShot)
         XCTAssertEqual(DanmakuCore.Pattern.santa, [.santaGift, .santaBell, .santaCane, .santaTree, .santaDelivery])
         XCTAssertEqual(DanmakuCore.Pattern.moves(of: .santa).count, 5)
     }
