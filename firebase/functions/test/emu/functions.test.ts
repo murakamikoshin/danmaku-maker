@@ -726,6 +726,6 @@ describe("不正対策(出し直し・限定公開の本数・利用停止・急
     expect(await callErr("toggleLike", { stageId: id })).toMatch(/banned/);
     expect(await callErr("reportStage", { stageId: id, reason: "other" })).toMatch(/banned/);
     expect(await callErr("postComment", { stageId: id, text: "すごい", handle: { a: 0, n: 0 } })).toMatch(/banned/);
-    expect(await callErr("rankedJoinQueue", {})).toMatch(/banned/);
+    expect(await callErr("rankedJoinQueue", { sv: 4 })).toMatch(/banned/);   // 版を送らないと、利用停止より先に「アップデートが必要」になる
   });
 });
