@@ -163,9 +163,22 @@ final class Release160Tests: XCTestCase {
         XCTAssertEqual(Product.pattern(.pinball).yen, 100)
         XCTAssertEqual(Product.bossChase.yen, 100)
         XCTAssertEqual(Product.healShot.yen, 100)
-        for p in [Product.patternPack4, .bossChase, .healShot] { XCTAssertEqual(Product(id: p.id), p) }
+        XCTAssertEqual(Product.bossTalk.yen, 500)
+        XCTAssertEqual(Product.bossTalk.id, "com.koshin.danmakumaker.bosstalk")
+        for p in [Product.patternPack4, .bossChase, .healShot, .bossTalk] { XCTAssertEqual(Product(id: p.id), p) }
         XCTAssertTrue(Ownership(owned: [.patternPack4]).has(.encircle))
         XCTAssertFalse(Ownership(owned: [.patternPack3]).has(.encircle))
+    }
+
+    func testBossTalkIsPaid() {
+        // ボス前の会話は 500円。買った人と永久買い切りパックの人だけが、ステージ作りで足せる
+        XCTAssertFalse(Ownership(owned: []).hasBossTalk)
+        XCTAssertTrue(Ownership(owned: []).canBuy(.bossTalk))
+        XCTAssertTrue(Ownership(owned: [.bossTalk]).hasBossTalk)
+        XCTAssertFalse(Ownership(owned: [.bossTalk]).canBuy(.bossTalk))
+        XCTAssertTrue(Ownership(owned: [.lifetime]).hasBossTalk)
+        // ほかの追加機能を買っても、会話は付かない
+        XCTAssertFalse(Ownership(owned: [.bossChase, .healShot, .patternPack4]).hasBossTalk)
     }
 
     func testPack4NamesDoNotOverlap() {

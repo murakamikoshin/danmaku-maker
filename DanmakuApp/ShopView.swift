@@ -30,13 +30,14 @@ struct ShopView: View {
 
     /// ショップの区切り。上のタブで切り替える
     enum ShopTab: Hashable {
-        case deals, patterns, shots, looks, bosses
+        case deals, patterns, shots, looks, bosses, other
 
         /// 起動引数 -shop-focus で動かす先(画面確認用)が、どのタブにあるか
         static func containing(_ id: String) -> ShopTab? {
             switch id {
             case "lifetime", "daily": return .deals
-            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves", "extras": return .patterns
+            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves": return .patterns
+            case "extras": return .other
             case "shots": return .shots
             case "customimages", "ships": return .looks
             case _ where id.hasPrefix("theme."): return .looks
@@ -114,6 +115,7 @@ struct ShopView: View {
     private var tabItems: [(ShopTab, LocalizedStringKey)] {
         var items: [(ShopTab, LocalizedStringKey)] = [(.deals, "shop.tab.deals"), (.patterns, "shop.tab.patterns"), (.shots, "shop.tab.shots"), (.looks, "shop.tab.looks")]
         if BossCharacter.editorEnabled { items.append((.bosses, "shop.tab.bosses")) }
+        items.append((.other, "shop.tab.other"))
         return items
     }
 
@@ -171,7 +173,6 @@ struct ShopView: View {
                         packTitle: "shop.pattern3.pack").id("patterns3")
             PatternShop(patterns: Pattern.pack4, pack: .patternPack4, title: "shop.pattern4.title", footer: "shop.pattern4.footer",
                         packTitle: "shop.pattern4.pack").id("patterns4")
-            ExtraShop().id("extras")
             MoveShop().id("moves")
             MakerCard().id("maker")
         case .shots:
@@ -192,6 +193,9 @@ struct ShopView: View {
             // 期間限定のテーマは、販売中か、部品をどれか持っている人にだけ
             ForEach(Theme.paid.filter { t in t.onShelf(seasons.open) || ThemePart.allCases.contains { cosmetics.ownership.has($0, of: t) } }, id: \.self) { ThemeCard(theme: $0, onSale: $0.onShelf(seasons.open)).id("theme.\($0.rawValue)") }
             ThemeCard(theme: .classic)
+        case .other:
+            // ほかのタブに当てはまらないもの: ステージ作りの追加機能(ボスの動き「自機を追う」・回復の弾・ボス前の会話)
+            ExtraShop().id("extras")
         }
     }
 }
@@ -896,7 +900,7 @@ private struct PatternShop: View {
     }
 }
 
-/// ステージ作りの追加機能(1.6.0): ボスの動き「自機を追う」と、回復の弾。どちらも1つずつ。
+/// ステージ作りの追加機能(1.6.0): ボスの動き「自機を追う」・回復の弾・ボス前の会話。どれも1つずつ。
 /// 見本は、ゲームと同じ計算(ボスの動きの見本・発射台の見本)で動かす
 private struct ExtraShop: View {
     var body: some View {
@@ -908,6 +912,9 @@ private struct ExtraShop: View {
                     }
                     ExtraTile(product: .healShot, name: "shop.extra.heal", desc: "shop.extra.heal.desc") {
                         EmitterPreview(emitter: ExtraShop.healDemo, isBoss: false, look: PreviewLook())
+                    }
+                    ExtraTile(product: .bossTalk, name: "shop.extra.talk", desc: "shop.extra.talk.desc") {
+                        TalkDemo()
                     }
                 }
                 .padding(.horizontal, 2).padding(.vertical, 2)
@@ -948,6 +955,47 @@ private struct ExtraTile<Demo: View>: View {
         .frame(width: 200)
         .background(GameStyle.panel, in: PixelRect(cornerRadius: 18))
         .overlay(PixelRect(cornerRadius: 18).stroke(GameStyle.edge, lineWidth: 1.5))
+    }
+}
+
+/// ボス前の会話の見本。ゲームの会話(GameScene の会話の枠)と同じ位置・色・文字の大きさで、ボスと自機が交互に話す
+private struct TalkDemo: View {
+    private static let lines: [TalkLine] = [
+        TalkLine(w: 0, n: L("shop.extra.talk.demo.boss"), x: L("shop.extra.talk.demo.1")),
+        TalkLine(w: 1, n: L("shop.extra.talk.demo.player"), x: L("shop.extra.talk.demo.2")),
+        TalkLine(w: 0, n: L("shop.extra.talk.demo.boss"), x: L("shop.extra.talk.demo.3")),
+    ]
+
+    var body: some View {
+        VisibleTimeline(interval: 0.5) { tl in
+            Canvas { ctx, size in
+                let W = DanmakuConfig.width, H = DanmakuConfig.height
+                let s = size.width / W
+                let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
+                let line = Self.lines[Int(t / 2.2) % Self.lines.count]
+                let boss = line.w == 0
+                // ボス(上)・自機(下)の目印
+                let side = EnemyArt.bossPoints(size: 1) * s
+                ctx.fill(GameBossShape().path(in: CGRect(x: W / 2 * s - side / 2, y: H * 0.18 * s - side / 2, width: side, height: side)),
+                         with: .color(GameStyle.pinkColor.opacity(0.5)), style: FillStyle(eoFill: true))
+                ctx.draw(Image(uiImage: SpriteFactory.shipImage(.classic)), in: CGRect(x: W / 2 * s - 10 * s, y: (H - 60) * s, width: 20 * s, height: 24 * s))
+                // 会話の枠: ゲームと同じく、ボスは上から 150、自機は下から 120 の位置が枠の中心。幅は画面 - 24、高さ 88
+                let cy = boss ? 150.0 : H - 120
+                let rect = CGRect(x: 12 * s, y: (cy - 44) * s, width: (W - 24) * s, height: 88 * s)
+                let color = boss ? Color(red: 1, green: 0.36, blue: 0.62) : Color(red: 0.45, green: 0.85, blue: 1)
+                let path = RoundedRectangle(cornerRadius: 10 * s).path(in: rect)
+                ctx.fill(path, with: .color(Color(white: 0.04, opacity: 0.88)))
+                ctx.stroke(path, with: .color(color), lineWidth: 2 * s)
+                let left = rect.minX + 12 * s
+                if let n = line.n {
+                    ctx.draw(Text(n).font(.system(size: 13 * s, weight: .heavy)).foregroundColor(color), at: CGPoint(x: left, y: (cy - 38) * s), anchor: .topLeading)
+                }
+                let textY = cy - (line.n == nil ? 34 : 18)
+                ctx.draw(Text(line.x).font(.system(size: 15 * s, weight: .bold)).foregroundColor(.white), in: CGRect(x: left, y: textY * s, width: (W - 52) * s, height: 44 * s))
+                ctx.draw(Text("▼").font(.system(size: 11 * s, weight: .heavy)).foregroundColor(Color(Palette.gold)), at: CGPoint(x: rect.maxX - 10 * s, y: rect.maxY - 4 * s), anchor: .bottomTrailing)
+            }
+        }
+        .aspectRatio(DanmakuConfig.width / DanmakuConfig.height, contentMode: .fit)
     }
 }
 

@@ -330,6 +330,36 @@ TEXT = {
         'Сделайте пули излучателя зелёными: касание восстанавливает 1 жизнь/HP.',
         '可把发射台的弹改为绿色回复弹,碰到回复 1 点生命/HP。',
         '可把發射台的彈改為綠色回復彈,碰到回復 1 點生命/HP。'],
+    # ---- ボス前の会話(有料 500円)と、ショップの「その他」タブ ----
+    'shop.tab.other': ['Sonstiges', 'Other', 'Otros', 'Autres', 'その他', '기타', 'Outros', 'Прочее', '其他', '其他'],
+    'shop.extra.talk': ['Dialog vor dem Boss', 'Talk before the boss', 'Diálogo antes del jefe', 'Dialogue avant le boss', 'ボス前の会話', '보스 전 대화', 'Diálogo antes do chefe', 'Диалог перед боссом', 'Boss 前的对话', 'Boss 前的對話'],
+    'shop.extra.talk.desc': [
+        'Lass Boss und Schiff vor dem Kampf reden (bis 12 Zeilen). Gib deinen Figuren Persönlichkeit.',
+        'Let the boss and your ship talk before the fight (up to 12 lines). Give your characters personality.',
+        'Haz que el jefe y tu nave hablen antes del combate (hasta 12 líneas). Da personalidad a tus personajes.',
+        'Fais parler le boss et ton vaisseau avant le combat (12 lignes max). Donne du caractère à tes personnages.',
+        'ボスが出る前に、ボスと自機の会話を入れられます(12行まで)。キャラの個性を出せます。',
+        '보스가 나오기 전에 보스와 자기의 대화를 넣을 수 있습니다(12줄까지). 캐릭터의 개성을 살릴 수 있습니다.',
+        'Faça o chefe e sua nave conversarem antes da luta (até 12 falas). Dê personalidade aos personagens.',
+        'Пусть босс и корабль поговорят перед боем (до 12 строк). Придайте персонажам характер.',
+        '可在 Boss 出现前加入 Boss 与自机的对话(最多 12 句),展现角色个性。',
+        '可在 Boss 出現前加入 Boss 與自機的對話(最多 12 句),展現角色個性。'],
+    'shop.extra.talk.demo.boss': ['Hexe', 'Witch', 'Bruja', 'Sorcière', '魔女', '마녀', 'Bruxa', 'Ведьма', '魔女', '魔女'],
+    'shop.extra.talk.demo.player': ['Ich', 'Me', 'Yo', 'Moi', '自機', '자기', 'Eu', 'Я', '自机', '自機'],
+    'shop.extra.talk.demo.1': ['Du bist also bis hierher gekommen.', 'So, you made it this far.', 'Así que llegaste hasta aquí.', 'Alors, tu es arrivé jusqu’ici.', 'ここまで来るとはね。', '여기까지 오다니.', 'Então você chegou até aqui.', 'Значит, ты дошёл досюда.', '居然能走到这里。', '居然能走到這裡。'],
+    'shop.extra.talk.demo.2': ['Deine Kugeln treffen mich nicht!', 'Your bullets won’t hit me!', '¡Tus balas no me darán!', 'Tes balles ne me toucheront pas !', 'その弾幕、全部よけてみせる！', '그 탄막, 전부 피해 주지!', 'Suas balas não vão me acertar!', 'Твои пули меня не заденут!', '你的弹幕我全都躲得开！', '你的彈幕我全都躲得開！'],
+    'shop.extra.talk.demo.3': ['Dann zeig es mir!', 'Then show me!', '¡Entonces demuéstralo!', 'Alors montre-moi !', 'なら、見せてもらおうか！', '그럼 보여 줘 봐!', 'Então me mostre!', 'Тогда покажи!', '那就让我见识一下吧！', '那就讓我見識一下吧！'],
+    'editor.talk.locked': [
+        'Zeilen hinzufügen erfordert „Dialog vor dem Boss“ im Shop (Tab „Sonstiges“). Stages mit Dialog kann jeder spielen.',
+        'Adding lines needs “Talk before the boss” from the Shop (Other tab). Anyone can play stages with talk.',
+        'Para añadir líneas necesitas «Diálogo antes del jefe» de la tienda (pestaña Otros). Cualquiera puede jugar fases con diálogo.',
+        'Ajouter des lignes nécessite « Dialogue avant le boss » dans la boutique (onglet Autres). Tout le monde peut jouer aux niveaux avec dialogue.',
+        'せりふを足すには、ショップの「その他」にある「ボス前の会話」が必要です。会話のあるステージは、誰でも遊べます。',
+        '대사를 추가하려면 상점 「기타」의 「보스 전 대화」가 필요합니다. 대화가 있는 스테이지는 누구나 플레이할 수 있습니다.',
+        'Para adicionar falas, é preciso “Diálogo antes do chefe” na loja (aba Outros). Qualquer um joga fases com diálogo.',
+        'Чтобы добавлять реплики, нужен «Диалог перед боссом» из магазина (вкладка «Прочее»). Уровни с диалогом может пройти любой.',
+        '添加台词需要商店「其他」中的「Boss 前的对话」。有对话的关卡任何人都能玩。',
+        '新增台詞需要商店「其他」中的「Boss 前的對話」。有對話的關卡任何人都能玩。'],
 }
 d = json.loads(P.read_text(encoding='utf-8'))
 for key, vals in TEXT.items():

@@ -160,13 +160,16 @@ for (const [id, en, ja, jaDesc, enDesc, yen] of [
   products.push({ id, yen, ref: `${en} Pattern`, ja: [`${ja}の弾幕`, jaDesc], en: [`${en} Pattern`, enDesc], notes: pattern4Notes });
 }
 products.push({ id: 'patternpack4', yen: 600, ref: 'Pattern Pack 4', ja: ['弾幕パック4(全部入り)', '弾幕パック4の11種類が、すべて使えるようになります。'], en: ['Patterns Pack 4', 'Unlocks all 11 patterns in Pack 4.'], notes: pattern4Notes });
-// ステージ作りの追加機能(2026-12-09 追加。1.6.0): ボスの動き「自機を追う」と、回復の弾
-const extraNotes = (what) => `This is a one-time (non-consumable) purchase. To test: open the Shop tab (bottom of the screen), open the "Patterns" tab at the top and scroll to "Stage-making extras". After purchase, ${what} Anyone can play stages that use it without buying. Use "Restore Purchases" in the Shop to restore it. No account is required.`;
+// ステージ作りの追加機能(2026-12-09 追加。1.6.0): ボスの動き「自機を追う」・回復の弾・ボス前の会話(ショップの「その他」タブ)
+const extraNotes = (what) => `This is a one-time (non-consumable) purchase. To test: open the Shop tab (bottom of the screen), open the "Other" tab at the top ("Stage-making extras"). After purchase, ${what} Anyone can play stages that use it without buying. Use "Restore Purchases" in the Shop to restore it. No account is required.`;
 products.push(
   { id: 'bossmove.chase', yen: 100, ref: 'Boss Move Chase', ja: ['ボスの動き「自機を追う」', 'ボスが自機を左右に追いかけるようになります。'], en: ['Boss Move: Chase', 'Makes the boss follow your ship sideways.'],
     notes: extraNotes('open the stage editor (Create), choose Boss mode, and select "Chase" under "Boss movement".') },
   { id: 'healshot', yen: 100, ref: 'Healing Bullets', ja: ['回復の弾', '触れるとライフが回復する緑の弾を置けます。'], en: ['Healing Bullets', 'Green bullets that restore a life when touched.'],
     notes: extraNotes('open the stage editor (Create), tap "Advanced", and turn on "Healing bullets" in an emitter card.') },
+  // ボス前の会話(1.6.0。500円)
+  { id: 'bosstalk', yen: 500, ref: 'Boss Talk', ja: ['ボス前の会話', 'ボスが出る前に、ボスと自機の会話を入れられます。'], en: ['Boss Talk', 'Add a conversation before the boss appears.'],
+    notes: extraNotes('open the stage editor (Create), choose Boss mode, open "Talk before the boss" and tap "Add a line". The talk is shown before the boss appears when the stage is played.') },
 );
 
 const NOTES = 'This is a one-time (non-consumable) purchase. To test: tap the palette icon at the top left of the home screen to open "Customize & Shop", then buy this item. It becomes available to use right away. Use "Restore Purchases" at the bottom of the same screen to restore it. No account is required.';
