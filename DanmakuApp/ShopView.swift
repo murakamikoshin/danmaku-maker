@@ -900,7 +900,7 @@ private struct PatternShop: View {
     }
 }
 
-/// ステージ作りの追加機能(1.6.0): ボスの動き「自機を追う」・回復の弾・ボス前の会話。どれも1つずつ。
+/// ステージ作りの追加機能(1.6.0): ボスの動き「自機を追う」・回復の弾・ボス前の会話・やられる直前のせりふ。どれも1つずつ。
 /// 見本は、ゲームと同じ計算(ボスの動きの見本・発射台の見本)で動かす
 private struct ExtraShop: View {
     var body: some View {
@@ -914,7 +914,10 @@ private struct ExtraShop: View {
                         EmitterPreview(emitter: ExtraShop.healDemo, isBoss: false, look: PreviewLook())
                     }
                     ExtraTile(product: .bossTalk, name: "shop.extra.talk", desc: "shop.extra.talk.desc") {
-                        TalkDemo()
+                        TalkDemo(lines: TalkDemo.before)
+                    }
+                    ExtraTile(product: .bossLastWords, name: "shop.extra.lastwords", desc: "shop.extra.lastwords.desc") {
+                        TalkDemo(lines: TalkDemo.lastWords, explodes: true)
                     }
                 }
                 .padding(.horizontal, 2).padding(.vertical, 2)
@@ -958,27 +961,60 @@ private struct ExtraTile<Demo: View>: View {
     }
 }
 
-/// ボス前の会話の見本。ゲームの会話(GameScene の会話の枠)と同じ位置・色・文字の大きさで、ボスと自機が交互に話す
+/// ボス前の会話・やられる直前のせりふの見本。ゲームの会話(GameScene の会話の枠)と同じ位置・色・文字の大きさで話す。
+/// explodes なら、せりふのあとでボスが爆発する(ゲームの撃破の演出「爆発」の輪と同じ大きさ・色・時間)
 private struct TalkDemo: View {
-    private static let lines: [TalkLine] = [
+    var lines: [TalkLine]
+    var explodes = false
+
+    static var before: [TalkLine] { [
         TalkLine(w: 0, n: L("shop.extra.talk.demo.boss"), x: L("shop.extra.talk.demo.1")),
         TalkLine(w: 1, n: L("shop.extra.talk.demo.player"), x: L("shop.extra.talk.demo.2")),
         TalkLine(w: 0, n: L("shop.extra.talk.demo.boss"), x: L("shop.extra.talk.demo.3")),
-    ]
+    ] }
+    static var lastWords: [TalkLine] { [
+        TalkLine(w: 0, n: L("shop.extra.talk.demo.boss"), x: L("shop.extra.lastwords.demo.1")),
+        TalkLine(w: 0, n: L("shop.extra.talk.demo.boss"), x: L("shop.extra.lastwords.demo.2")),
+    ] }
+
+    private static let lineSeconds = 2.2, boomSeconds = 1.2
 
     var body: some View {
-        VisibleTimeline(interval: 0.5) { tl in
+        VisibleTimeline(interval: explodes ? 1.0 / 30.0 : 0.5) { tl in
             Canvas { ctx, size in
                 let W = DanmakuConfig.width, H = DanmakuConfig.height
                 let s = size.width / W
-                let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 600)
-                let line = Self.lines[Int(t / 2.2) % Self.lines.count]
-                let boss = line.w == 0
-                // ボス(上)・自機(下)の目印
+                let cycle = Double(lines.count) * Self.lineSeconds + (explodes ? Self.boomSeconds : 0)
+                let t = tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: cycle)
+                let talking = t < Double(lines.count) * Self.lineSeconds
                 let side = EnemyArt.bossPoints(size: 1) * s
-                ctx.fill(GameBossShape().path(in: CGRect(x: W / 2 * s - side / 2, y: H * 0.18 * s - side / 2, width: side, height: side)),
-                         with: .color(GameStyle.pinkColor.opacity(0.5)), style: FillStyle(eoFill: true))
+                let bossCenter = CGPoint(x: W / 2 * s, y: H * 0.18 * s)
+                // ボス(上)・自機(下)の目印。爆発のあいだは、ボスを消す
+                if talking {
+                    ctx.fill(GameBossShape().path(in: CGRect(x: bossCenter.x - side / 2, y: bossCenter.y - side / 2, width: side, height: side)),
+                             with: .color(GameStyle.pinkColor.opacity(0.5)), style: FillStyle(eoFill: true))
+                }
                 ctx.draw(Image(uiImage: SpriteFactory.shipImage(.classic)), in: CGRect(x: W / 2 * s - 10 * s, y: (H - 60) * s, width: 20 * s, height: 24 * s))
+                guard talking else {
+                    // 撃破の演出「爆発」: 金色の輪(半径150・太さ6・0.55秒)と、桃色の輪(半径100・太さ4・0.45秒)
+                    let e = t - Double(lines.count) * Self.lineSeconds
+                    for (r, w, d, c) in [(150.0, 6.0, 0.55, Color(UIColor(hex: 0xFFD166))), (100.0, 4.0, 0.45, Color(UIColor(hex: 0xFF6B9D)))] where e < d {
+                        // ゲームは半径4の輪を、最後に半径 r になるまで拡大する(線の太さも同じ倍率で太る)
+                        let k = e / d
+                        let scale = 1 + (r / 4 - 1) * k
+                        let rr = 4 * scale * s
+                        ctx.stroke(Path(ellipseIn: CGRect(x: bossCenter.x - rr, y: bossCenter.y - rr, width: rr * 2, height: rr * 2)),
+                                   with: .color(c.opacity(1 - k)), lineWidth: w * scale * s)
+                    }
+                    // 画面の白い光(0.35秒。最初の2割で 0.55 まで明るくなり、残りで消える)
+                    if e < 0.35 {
+                        let a = e < 0.07 ? 0.55 * e / 0.07 : 0.55 * (1 - (e - 0.07) / 0.28)
+                        ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white.opacity(a)))
+                    }
+                    return
+                }
+                let line = lines[Int(t / Self.lineSeconds) % lines.count]
+                let boss = line.w == 0
                 // 会話の枠: ゲームと同じく、ボスは上から 150、自機は下から 120 の位置が枠の中心。幅は画面 - 24、高さ 88
                 let cy = boss ? 150.0 : H - 120
                 let rect = CGRect(x: 12 * s, y: (cy - 44) * s, width: (W - 24) * s, height: 88 * s)

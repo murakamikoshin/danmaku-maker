@@ -150,6 +150,52 @@ final class Release160Tests: XCTestCase {
         XCTAssertNil(sv.sanitized().talk)   // 耐久には会話を付けない
     }
 
+    func testLastWordsOnlyWhereTheBossCanBeDefeated() {
+        // やられる直前のせりふ(dtalk): ボス戦と、連戦のボスの場面だけ。ダメージ勝負はボスを倒さないので付けない
+        let line = [TalkLine(w: 0, n: "魔王", x: "ば、ばかな…")]
+        var st = Stage(name: "d", mode: .boss, durationSec: 60, bossHp: 400, emitters: [Emitter(t: .ring)])
+        st.dtalk = line
+        XCTAssertEqual(st.sanitized().dtalk, line)
+        var dmg = Stage(name: "d", mode: .damage, durationSec: 60, bossHp: 400, emitters: [Emitter(t: .ring)])
+        dmg.dtalk = line
+        dmg.talk = line
+        XCTAssertNil(dmg.sanitized().dtalk)
+        XCTAssertEqual(dmg.sanitized().talk, line)
+        var w = Wave(kind: .boss, durationSec: 60, bossHp: 300, bossMove: 0, emitters: [Emitter(t: .ring)])
+        w.dtalk = line
+        XCTAssertEqual(w.sanitized().dtalk, line)
+        var sw = Wave(kind: .survive, durationSec: 20, emitters: [Emitter(t: .ring)])
+        sw.dtalk = line
+        XCTAssertNil(sw.sanitized().dtalk)
+        // 読み書きしても残る
+        let back = try! JSONDecoder().decode(Stage.self, from: JSONEncoder().encode(st.sanitized()))
+        XCTAssertEqual(back.dtalk, line)
+    }
+
+    func testStepOnACopyMatchesTheRealStep() {
+        // やられる直前のせりふは、写しで1歩進めて「この1歩で倒すか」を見てから止める。写しと本物で結果が同じであること
+        let st = Stage(name: "c", mode: .boss, durationSec: 60, bossHp: 100, bossMove: 0, emitters: [Emitter(t: .ring)]).sanitized()
+        var sim = Simulation(stage: st)
+        sim.invincible = true
+        var checked = false
+        while sim.outcome == .playing && sim.tick < 120 * 60 {
+            var probe = sim
+            probe.step(.zero)
+            if probe.defeats > sim.defeats {
+                sim.step(.zero)
+                XCTAssertEqual(sim.defeats, probe.defeats)
+                XCTAssertEqual(sim.tick, probe.tick)
+                XCTAssertEqual(sim.outcome, probe.outcome)
+                XCTAssertEqual(sim.bullets.count, probe.bullets.count)
+                XCTAssertEqual(sim.player.x, probe.player.x)
+                checked = true
+                break
+            }
+            sim.step(.zero)
+        }
+        XCTAssertTrue(checked, "ボスを倒せなかった")
+    }
+
     // MARK: 弾幕パック4
 
     func testPack4IsPaidAndAppendedAtTheEnd() {
@@ -179,6 +225,13 @@ final class Release160Tests: XCTestCase {
         XCTAssertTrue(Ownership(owned: [.lifetime]).hasBossTalk)
         // ほかの追加機能を買っても、会話は付かない
         XCTAssertFalse(Ownership(owned: [.bossChase, .healShot, .patternPack4]).hasBossTalk)
+        // やられる直前のせりふは別の商品(500円)。ボス前の会話を買っても付かない
+        XCTAssertEqual(Product.bossLastWords.yen, 500)
+        XCTAssertEqual(Product(id: "com.koshin.danmakumaker.bosslastwords"), .bossLastWords)
+        XCTAssertFalse(Ownership(owned: [.bossTalk]).hasBossLastWords)
+        XCTAssertTrue(Ownership(owned: [.bossLastWords]).hasBossLastWords)
+        XCTAssertFalse(Ownership(owned: [.bossLastWords]).hasBossTalk)
+        XCTAssertTrue(Ownership(owned: [.lifetime]).hasBossLastWords)
     }
 
     func testPack4NamesDoNotOverlap() {

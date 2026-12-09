@@ -78,6 +78,8 @@ public enum Product: Hashable, Sendable {
     case healShot
     /// ボス前の会話(1.6.0)。ステージ作りで会話を入れられる(会話のあるステージは、誰でも遊べる・見られる)
     case bossTalk
+    /// やられる直前のせりふ(1.6.0)。ボスの体力が0になったとき、撃破の演出の前に話させる(遊ぶ・見るのは誰でも)
+    case bossLastWords
     /// 弾幕パターン作成モード(弾の出る位置と軌道を線で描いて、自分だけの弾幕を作る)
     case patternMaker
     /// 発射台の動き(円・8の字・ジグザグ・自機を追う。1.5.4)。ステージ作りで使える(遊ぶのは誰でもできる)
@@ -111,6 +113,7 @@ public enum Product: Hashable, Sendable {
         case .bossChase: return Product.idPrefix + "bossmove.chase"
         case .healShot: return Product.idPrefix + "healshot"
         case .bossTalk: return Product.idPrefix + "bosstalk"
+        case .bossLastWords: return Product.idPrefix + "bosslastwords"
         case .patternMaker: return Product.idPrefix + "patternmaker"
         case .move(let m): return Product.idPrefix + "move." + m.productKey
         case .movePack: return Product.idPrefix + "movepack"
@@ -133,6 +136,7 @@ public enum Product: Hashable, Sendable {
         if id == Product.idPrefix + "bossmove.chase" { self = .bossChase; return }
         if id == Product.idPrefix + "healshot" { self = .healShot; return }
         if id == Product.idPrefix + "bosstalk" { self = .bossTalk; return }
+        if id == Product.idPrefix + "bosslastwords" { self = .bossLastWords; return }
         if id == Product.idPrefix + "patternmaker" { self = .patternMaker; return }
         if id == Product.idPrefix + "lifetime" { self = .lifetime; return }
         if id == Product.idPrefix + "movepack" { self = .movePack; return }
@@ -179,6 +183,7 @@ public enum Product: Hashable, Sendable {
         case .bossChase: return 100
         case .healShot: return 100
         case .bossTalk: return 500
+        case .bossLastWords: return 500
         case .patternMaker: return 1000
         case .move: return 100
         case .movePack: return 300
@@ -210,6 +215,7 @@ public enum Product: Hashable, Sendable {
         list.append(.bossChase)
         list.append(.healShot)
         list.append(.bossTalk)
+        list.append(.bossLastWords)
         list.append(.patternMaker)
         for m in EmitterMove.paid { list.append(.move(m)) }
         list.append(.movePack)
@@ -315,6 +321,8 @@ public struct Ownership: Equatable, Sendable {
     public var hasHealShot: Bool { hasLifetime || owned.contains(.healShot) }
     /// ボス前の会話を、ステージ作りで足せるか
     public var hasBossTalk: Bool { hasLifetime || owned.contains(.bossTalk) }
+    /// やられる直前のせりふを、ステージ作りで足せるか
+    public var hasBossLastWords: Bool { hasLifetime || owned.contains(.bossLastWords) }
     /// だんだん大きく・小さく(1.6.0)を使えるか: 膨らむ泡を持っている人の特典(膨らむ泡・弾幕パック2・永久買い切りパック)
     public var hasGrowSize: Bool { has(.bubble) }
 
@@ -339,6 +347,7 @@ public struct Ownership: Equatable, Sendable {
         case .bossChase: return !hasBossChase
         case .healShot: return !hasHealShot
         case .bossTalk: return !hasBossTalk
+        case .bossLastWords: return !hasBossLastWords
         case .patternMaker: return !hasPatternMaker
         case .move(let m): return !has(m)
         case .movePack: return !EmitterMove.paid.allSatisfy { has($0) }

@@ -92175,6 +92175,461 @@
           }
         }
       }
+    },
+    "editor.lastwords": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Worte des Bosses"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss’s last words"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimas palabras del jefe"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernières paroles du boss"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "やられる直前のせりふ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쓰러지기 직전 대사"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimas palavras do chefe"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние слова босса"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss 被击败前的台词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss 被擊敗前的台詞"
+          }
+        }
+      }
+    },
+    "editor.lastwords.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird angezeigt, wenn die TP des Bosses 0 erreichen – vor dem Besiegt-Effekt (Spiel pausiert). Antippen für weiter, „Überspringen“ beendet. Bis zu 12 Zeilen. Keine Links oder unangemessenen Wörter."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown when the boss’s HP hits 0, before the defeat effect (the game waits). Tap to go on; “Skip” ends it. Up to 12 lines. No links or inappropriate words."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se muestra cuando los PV del jefe llegan a 0, antes del efecto de derrota (el juego espera). Toca para seguir; «Saltar» lo termina. Hasta 12 líneas. Sin enlaces ni palabras inapropiadas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiché quand les PV du boss tombent à 0, avant l’effet de défaite (le jeu attend). Touche pour continuer ; « Passer » termine. Jusqu’à 12 lignes. Pas de liens ni de mots inappropriés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボスの体力が0になったとき、爆発などのやられる演出の前に出ます(その間ゲームは止まります)。遊ぶ人はタップで次へ、「スキップ」で飛ばせます。12行まで。リンクや不適切な言葉は使えません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보스의 체력이 0이 되면, 폭발 등 쓰러지는 연출 전에 표시됩니다(그동안 게임은 멈춥니다). 탭하면 다음으로, 「건너뛰기」로 넘길 수 있습니다. 12줄까지. 링크나 부적절한 말은 쓸 수 없습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparece quando o PV do chefe chega a 0, antes do efeito de derrota (o jogo espera). Toque para seguir; “Pular” encerra. Até 12 falas. Sem links ou palavras impróprias."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывается, когда HP босса падает до 0, перед эффектом поражения (игра ждёт). Нажмите, чтобы продолжить; «Пропустить» завершает. До 12 строк. Без ссылок и неприличных слов."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Boss 体力归零时、爆炸等被击败演出之前显示(期间游戏暂停)。点击进入下一句,「跳过」可略过。最多 12 句。不可使用链接或不当用语。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Boss 體力歸零時、爆炸等被擊敗演出之前顯示(期間遊戲暫停)。點擊進入下一句,「略過」可跳過。最多 12 句。不可使用連結或不當用語。"
+          }
+        }
+      }
+    },
+    "editor.lastwords.locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeilen hinzufügen erfordert „Letzte Worte des Bosses“ im Shop (Tab „Sonstiges“). Stages damit kann jeder spielen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding lines needs “Boss’s last words” from the Shop (Other tab). Anyone can play stages that use it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para añadir líneas necesitas «Últimas palabras del jefe» de la tienda (pestaña Otros). Cualquiera puede jugar esas fases."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter des lignes nécessite « Dernières paroles du boss » dans la boutique (onglet Autres). Tout le monde peut jouer à ces niveaux."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "せりふを足すには、ショップの「その他」にある「やられる直前のせりふ」が必要です。使ったステージは、誰でも遊べます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대사를 추가하려면 상점 「기타」의 「쓰러지기 직전 대사」가 필요합니다. 사용한 스테이지는 누구나 플레이할 수 있습니다."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para adicionar falas, é preciso “Últimas palavras do chefe” na loja (aba Outros). Qualquer um joga essas fases."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы добавлять реплики, нужны «Последние слова босса» из магазина (вкладка «Прочее»). Такие уровни может пройти любой."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加台词需要商店「其他」中的「Boss 被击败前的台词」。使用了它的关卡任何人都能玩。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新增台詞需要商店「其他」中的「Boss 被擊敗前的台詞」。使用了它的關卡任何人都能玩。"
+          }
+        }
+      }
+    },
+    "shop.extra.lastwords": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Worte des Bosses"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss’s last words"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimas palabras del jefe"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dernières paroles du boss"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "やられる直前のせりふ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "쓰러지기 직전 대사"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Últimas palavras do chefe"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Последние слова босса"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss 被击败前的台词"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss 被擊敗前的台詞"
+          }
+        }
+      }
+    },
+    "shop.extra.lastwords.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn die TP des Bosses 0 erreichen, spricht er vor der Explosion (bis 12 Zeilen)."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the boss’s HP hits 0, it speaks before the explosion (up to 12 lines)."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuando los PV del jefe llegan a 0, habla antes de la explosión (hasta 12 líneas)."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quand les PV du boss tombent à 0, il parle avant l’explosion (12 lignes max)."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボスの体力が0になったとき、爆発などの前にせりふを言わせられます(12行まで)。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보스의 체력이 0이 되면 폭발 등의 전에 대사를 말하게 할 수 있습니다(12줄까지)."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quando o PV do chefe chega a 0, ele fala antes da explosão (até 12 falas)."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Когда HP босса падает до 0, он говорит перед взрывом (до 12 строк)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss 体力归零时,可在爆炸等演出前让它说台词(最多 12 句)。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Boss 體力歸零時,可在爆炸等演出前讓它說台詞(最多 12 句)。"
+          }
+        }
+      }
+    },
+    "shop.extra.lastwords.demo.1": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unmöglich… ich verliere…?"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible… I lost…?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imposible… ¿he perdido…?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible… j’ai perdu… ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ば、ばかな…この私が…！"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마, 말도 안 돼… 이 내가…!"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossível… eu perdi…?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Невозможно… я проиграла…?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不、不可能…我居然…！"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不、不可能…我居然…！"
+          }
+        }
+      }
+    },
+    "shop.extra.lastwords.demo.2": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächstes Mal… gewinne ich…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next time… I’ll win…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La próxima vez… ganaré…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La prochaine fois… je gagnerai…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "覚えていなさい…！"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두고 보자…!"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da próxima vez… eu venço…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В следующий раз… я выиграю…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你给我记住…！"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你給我記住…！"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

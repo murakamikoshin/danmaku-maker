@@ -158,6 +158,8 @@ struct DraftWave: Codable, Equatable, Identifiable {
     var kb: Bool?
     /// ボスが出る前の会話(1.6.0。ボスの場面だけ)
     var talk: [TalkLine]?
+    /// やられる直前のせりふ(1.6.0。ボスの場面だけ)
+    var dtalk: [TalkLine]?
     var emitters: [Emitter]
 
     init(kind: WaveKind) {
@@ -185,6 +187,7 @@ struct DraftWave: Codable, Equatable, Identifiable {
         w.pd = kind == .boss ? pd : nil
         w.kb = kind == .boss && kb == true ? true : nil
         w.talk = kind == .boss ? talk : nil
+        w.dtalk = kind == .boss ? dtalk : nil
         return w
     }
 
@@ -283,12 +286,14 @@ struct Draft: Codable, Equatable {
     var kb: Bool?
     /// ボスが出る前の会話(1.6.0。ボス戦・ダメージ勝負)
     var talk: [TalkLine]?
+    /// やられる直前のせりふ(1.6.0。ボス戦だけ)
+    var dtalk: [TalkLine]?
 
     init() {}
 
     /// 前のバージョンで保存した下書き(耐久の項目がない)も読めるようにする
     init(from decoder: Decoder) throws {
-        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk }
+        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk, dtalk }
         let c = try decoder.container(keyedBy: K.self)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         authorName = try c.decodeIfPresent(String.self, forKey: .authorName) ?? ""
@@ -334,6 +339,7 @@ struct Draft: Codable, Equatable {
         pd = try? c.decodeIfPresent([Int].self, forKey: .pd)
         kb = try? c.decodeIfPresent(Bool.self, forKey: .kb)
         talk = try? c.decodeIfPresent([TalkLine].self, forKey: .talk)
+        dtalk = try? c.decodeIfPresent([TalkLine].self, forKey: .dtalk)
     }
 
     /// ボスの段階の数を変える。覚醒の段階と、発射台の撃つ段階も、新しい数に収める(段階を減らしたとき、気づかないうちに覚醒が消えないように)
@@ -374,6 +380,7 @@ struct Draft: Codable, Equatable {
         st.pd = mode == .boss ? pd : nil
         st.kb = ((mode == .boss || mode == .damage) && kb == true) ? true : nil
         st.talk = (mode == .boss || mode == .damage) ? talk : nil
+        st.dtalk = mode == .boss ? dtalk : nil
         return st.sanitized()
     }
 

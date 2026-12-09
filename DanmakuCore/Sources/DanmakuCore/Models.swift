@@ -410,6 +410,8 @@ public struct Wave: Codable, Equatable, Sendable {
     public var kb: Bool?
     /// 会話(1.6.0 から。ボスの場面が始まる前に出す。見た目だけで、計算には関わらない)。nil はなし
     public var talk: [TalkLine]?
+    /// やられる直前のせりふ(1.6.0 から。ボスの体力が0になったとき、撃破の演出の前に出す。見た目だけ)。nil はなし
+    public var dtalk: [TalkLine]?
 
     /// ボスの段階の数(1〜5)
     public var phaseCount: Int { phases ?? 3 }
@@ -603,6 +605,7 @@ public struct Wave: Codable, Equatable, Sendable {
         out.noCutIn = (isBoss && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
         out.kb = isBoss && kb == true ? true : nil
         out.talk = isBoss ? TalkLine.sanitized(talk) : nil
+        out.dtalk = isBoss ? TalkLine.sanitized(dtalk) : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out
     }
@@ -1295,6 +1298,8 @@ public struct Stage: Codable, Equatable, Sendable {
     public var kb: Bool?
     /// 会話(Wave.talk と同じ。ボス戦・ダメージ勝負だけ。連戦は場面ごと)。1.6.0 から。見た目だけ
     public var talk: [TalkLine]?
+    /// やられる直前のせりふ(Wave.dtalk と同じ。ボス戦だけ。ダメージ勝負はボスを倒さないので付けない。連戦は場面ごと)。1.6.0 から。見た目だけ
+    public var dtalk: [TalkLine]?
 
     public var lookBullets: Theme { themeBullets ?? .classic }
     public var lookBackground: Theme { themeBackground ?? .classic }
@@ -1385,7 +1390,7 @@ public struct Stage: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case name, mode, durationSec, bossHp, bossMove, emitters, formatVersion, lifeMode, lifeCount, bgm
         case themeBullets, themeBackground, themeShip, hideMarkers, waves, bossWarning, bossDefeat, bossSize, mooks, bossLook, mookLook, shot, rewardFx, awaken, previewStart, noPreview, bossX, bossY
-        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk
+        case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk, dtalk
     }
 
     public static func homeShift(_ v: Double?, _ standard: Double, _ size: Double) -> Double { ((v ?? standard) - standard) * size }
@@ -1488,6 +1493,7 @@ public struct Stage: Codable, Equatable, Sendable {
         phaseInfo = (try? d.decodeIfPresent([PhaseInfo].self, forKey: .phaseInfo)) ?? nil
         kb = (try? d.decodeIfPresent(Bool.self, forKey: .kb)) ?? nil
         talk = (try? d.decodeIfPresent([TalkLine].self, forKey: .talk)) ?? nil
+        dtalk = (try? d.decodeIfPresent([TalkLine].self, forKey: .dtalk)) ?? nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -1533,6 +1539,7 @@ public struct Stage: Codable, Equatable, Sendable {
         try c.encodeIfPresent(noPreview, forKey: .noPreview)
         try c.encodeIfPresent(kb, forKey: .kb)
         try c.encodeIfPresent(talk, forKey: .talk)
+        try c.encodeIfPresent(dtalk, forKey: .dtalk)
     }
 
     public static let durations: [Mode: [Int]] = [
@@ -1648,6 +1655,7 @@ public struct Stage: Codable, Equatable, Sendable {
         out.noCutIn = (isBossMode && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
         out.kb = isBossMode && kb == true ? true : nil
         out.talk = isBossMode ? TalkLine.sanitized(talk) : nil
+        out.dtalk = mode == .boss ? TalkLine.sanitized(dtalk) : nil
         if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
         return out
     }

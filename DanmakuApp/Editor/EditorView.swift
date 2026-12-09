@@ -410,6 +410,10 @@ private struct TimingPanel: View {
                 // 段階が変わっても弾を消さない・ボスが出る前の会話(1.6.0)
                 KeepBulletsToggle(isOn: $model.draft.kb)
                 TalkEditor(talk: $model.draft.talk)
+                // やられる直前のせりふ(1.6.0)。ダメージ勝負はボスを倒さないので、ボス戦だけ
+                if model.draft.mode == .boss {
+                    TalkEditor(talk: $model.draft.dtalk, idPrefix: "editor.lastwords", lastWords: true)
+                }
             }
         }
     }
@@ -1492,6 +1496,7 @@ private struct WaveCard: View {
                           typeStep: Double(Stage.bossHpStep)) { String(Int($0)) }
                 KeepBulletsToggle(isOn: Binding(get: { wave.kb }, set: { model.draft.waves[i].kb = $0 }), idPrefix: "editor.wave.keepbullets.\(i)")
                 TalkEditor(talk: Binding(get: { wave.talk }, set: { model.draft.waves[i].talk = $0 }), idPrefix: "editor.wave.talk.\(i)")
+                TalkEditor(talk: Binding(get: { wave.dtalk }, set: { model.draft.waves[i].dtalk = $0 }), idPrefix: "editor.wave.lastwords.\(i)", lastWords: true)
                 // ボスの段階の数と名前・必殺技、倒したときの1UP(1.3.0)。見つけやすいように「かんたん」でも出す
                 BossPhaseControls(phases: Binding(get: { wave.phases }, set: { model.draft.waves[i].phases = $0 }),
                                   info: Binding(get: { wave.phaseInfo }, set: { model.draft.waves[i].phaseInfo = $0 }),

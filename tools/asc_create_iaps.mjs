@@ -170,6 +170,9 @@ products.push(
   // ボス前の会話(1.6.0。500円)
   { id: 'bosstalk', yen: 500, ref: 'Boss Talk', ja: ['ボス前の会話', 'ボスが出る前に、ボスと自機の会話を入れられます。'], en: ['Boss Talk', 'Add a conversation before the boss appears.'],
     notes: extraNotes('open the stage editor (Create), choose Boss mode, open "Talk before the boss" and tap "Add a line". The talk is shown before the boss appears when the stage is played.') },
+  // やられる直前のせりふ(1.6.0。500円)
+  { id: 'bosslastwords', yen: 500, ref: 'Boss Last Words', ja: ['やられる直前のせりふ', 'ボスの体力が0になったとき、やられる前にせりふを言わせられます。'], en: ['Boss Last Words', 'The boss speaks when its HP hits 0, before it falls.'],
+    notes: extraNotes('open the stage editor (Create), choose Boss mode, open "Boss\'s last words" and tap "Add a line". When the stage is played and the boss\'s HP reaches 0, the lines are shown before the defeat effect.') },
 );
 
 const NOTES = 'This is a one-time (non-consumable) purchase. To test: tap the palette icon at the top left of the home screen to open "Customize & Shop", then buy this item. It becomes available to use right away. Use "Restore Purchases" at the bottom of the same screen to restore it. No account is required.';

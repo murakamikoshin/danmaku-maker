@@ -21,15 +21,20 @@ struct KeepBulletsToggle: View {
 }
 
 /// ボスが出る前の会話(1.6.0)。ボスと自機が、交互に1行ずつ話す。遊ぶ人は、タップで次へ・飛ばせる
-/// 有料(500円)。買っていない人は、せりふを足そうとするとショップを開く(すでにある行は、直す・消すができる)
+/// lastWords が true なら「やられる直前のせりふ」(ボスの体力が0になったとき、撃破の演出の前に出す)。
+/// どちらも有料(500円ずつ)。買っていない人は、せりふを足そうとするとショップを開く(すでにある行は、直す・消すができる)
 struct TalkEditor: View {
     @EnvironmentObject private var cosmetics: CosmeticsStore
     @Binding var talk: [TalkLine]?
     var idPrefix = "editor.talk"
+    var lastWords = false
     @State private var open = false
     @State private var showShop = false
 
-    private var owned: Bool { cosmetics.ownership.hasBossTalk }
+    private var owned: Bool { lastWords ? cosmetics.ownership.hasBossLastWords : cosmetics.ownership.hasBossTalk }
+    private var titleKey: LocalizedStringKey { lastWords ? "editor.lastwords" : "editor.talk" }
+    private var noteKey: LocalizedStringKey { lastWords ? "editor.lastwords.note" : "editor.talk.note" }
+    private var lockedKey: LocalizedStringKey { lastWords ? "editor.lastwords.locked" : "editor.talk.locked" }
 
     private var lines: [TalkLine] { talk ?? [] }
 
@@ -40,8 +45,8 @@ struct TalkEditor: View {
                 withAnimation(.easeInOut(duration: 0.2)) { open.toggle() }
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "text.bubble.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(GameStyle.text.opacity(0.8)).frame(width: 22)
-                    Text("editor.talk").font(.system(size: 14, weight: .heavy)).foregroundStyle(GameStyle.text)
+                    Image(systemName: lastWords ? "exclamationmark.bubble.fill" : "text.bubble.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(GameStyle.text.opacity(0.8)).frame(width: 22)
+                    Text(titleKey).font(.system(size: 14, weight: .heavy)).foregroundStyle(GameStyle.text)
                     Spacer()
                     if !owned {
                         Image(systemName: "lock.fill").font(.system(size: 11, weight: .bold)).foregroundStyle(GameStyle.yellow)
@@ -74,9 +79,9 @@ struct TalkEditor: View {
                     .accessibilityIdentifier("\(idPrefix).add")
                 }
                 if !owned {
-                    Text("editor.talk.locked").font(.caption2.bold()).foregroundStyle(GameStyle.yellow).fixedSize(horizontal: false, vertical: true)
+                    Text(lockedKey).font(.caption2.bold()).foregroundStyle(GameStyle.yellow).fixedSize(horizontal: false, vertical: true)
                 }
-                Text("editor.talk.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(noteKey).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .sheet(isPresented: $showShop) { ShopView(focus: "extras") }

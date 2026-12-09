@@ -1641,6 +1641,18 @@ describe("1.6.0: 撃つ・止める・下でもはね返る・回復の弾・大
     expect(validatePublish(boss({ talk: [{ w: 0, n: "fuck", x: "やあ" }] }))).toEqual({ ok: false, error: "talk-ng-word" });
     expect(validatePublish(good({ talk: [line] })).ok).toBe(false);   // 生き残りには会話を付けられない
   });
+
+  it("やられる直前のせりふ(dtalk)はボス戦と連戦のボスの場面だけ。会話と同じ決まり(NGワード・リンクは拒否)で、needs は上げない", () => {
+    const r = validatePublish(boss({ dtalk: [{ w: 0, n: "魔王", x: "ば、ばかな…" }, { w: 1, x: " " }] }));
+    expect(r.ok && [r.stage.dtalk, needsOf(r) < 14]).toEqual([[{ w: 0, n: "魔王", x: "ば、ばかな…" }], true]);
+    expect(validatePublish(boss({ dtalk: [{ w: 0, x: "死ね" }] }))).toEqual({ ok: false, error: "talk-ng-word" });
+    expect(validatePublish(boss({ dtalk: [{ w: 0, x: "www.example.com" }] }))).toEqual({ ok: false, error: "talk-link" });
+    expect(validatePublish(boss({ dtalk: Array(13).fill({ w: 0, x: "あ" }) })).ok).toBe(false);
+    expect(validatePublish(good({ dtalk: [{ w: 0, x: "あ" }] })).ok).toBe(false);
+    // ダメージ勝負はボスを倒さないので付けられない(ボス前の会話は付けられる)
+    expect(validatePublish(boss({ mode: "damage", talk: [{ w: 0, x: "あ" }] })).ok).toBe(true);
+    expect(validatePublish(boss({ mode: "damage", dtalk: [{ w: 0, x: "あ" }] })).ok).toBe(false);
+  });
 });
 
 describe("撃つ・止める(burstResume)", () => {

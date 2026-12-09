@@ -50,6 +50,10 @@ final class GameScene: SKScene {
     private let talkSkip = SKLabelNode()
     private var talkActive: Bool { talkIndex < talkLines.count }
     private var pendingTalk: [TalkLine]?
+    /// やられる直前のせりふ(1.6.0)を出し終えた場面の番号(1つの場面で1回だけ)
+    private var lastWordsShown = Set<Int>()
+    /// やられる直前のせりふを出すために止めた、ボスを倒す1歩の入力。せりふのあとで、同じ入力のまま進める(計算・リプレイは変わらない)
+    private var heldMove: Move?
     /// 次のステップで終える(弾幕バトルで、相手が落ちて勝ちが決まったとき)。記録はそこまで
     private var stopRequested = false
 
@@ -766,6 +770,14 @@ final class GameScene: SKScene {
 
     // MARK: 会話(1.6.0)
 
+    /// その場面の、やられる直前のせりふ(ボス戦はステージの、連戦は場面の)。なければ nil
+    private func lastWordsLines(_ index: Int) -> [TalkLine]? {
+        let st = sim.stage
+        let lines = st.mode == .sequence ? (st.waves?.indices.contains(index) == true ? st.waves?[index].dtalk : nil) : (st.mode == .boss ? st.dtalk : nil)
+        guard let lines, !lines.isEmpty else { return nil }
+        return lines
+    }
+
     private func setupTalk() {
         let W = GameScene.W
         talkNode.zPosition = 30
@@ -905,7 +917,24 @@ final class GameScene: SKScene {
             accumulator += dt
             while accumulator >= DanmakuConfig.step && sim.outcome == .playing && !stopRequested {
                 accumulator -= DanmakuConfig.step
-                let m = takeMove()
+                let m = heldMove ?? takeMove()
+                heldMove = nil
+                // やられる直前のせりふ(1.6.0): この1歩でボスを倒すなら、倒す前の画面で止めて、せりふを出す。
+                // せりふのあとで、同じ入力のこの1歩を進める(倒れる・撃破の演出はそこから)。止めている間は時間が進まないので、記録・リプレイは同じ
+                if talkEnabled && !isPreview && sim.isBoss && !lastWordsShown.contains(sim.waveIndex), let lines = lastWordsLines(sim.waveIndex) {
+                    var probe = sim
+                    probe.step(m)
+                    if probe.defeats > sim.defeats {
+                        lastWordsShown.insert(sim.waveIndex)
+                        heldMove = m
+                        startTalk(lines)
+                        break
+                    }
+                    moves.append(m)
+                    sim = probe
+                    onStep?(sim)
+                    continue
+                }
                 moves.append(m)
                 sim.step(m)
                 onStep?(sim)

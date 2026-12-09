@@ -161,6 +161,8 @@ export interface Wave {
   kb?: true;
   /** 会話(ボスの場面の前に出す。見た目だけ)。1.6.0 から */
   talk?: TalkLine[];
+  /** やられる直前のせりふ(ボスの体力が0になったとき、撃破の演出の前に出す。見た目だけ)。1.6.0 から */
+  dtalk?: TalkLine[];
   /** ボスの位置(動きの中心。x は 0.2〜0.8、y は 0.1〜0.3、0.05 刻み。標準=x 0.5, y 0.2 は入れない) */
   bossX?: number;
   bossY?: number;
@@ -226,6 +228,8 @@ export interface Stage {
   kb?: true;
   /** 会話(ボスの場面の前に出す。見た目だけ)。1.6.0 から */
   talk?: TalkLine[];
+  /** やられる直前のせりふ(ボスの体力が0になったとき、撃破の演出の前に出す。見た目だけ)。1.6.0 から */
+  dtalk?: TalkLine[];
   /** 竜王だけ: 姿が変わるときのカットインを出さない(true だけ入れる。Wave と同じ)。見た目だけ。1.4.0 から */
   noCutIn?: true;
   /** 自機の撃ち方(標準=standard は入れない)。作者が決めて、遊ぶ全員がその撃ち方で遊ぶ */
@@ -638,6 +642,8 @@ function validateWaves(raw: unknown): { ok: true; list: Wave[]; total: number } 
     if (!wKb.ok) return { ok: false, error: "wave-look" };
     const wTalk = talkVal((w as { talk?: unknown }).talk, kind === "boss");
     if (!wTalk.ok) return wTalk;
+    const wDtalk = talkVal((w as { dtalk?: unknown }).dtalk, kind === "boss");
+    if (!wDtalk.ok) return wDtalk;
     total += d;
     list.push({ kind, durationSec: d, bossHp, bossMove, emitters: em.list, ...(warning ? { warning } : {}), ...(defeat !== undefined ? { defeat } : {}),
       ...(wSize.v !== undefined ? { bossSize: wSize.v } : {}), ...(wMooks.v !== undefined ? { mooks: wMooks.v } : {}), ...(w.mooksBreakable === true && wMooks.v !== undefined ? { mooksBreakable: true as const, ...(wHits.v !== undefined ? { mookHits: wHits.v } : {}), ...(wClear.v ? { mooksClear: true as const } : {}) } : {}),
@@ -648,7 +654,7 @@ function validateWaves(raw: unknown): { ok: true; list: Wave[]; total: number } 
       ...(wPhases.v !== undefined ? { phases: wPhases.v } : {}), ...(wInfo.v ? { phaseInfo: wInfo.v } : {}),
       ...(wForms.v ? { forms: wForms.v } : {}), ...(wDragon && wCut === true ? { noCutIn: true as const } : {}),
       ...(wOneUp.v !== undefined ? { oneUp: wOneUp.v as 1 | 2 } : {}), ...(wPm.v ? { pm: wPm.v } : {}), ...(wPd.v ? { pd: wPd.v } : {}),
-      ...(wKb.v ? { kb: true as const } : {}), ...(wTalk.v ? { talk: wTalk.v } : {}) });
+      ...(wKb.v ? { kb: true as const } : {}), ...(wTalk.v ? { talk: wTalk.v } : {}), ...(wDtalk.v ? { dtalk: wDtalk.v } : {}) });
   }
   // 1UP は、次の場面があるボスだけ(最後のボスを倒したらクリア)
   if (list[list.length - 1]?.oneUp !== undefined) return { ok: false, error: "wave-look" };
@@ -804,6 +810,9 @@ export function validatePublish(input: unknown): Validated {
   if (!bKb.ok) return { ok: false, error: "look" };
   const bTalk = talkVal((input as { talk?: unknown }).talk, mode === "boss" || mode === "damage");
   if (!bTalk.ok) return bTalk;
+  // やられる直前のせりふは、ボス戦だけ(ダメージ勝負はボスを倒さない)
+  const bDtalk = talkVal((input as { dtalk?: unknown }).dtalk, mode === "boss");
+  if (!bDtalk.ok) return bDtalk;
   // 遊べるアプリの版: 体当たり(1.2.1〜)は 3、新しいボスなど(1.2.0〜)は 2
   // 2つの段階で撃つ発射台(1.2.1〜)も 3
   // 狙い方・4〜5段階・1UP(1.3.0〜)は 4(1.2.1 は 3 まで遊べるので、それより上にする)
@@ -895,7 +904,7 @@ export function validatePublish(input: unknown): Validated {
       ...(bBody === true ? { bodyHit: true as const } : {}), ...(desc ? { desc } : {}),
       ...(bPhases.v !== undefined ? { phases: bPhases.v } : {}), ...(bInfo.v ? { phaseInfo: bInfo.v } : {}),
       ...(bForms.v ? { forms: bForms.v } : {}), ...(bDragon && bCut === true ? { noCutIn: true as const } : {}), ...(bPm.v ? { pm: bPm.v } : {}), ...(bPd.v ? { pd: bPd.v } : {}),
-      ...(bKb.v ? { kb: true as const } : {}), ...(bTalk.v ? { talk: bTalk.v } : {}) },
+      ...(bKb.v ? { kb: true as const } : {}), ...(bTalk.v ? { talk: bTalk.v } : {}), ...(bDtalk.v ? { dtalk: bDtalk.v } : {}) },
   };
 }
 
