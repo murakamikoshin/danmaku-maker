@@ -1,0 +1,21 @@
+# 審査メモだけを足す(App Store Connect API)。ci/asc_review_note.json を変えてプッシュすると動く。提出・ビルドには触らない
+name: ASC Review Note
+on:
+  push:
+    paths: [ci/asc_review_note.json]
+jobs:
+  note:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Add review note
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          echo "$KEY" | base64 --decode > "$RUNNER_TEMP/key.p8"
+          ASC_KEY_PATH="$RUNNER_TEMP/key.p8" node tools/asc_review_note.mjs

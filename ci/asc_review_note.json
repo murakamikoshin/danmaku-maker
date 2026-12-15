@@ -1,0 +1,4 @@
+{
+ "version": "1.6.1",
+ "note": "[URGENT BUG FIX] Version 1.6.1 (build 122) fixes a critical bug in version 1.6.0, which was released today (Dec 15).\n\nVersion 1.6.0 introduced two paid features, \"Boss Talk\" and \"Boss Last Words\" (in-app purchases), which let creators add dialogue to the stages they publish. Because of a bug, this dialogue is not shown when other players play those stages, so customers who bought these items are not getting what they paid for.\n\nVersion 1.6.1 only contains this fix and a fix for one related stage setting with the same cause. No new features or in-app purchases were added. We would greatly appreciate an expedited review."
+}
