@@ -21,6 +21,10 @@ describe("ボス専用の弾の当たる半径", () => {
     // 表の次の番号(弾の種類が増えても、いつも範囲外になるように、表の長さから作る)
     expect(lookHitDistance(16 + BULLET_BODY_R.length * 2)).toBeUndefined();
     expect(lookHitDistance(16 + BULLET_BODY_R.length * 2 - 1)).toBeDefined();
+    // 弾の大きさ(1.6.2): 倍率が掛かるのは弾の半径だけ。自機の半径 2.5 は変わらない。1.6.1 までの計算も、古い記録の確認用に残す
+    expect(Math.sqrt(hitDistanceSquared({ ...base, sc: 0.2 }))).toBeCloseTo(3 * 0.2 + 2.5, 9);
+    expect(Math.sqrt(hitDistanceSquared({ ...base, sc: 3 }))).toBeCloseTo(3 * 3 + 2.5, 9);
+    expect(Math.sqrt(hitDistanceSquared({ ...base, sc: 3 }, true))).toBeCloseTo(16.5, 9);
     expect(hitDistanceSquared({ ...base, radius: 8, look: code(3) })).toBeCloseTo(13.5 ** 2, 9);
   });
 });

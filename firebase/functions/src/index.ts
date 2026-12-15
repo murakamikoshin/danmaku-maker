@@ -13,7 +13,7 @@ import { notifyReward } from "./notify.js";
 import { claimFounder as claimFounderFn, countInvitePlays, deviceGateFromEnv, getInviteInfo as getInviteInfoFn, registerInvite as registerInviteFn } from "./invite.js";
 import { runMonthlyAward, setCrown as setCrownFn, setTitle as setTitleFn } from "./titlesfns.js";
 import { applyPurchaseEvent, buildPool, checkClip, checkMissingClips, getStamina, isMemberToken, refillByAd, submitSwipeRun, swipeRanking as loadSwipeRanking, useDrink, useStamina } from "./swipefns.js";
-import { decodeReplay, isShotType, recentMonth, simulate } from "./fullsim.js";
+import { decodeReplay, isShotType, recentMonth, simulateReplay } from "./fullsim.js";
 import { firstTickOfSameTime } from "./cleartime.js";
 import type { RankedVersion } from "./ranked.js";
 import { prepareWeek, rankedBot, rankedClaim, rankedJoin, rankedLeave, rankedStatus, rankedSubmit, rankedVersionOf, sweepRanked } from "./rankedfns.js";
@@ -143,7 +143,7 @@ export const publishStage = onCall({ memory: "512MiB", timeoutSeconds: 60, secre
     // (時計を戻して、やさしいほうの並びでクリアしたことにするのを防ぐ)。外れたら replay-month(アプリは「もう一度クリアしてから」と案内する)
     const clearMonth = recentMonth(v.stage, (req.data as { clearMonth?: unknown }).clearMonth, Date.now());
     if (clearMonth === null) throw new HttpsError("invalid-argument", "replay-month");
-    if (simulate(v.stage, played.moves, played.steps, v.stage.shot ?? "standard", undefined, clearMonth).outcome !== "cleared") throw new HttpsError("invalid-argument", "replay-not-cleared");
+    if (simulateReplay(v.stage, played.moves, played.steps, v.stage.shot ?? "standard", clearMonth).outcome !== "cleared") throw new HttpsError("invalid-argument", "replay-not-cleared");
   }
   const langRaw = (req.data as { lang?: unknown }).lang;
   const lang = typeof langRaw === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/.test(langRaw) ? langRaw : "und";
@@ -443,7 +443,7 @@ export const submitScore = onCall({ memory: "512MiB", timeoutSeconds: 60 }, asyn
   // ランダムの狙い方があるステージは、遊んだ月の並びで再生する(今月と、月が変わってから 6 時間のあいだの先月だけ受け付ける)
   const month = recentMonth(stage, (d as { month?: unknown }).month, Date.now());
   if (month === null) return { accepted: false, reason: "month" };
-  const result = simulate(stage, played.moves, played.steps, isShotType(stage.shot) ? stage.shot : "standard", undefined, month);
+  const result = simulateReplay(stage, played.moves, played.steps, isShotType(stage.shot) ? stage.shot : "standard", month);
   if (result.outcome !== "cleared") return { accepted: false, reason: "not-cleared" };
 
   // ボス戦と連戦は「クリアまでの時間」(短いほど上)、ダメージ勝負は「与えたダメージ」(多いほど上)

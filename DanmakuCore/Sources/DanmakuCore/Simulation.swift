@@ -199,7 +199,11 @@ public struct Bullet: Equatable, Sendable {
     /// 自機に当たる距離の2乗(弾の種類と広さで変わる)
     public var hitDistanceSquared: Double {
         let base = baseHitDistanceSquared
-        return scale == 1 ? base : base * (scale * scale)   // 弾の大きさ(サーバーの hitDistanceSquared と同じ順で計算する)
+        if scale == 1 { return base }
+        // 弾の大きさ(1.6.2 から): 当たる距離 = 弾の半径 + 自機の半径。倍率を掛けるのは弾の半径だけ(自機の大きさは変わらない)。
+        // 1.6.1 までは自機の分まで掛けていて、小さい弾は触れて見えても当たらず、大きい弾は離れて見えても当たった。サーバーの hitDistanceSquared と同じ順で計算する
+        let r = (base.squareRoot() - BulletLook.playerRadius) * scale + BulletLook.playerRadius
+        return r * r
     }
     private var baseHitDistanceSquared: Double {
         if isGiant { return DanmakuConfig.giantHitRadiusSquared }

@@ -63,7 +63,12 @@ final class Release151Tests: XCTestCase {
         var b = Bullet(x: 0, y: 0, vx: 0, vy: 0, color: 0)
         let base = b.hitDistanceSquared
         b.scale = 2
-        XCTAssertEqual(b.hitDistanceSquared, base * 4, accuracy: 1e-9)
+        // 倍率が掛かるのは弾の半径(3)だけ。自機の半径(2.5)は変わらない(1.6.2)
+        XCTAssertEqual(base.squareRoot(), 5.5, accuracy: 1e-9)
+        XCTAssertEqual(b.hitDistanceSquared.squareRoot(), 3 * 2 + 2.5, accuracy: 1e-9)
+        b.scale = 0.2
+        XCTAssertEqual(b.hitDistanceSquared.squareRoot(), 3 * 0.2 + 2.5, accuracy: 1e-9)
+        b.scale = 2
         XCTAssertGreaterThan(b.grazeDistanceSquared, DanmakuConfig.grazeRadiusSquared)
         // 光線: 標準の太さでは当たらない距離でも、2倍の太さなら当たる
         var beam = Bullet.beam(x: 0, y: 100, angle: 0, color: 0)

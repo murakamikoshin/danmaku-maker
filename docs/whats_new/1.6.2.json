@@ -1,0 +1,12 @@
+{
+ "ja": "弾の当たり判定の修正\n・「弾の大きさ」や「だんだん大きく・小さく」で大きさを変えた弾の当たり判定が、見た目とずれていたのを直しました。大きい弾は離れていれば当たらず、小さい弾は触れれば当たります。\n・これまでに投稿されたステージにも適用されます。",
+ "en": "Hit detection fix\n- Bullets resized with \"Bullet size\" or \"Grow / shrink\" now hit where they look like they hit. Big bullets no longer hit from a distance, and small bullets hit when they touch you.\n- This also applies to stages already posted.",
+ "de": "Trefferzonen korrigiert\n- Vergrößerte und verkleinerte Kugeln treffen jetzt dort, wo man sie sieht: Große treffen nicht mehr aus der Entfernung, kleine treffen bei Berührung.\n- Gilt auch für bereits gepostete Stages.",
+ "es": "Corrección de impactos\n- Las balas con tamaño modificado ahora impactan donde se ven: las grandes ya no dan a distancia y las pequeñas dan al tocarte.\n- También se aplica a los niveles ya publicados.",
+ "fr": "Correction des collisions\n- Les balles dont la taille a été modifiée touchent désormais là où on les voit : les grandes ne touchent plus à distance et les petites touchent au contact.\n- S’applique aussi aux niveaux déjà publiés.",
+ "ko": "피격 판정 수정\n- 크기를 바꾼 탄의 피격 판정이 보이는 것과 어긋나던 문제를 고쳤어요. 큰 탄은 떨어져 있으면 맞지 않고, 작은 탄은 닿으면 맞아요.\n- 이미 올린 스테이지에도 적용돼요.",
+ "pt-BR": "Correção de acertos\n- Balas com tamanho alterado agora acertam onde aparecem: as grandes não acertam mais de longe e as pequenas acertam ao tocar.\n- Também vale para fases já publicadas.",
+ "ru": "Исправлена зона попадания\n- Пули с изменённым размером теперь попадают там, где их видно: большие больше не задевают издалека, а маленькие попадают при касании.\n- Это касается и уже опубликованных уровней.",
+ "zh-Hans": "判定修正\n- 修正了改变大小的子弹的判定与外观不符的问题。大子弹离得远时不会命中，小子弹碰到就会命中。\n- 已投稿的关卡也同样适用。",
+ "zh-Hant": "判定修正\n- 修正了改變大小的子彈的判定與外觀不符的問題。大子彈離得遠時不會命中，小子彈碰到就會命中。\n- 已投稿的關卡也同樣適用。"
+}

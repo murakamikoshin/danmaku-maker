@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { FieldPath, FieldValue, getFirestore, type Firestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions/v2";
-import { decodeReplay, type SimStage } from "./fullsim.js";
+import { decodeReplay, usesScaledBullets, type SimStage } from "./fullsim.js";
 import { candidatesOf, estimatedClearRate, playRunAsync, rankingKey, type FeedEntry } from "./swipe.js";
 import { botCanClear } from "./swipebot.js";
 import { addDrink, current, dayKeyJst, hasPass, refillKeep, spend, type StaminaState } from "./stamina.js";
@@ -230,7 +230,7 @@ export async function submitSwipeRun(uid: string, member: boolean, data: unknown
   const usePool = author ? pool.filter((e) => e.author === author) : pool;
 
   const stageCache = new Map<string, { stage: SimStage; at: number } | null>();
-  const result = await playRunAsync(run.seed as number, usePool, blocked, async (id) => {
+  const source = async (id: string): Promise<{ stage: SimStage; at: number } | null> => {
     if (!stageCache.has(id)) {
       const gen = parseGenId(id);
       if (gen) { stageCache.set(id, { stage: generateStage(gen.seed, gen.hard, gen.version), at: GEN_CLIP_AT }); return stageCache.get(id) ?? null; }
@@ -238,7 +238,13 @@ export async function submitSwipeRun(uid: string, member: boolean, data: unknown
       stageCache.set(id, s.exists && typeof s.get("clip.at") === "number" ? { stage: s.data() as SimStage, at: s.get("clip.at") as number } : null);
     }
     return stageCache.get(id) ?? null;
-  }, decoded);
+  };
+  let result = await playRunAsync(run.seed as number, usePool, blocked, source, decoded);
+  // 大きさを変えた弾の当たり判定は 1.6.2 で変わった。アプリの途中経過と合わないときは、1.6.1 までの当たり判定でも計算して、合うほうを使う
+  if ((firstDiff(clips, result) !== null || result.clipsPlayed < clips.length) && [...stageCache.values()].some((c) => c !== null && usesScaledBullets(c.stage))) {
+    const old = await playRunAsync(run.seed as number, usePool, blocked, source, decoded, true);
+    if (!old.invalid && (old.clipsPlayed > result.clipsPlayed || (old.clipsPlayed === result.clipsPlayed && firstDiff(clips, old) === null))) result = old;
+  }
   // 提出の記録を残す(アプリの計算とサーバーの計算がずれたときに、原因を追えるように)。クリップの数が合わないのは、サーバーが先に被弾などで終わった印
   const summary = { sent: clips.length, played: result.clipsPlayed, cleared: result.clipsCleared, bestStreak: result.bestStreak, endedByHit: result.endedByHit, invalid: result.invalid ?? null, ids: result.clipIDs.slice(-3) };
   if (result.invalid || result.clipsPlayed < clips.length) {

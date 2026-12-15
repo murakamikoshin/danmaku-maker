@@ -73,10 +73,15 @@ export function blastHits(b: { x: number; y: number; age: number; bounces: numbe
 }
 
 /** 自機に当たる距離の2乗(弾の種類と広さで変わる)。アプリの Bullet.hitDistanceSquared と同じ */
-export function hitDistanceSquared(b: Bullet): number {
+export function hitDistanceSquared(b: Bullet, legacyHit = false): number {
   const base = baseHitDistanceSquared(b);
   const sc = b.sc ?? 1;
-  return sc === 1 ? base : base * (sc * sc);   // 弾の大きさ(アプリと同じ順で計算する)
+  if (sc === 1) return base;
+  // 1.6.1 までの計算: 自機の半径にまで倍率を掛けていた。古いアプリから届いた操作記録を確かめるときだけ使う
+  if (legacyHit) return base * (sc * sc);
+  // 1.6.2 から: 倍率を掛けるのは弾の半径だけ(アプリと同じ順で計算する)
+  const r = (Math.sqrt(base) - PLAYER_R) * sc + PLAYER_R;
+  return r * r;
 }
 function baseHitDistanceSquared(b: Bullet): number {
   if (b.script === GIANT_SCRIPT) return GIANT_HIT_R2;
@@ -616,14 +621,22 @@ export interface SwipeOptions {
   swipe?: boolean;
   /** ランダムの狙い方(aim === 2)の並びを決める月(UTC の 西暦×12 + 月-1。アプリの Simulation.month と同じ) */
   month?: number;
+  /** 1.6.1 までのアプリの当たり判定(大きさを変えた弾だけ違う)で計算する。古いアプリの操作記録を確かめるときだけ true */
+  legacyHit?: boolean;
+}
+
+/** 大きさを変えた弾(発射台の sz・gz)があるステージか。あるときだけ、1.6.1 までと 1.6.2 からで当たり判定が違う */
+export function usesScaledBullets(stage: SimStage): boolean {
+  const scaled = (ms: Emitter[] | null | undefined) => (ms ?? []).some((m) => (m.sz !== undefined && m.sz !== 100) || m.gz !== undefined);
+  return scaled(stage.emitters) || (stage.waves ?? []).some((w) => scaled(w.emitters));
 }
 
 /** かする距離の2乗(アプリの Bullet.grazeDistanceSquared と同じ)。ふつうの弾は 18px、巨大弾や広さのある弾は当たる広さ + 12.5px */
 const GRAZE_MARGIN = 12.5;
-export function grazeDistanceSquared(b: Bullet): number {
+export function grazeDistanceSquared(b: Bullet, legacyHit = false): number {
   const radius = b.radius ?? 0;
   if ((b.sc ?? 1) === 1 && b.script !== GIANT_SCRIPT && radius === 0 && (b.look ?? 0) < FIRST_SPECIAL_LOOK) { const r = HIT_R + GRAZE_MARGIN; return r * r; }
-  const r = Math.sqrt(hitDistanceSquared(b)) + GRAZE_MARGIN;
+  const r = Math.sqrt(hitDistanceSquared(b, legacyHit)) + GRAZE_MARGIN;
   return r * r;
 }
 
@@ -633,6 +646,7 @@ export function grazeDistanceSquared(b: Bullet): number {
  */
 export function createSim(stage: SimStage, shotType: ShotType = "standard", observe?: StepObserver, opts: SwipeOptions = {}) {
   const swipe = opts.swipe === true;
+  const legacyHit = opts.legacyHit === true;
   const specs = specsOf(stage);
   if (swipe) for (const sp of specs) if (sp.boss) sp.damage = true;
   let wi = 0;
@@ -1087,7 +1101,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         // 竜王の本体・竜巻・大火球: 当たっても消えない(アプリと同じ)
         if (b.script !== DRAGON_BODY && (b.x < -60 || b.x > W + 60 || b.y < -80 || b.y > H + 60)) continue;
         const ex = b.x - px, ey = b.y - py;
-        if (ex * ex + ey * ey < hitDistanceSquared(b)) {
+        if (ex * ex + ey * ey < hitDistanceSquared(b, legacyHit)) {
           if (dragonHit(b.script === DRAGON_TORNADO ? Math.trunc(b.homeLeft) : 0, false)) { died = true; break; }
         }
         bullets[w++] = b;
@@ -1309,18 +1323,18 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       const dx = b.x - px, dy = b.y - py;
       if (b.hl) {
         // 回復の弾(1.6.0): 触れたら消えて回復する(最初の数まで)。かすりには数えない(アプリと同じ)
-        if (dx * dx + dy * dy < hitDistanceSquared(b)) { lifeLeft = Math.min(lifeLeft + 1, Math.max(lifeMax, lifeLeft)); continue; }
+        if (dx * dx + dy * dy < hitDistanceSquared(b, legacyHit)) { lifeLeft = Math.min(lifeLeft + 1, Math.max(lifeMax, lifeLeft)); continue; }
         bullets[w++] = b;
         continue;
       }
-      if (dx * dx + dy * dy < hitDistanceSquared(b)) {
+      if (dx * dx + dy * dy < hitDistanceSquared(b, legacyHit)) {
         if (invincible || tick < shieldUntil) continue;
         lifeLeft -= 1;
         if (lifeLeft <= 0) { outcome = "hit"; died = true; break; }   // その場で終了(弾の並びはそのまま)
         if (lifeMode === "lives") shieldUntil = tick + Math.round(LIFE_SHIELD_SECONDS / dt);
         continue;   // 当たった弾は消える
       }
-      if (countsGrazes && !b.grazed && dx * dx + dy * dy < grazeDistanceSquared(b)) {
+      if (countsGrazes && !b.grazed && dx * dx + dy * dy < grazeDistanceSquared(b, legacyHit)) {
         b.grazed = true;
         grazeCount += 1;
         grazedThisStep.push(b);
@@ -1401,14 +1415,25 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   };
 }
 
-export function simulate(stage: SimStage, moves: ArrayLike<number>, moveCount: number, shotType: ShotType = "standard", observe?: StepObserver, month = 0): SimResult {
-  const sim = createSim(stage, shotType, observe, { month });
+export function simulate(stage: SimStage, moves: ArrayLike<number>, moveCount: number, shotType: ShotType = "standard", observe?: StepObserver, month = 0, legacyHit = false): SimResult {
+  const sim = createSim(stage, shotType, observe, { month, legacyHit });
   const limit = sim.waveLimitTicks;
   while (sim.outcome === "playing" && sim.tick < limit) {
     const k = sim.tick;
     sim.step(k < moveCount ? moves[k * 2]! : 0, k < moveCount ? moves[k * 2 + 1]! : 0);
   }
   return sim.result();
+}
+
+/**
+ * 送られてきた操作記録を確かめる。いまの当たり判定でクリアになればそれを、ならなければ 1.6.1 までの当たり判定でも試す
+ * (アプリの更新は人によって時期が違うので、どちらの版で遊んだ記録も受け付ける)。大きさを変えた弾がないステージは1回だけ
+ */
+export function simulateReplay(stage: SimStage, moves: ArrayLike<number>, moveCount: number, shotType: ShotType = "standard", month = 0): SimResult {
+  const now = simulate(stage, moves, moveCount, shotType, undefined, month);
+  if (now.outcome === "cleared" || !usesScaledBullets(stage)) return now;
+  const old = simulate(stage, moves, moveCount, shotType, undefined, month, true);
+  return old.outcome === "cleared" ? old : now;
 }
 
 /** 月の番号(UTC の 西暦×12 + 月-1)。アプリの Simulation.month(of:) と同じ */

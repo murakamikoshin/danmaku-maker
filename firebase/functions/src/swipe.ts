@@ -116,8 +116,8 @@ export function safestPosition(bullets: readonly BulletLike[]): { x: number; y: 
   return at;
 }
 
-export function prepareClip(stage: SimStage, atSeconds: number) {
-  const sim = createSim(stage, "standard", undefined, { swipe: true });
+export function prepareClip(stage: SimStage, atSeconds: number, legacyHit = false) {
+  const sim = createSim(stage, "standard", undefined, { swipe: true, legacyHit });
   sim.fastForward(startTick(atSeconds));
   const p = safestPosition(sim.bullets);
   sim.place(p.x, p.y);
@@ -207,14 +207,14 @@ export function playRun(seed: number, pool: FeedEntry[], excluded: Set<string>, 
   for (let r = it.next(); ; r = it.next(r.done ? undefined : source(r.value))) { if (r.done) return r.value; }
 }
 
-/** 非同期にステージを読み込みたいとき用(サーバー)。同じ計算 */
-export async function playRunAsync(seed: number, pool: FeedEntry[], excluded: Set<string>, source: (id: string) => Promise<{ stage: SimStage; at: number } | null>, clips: ClipInput[]): Promise<RunResult> {
-  const it = playRunSteps(seed, pool, excluded, clips);
+/** 非同期にステージを読み込みたいとき用(サーバー)。同じ計算。legacyHit は、1.6.1 までのアプリの当たり判定で確かめるとき */
+export async function playRunAsync(seed: number, pool: FeedEntry[], excluded: Set<string>, source: (id: string) => Promise<{ stage: SimStage; at: number } | null>, clips: ClipInput[], legacyHit = false): Promise<RunResult> {
+  const it = playRunSteps(seed, pool, excluded, clips, legacyHit);
   for (let r = it.next(); ; r = it.next(r.done ? undefined : await source(r.value))) { if (r.done) return r.value; }
 }
 
 /** 流れるクリップの ID を順に返し、そのステージを受け取りながら計算を進める */
-function* playRunSteps(seed: number, pool: FeedEntry[], excluded: Set<string>, clips: ClipInput[]): Generator<string, RunResult, { stage: SimStage; at: number } | null | undefined> {
+function* playRunSteps(seed: number, pool: FeedEntry[], excluded: Set<string>, clips: ClipInput[], legacyHit = false): Generator<string, RunResult, { stage: SimStage; at: number } | null | undefined> {
   const r: RunResult = { score: 0n, streak: 0, bestStreak: 0, clipsPlayed: 0, clipsCleared: 0, clipIDs: [], scoreAfterEachClip: [], clipOutcomes: [], diag: [], bombs: 0, grazes: 0, endedByHit: false, abandoned: false, invalid: null };
   const sc = new SwipeScoring();
   const used = new Set<string>();
@@ -226,7 +226,7 @@ function* playRunSteps(seed: number, pool: FeedEntry[], excluded: Set<string>, c
     used.add(entry.id);
     r.clipIDs.push(entry.id);
     r.clipsPlayed += 1;
-    const end = playClip(clip.stage, clip.at, clips[index]!, sc, r);
+    const end = playClip(clip.stage, clip.at, clips[index]!, sc, r, legacyHit);
     r.bestStreak = Math.max(r.bestStreak, sc.streak);
     r.scoreAfterEachClip.push(sc.score.toString());
     r.clipOutcomes.push(end);
@@ -242,8 +242,8 @@ function* playRunSteps(seed: number, pool: FeedEntry[], excluded: Set<string>, c
 
 const coinBullets = (bullets: readonly BulletLike[]) => bullets.reduce((n, b) => n + (b.script === BEAM_SCRIPT || b.script === BLAST_SCRIPT ? 0 : 1), 0);
 
-function playClip(stage: SimStage, at: number, input: ClipInput, sc: SwipeScoring, r: RunResult): ClipEnd {
-  const sim = prepareClip(stage, at);
+function playClip(stage: SimStage, at: number, input: ClipInput, sc: SwipeScoring, r: RunResult, legacyHit: boolean): ClipEnd {
+  const sim = prepareClip(stage, at, legacyHit);
   sc.beginClip();
   for (let i = 0; i < Math.min(input.goCount, GO_STEPS); i++) sim.nudgePlayer(input.go[i * 2]!, input.go[i * 2 + 1]!);
   const count = Math.min(input.moveCount, PLAY_STEPS);
