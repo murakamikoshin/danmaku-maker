@@ -1,0 +1,12 @@
+{
+ "ja": "不具合の修正\n・世界のステージを遊ぶとき、ボスの「ボス前の会話」と「やられる直前のせりふ」が出なかったのを直しました。投稿済みのステージも、投稿し直さずに表示されます。\n・「段階が変わっても弾を消さない」設定が、世界のステージで反映されなかったのを直しました。",
+ "en": "Fixes\n- Boss talk and the boss’s last words now appear when you play World stages. Stages already posted work without reposting.\n- The option to keep bullets when the boss changes phase now works in World stages.",
+ "de": "Fehlerbehebungen\n- Boss-Dialog und Letzte Worte des Bosses erscheinen jetzt auch in Welt-Stages. Bereits gepostete Stages müssen nicht neu gepostet werden.\n- Die Option, Kugeln beim Phasenwechsel zu behalten, wirkt jetzt auch in Welt-Stages.",
+ "es": "Correcciones\n- El diálogo del jefe y sus últimas palabras ya aparecen al jugar niveles del mundo. No hace falta volver a publicar los niveles.\n- La opción de mantener las balas al cambiar de fase ya funciona en los niveles del mundo.",
+ "fr": "Corrections\n- Le dialogue du boss et ses dernières paroles s’affichent désormais dans les niveaux du monde. Inutile de republier les niveaux existants.\n- L’option qui conserve les balles au changement de phase fonctionne désormais dans les niveaux du monde.",
+ "ko": "버그 수정\n- 월드 스테이지를 플레이할 때 보스 등장 전 대화와 쓰러지기 직전 대사가 나오지 않던 문제를 고쳤어요. 이미 올린 스테이지도 다시 올릴 필요 없이 표시돼요.\n- 단계가 바뀌어도 탄을 지우지 않는 설정이 월드 스테이지에 반영되지 않던 문제를 고쳤어요.",
+ "pt-BR": "Correções\n- A conversa do chefe e suas últimas palavras agora aparecem ao jogar fases do mundo. Não é preciso publicar de novo as fases existentes.\n- A opção de manter as balas na troca de etapa do chefe agora funciona nas fases do mundo.",
+ "ru": "Исправления\n- Диалог с боссом и его последние слова теперь показываются в уровнях мира. Уже опубликованные уровни не нужно публиковать заново.\n- Настройка, сохраняющая пули при смене фазы босса, теперь работает в уровнях мира.",
+ "zh-Hans": "问题修正\n- 修正了游玩世界关卡时，Boss登场前的对话和被击败前的台词不显示的问题。已投稿的关卡无需重新投稿即可显示。\n- 修正了“阶段变化时不清除子弹”的设置在世界关卡中不生效的问题。",
+ "zh-Hant": "問題修正\n- 修正了遊玩世界關卡時，Boss登場前的對話和被擊敗前的台詞不顯示的問題。已投稿的關卡無需重新投稿即可顯示。\n- 修正了「階段變化時不清除子彈」的設定在世界關卡中不生效的問題。"
+}

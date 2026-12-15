@@ -204,11 +204,8 @@ struct StageRepository {
     static func parse(data d: [String: Any], id: String) -> RemoteStage? {
         if let st = d["status"] as? String, !["published", "unlisted"].contains(st) { return nil }
         var json: [String: Any] = [:]
-        // Stage の全項目(見た目・撃ち方・連戦の場面なども)。足りないと、世界のステージで作者の設定が反映されない
-        for key in ["name", "mode", "durationSec", "bossHp", "bossMove", "emitters", "lifeMode", "lifeCount", "bgm",
-                    "themeBullets", "themeBackground", "themeShip", "hideMarkers", "waves", "bossWarning", "bossDefeat",
-                    "bossSize", "mooks", "bossLook", "mookLook", "awaken", "shot", "rewardFx", "previewStart", "noPreview", "bossX", "bossY",
-                    "mooksBreakable", "mookHits", "mooksClear", "shipSkin", "bodyHit", "phases", "phaseInfo", "forms", "noCutIn", "pm", "pd"] {
+        // Stage の全項目(見た目・撃ち方・連戦の場面・会話なども)。足りないと、世界のステージで作者の設定が反映されない
+        for key in Stage.storedKeys {
             if let v = d[key], !(v is NSNull) { json[key] = v }
         }
         json["formatVersion"] = 1

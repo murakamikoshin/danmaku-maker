@@ -1387,7 +1387,10 @@ public struct Stage: Codable, Equatable, Sendable {
         self.bossX = bossX; self.bossY = bossY
     }
 
-    private enum CodingKeys: String, CodingKey {
+    /// 保存する項目の名前(全部)。世界のステージを読むときは、これを使って受け取る(手で並べると、新しい項目を足し忘れる。1.6.0 で会話が消えた)
+    public static var storedKeys: [String] { CodingKeys.allCases.map(\.rawValue) }
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case name, mode, durationSec, bossHp, bossMove, emitters, formatVersion, lifeMode, lifeCount, bgm
         case themeBullets, themeBackground, themeShip, hideMarkers, waves, bossWarning, bossDefeat, bossSize, mooks, bossLook, mookLook, shot, rewardFx, awaken, previewStart, noPreview, bossX, bossY
         case mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk, dtalk

@@ -172,6 +172,22 @@ final class Release160Tests: XCTestCase {
         XCTAssertEqual(back.dtalk, line)
     }
 
+    func testStoredKeysKeepTalkForOtherPlayers() throws {
+        // 世界のステージは storedKeys の項目だけを受け取って読む。会話・やられる直前のせりふ・段階で弾を残す設定が、遊ぶ人にも届くこと
+        var st = Stage(name: "w", mode: .boss, durationSec: 60, bossHp: 400, emitters: [Emitter(t: .ring)])
+        st.talk = [TalkLine(w: 0, n: "魔王", x: "よく来たな"), TalkLine(w: 1, x: "いくぞ")]
+        st.dtalk = [TalkLine(w: 0, n: "魔王", x: "ば、ばかな…")]
+        st.kb = true
+        let clean = st.sanitized()
+        let all = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(clean)) as? [String: Any])
+        XCTAssertTrue(Set(all.keys).isSubset(of: Set(Stage.storedKeys)))
+        let received = all.filter { Stage.storedKeys.contains($0.key) }
+        let back = try JSONDecoder().decode(Stage.self, from: JSONSerialization.data(withJSONObject: received)).sanitized()
+        XCTAssertEqual(back.talk, clean.talk)
+        XCTAssertEqual(back.dtalk, clean.dtalk)
+        XCTAssertEqual(back.kb, true)
+    }
+
     func testStepOnACopyMatchesTheRealStep() {
         // やられる直前のせりふは、写しで1歩進めて「この1歩で倒すか」を見てから止める。写しと本物で結果が同じであること
         let st = Stage(name: "c", mode: .boss, durationSec: 60, bossHp: 100, bossMove: 0, emitters: [Emitter(t: .ring)]).sanitized()
