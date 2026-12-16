@@ -60,6 +60,8 @@ final class SwipeScene: SKScene {
     private var clock = 0.0
 
     var onAdvance: (() -> Void)?
+    /// 全画面広告が重なっているか。その間は、弾もタイマーも進めない
+    var isCovered: (@MainActor () -> Bool)?
 
     struct Spark { var node: SKSpriteNode; var vx: CGFloat; var vy: CGFloat; var life: Double; var max: Double; var gravity: CGFloat }
     struct FloatText { var node: SKLabelNode; var life: Double; var max: Double; var rise: CGFloat }
@@ -190,6 +192,7 @@ final class SwipeScene: SKScene {
 
     override func update(_ currentTime: TimeInterval) {
         guard let model else { return }
+        if isCovered?() == true { lastTime = nil; accumulator = 0; pending = .zero; touchLast = nil; touchStart = nil; touching = false; return }
         let dt = lastTime.map { min(0.05, currentTime - $0) } ?? 0
         lastTime = currentTime
         clock = currentTime

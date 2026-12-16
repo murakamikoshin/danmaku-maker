@@ -32,6 +32,9 @@ final class AdsService: NSObject, ObservableObject, FullScreenContentDelegate {
     func coverAppeared() { coverCount += 1 }
     func coverDisappeared() { coverCount = max(0, coverCount - 1) }
 
+    /// いま開いているタブ(あとから出す全画面広告を、別の画面へ移ったあとに出さないため)
+    var currentTab = "play"
+
     func setPlaying(tab: String, _ playing: Bool) {
         guard playingTabs.contains(tab) != playing else { return }
         if playing { playingTabs.insert(tab) } else { playingTabs.remove(tab) }
@@ -328,17 +331,35 @@ final class AdsService: NSObject, ObservableObject, FullScreenContentDelegate {
         playsSinceAd >= Self.playsBetweenInterstitials && interstitialAllowed && interstitial != nil
     }
 
+    /// 全画面広告(リワードも)が、画面に重なっている間か。出し始めてから閉じるまで true。
+    /// この間は、ゲームを始めない・進めない(1.6.1 まで、広告の裏でスワイプ弾幕が始まって被弾することがあった)
+    var isCovering: Bool {
+        guard interstitialDismiss != nil || onDismiss != nil else { return false }
+        // 閉じた知らせが届かなかったときに、ゲームが止まったままにならないように: 出し始めから5秒たっていて、
+        // 広告を出した元の画面がまた一番上にあるなら、もう閉じている
+        if Date().timeIntervalSince(presentedAt) > 5, let from = presentedFrom, Self.topViewController() === from { return false }
+        return true
+    }
+    private var presentedAt = Date.distantPast
+    private weak var presentedFrom: UIViewController?
+    private func willPresent(from vc: UIViewController) {
+        presentedAt = Date()
+        presentedFrom = vc
+        AudioManager.shared.adWillShow()   // 広告の音と BGM を重ねない(閉じたら finishPresentation で戻す)
+    }
+
     /// 次へ進むときに、出す条件がそろっていれば全画面広告を出す(閉じるまで待つ)。出さなかったら false
+    /// allowed: 出す直前に確かめる。待っている間(広告の読み直しなど)に、次のプレイが始まっていたら出さないため
     @discardableResult
-    func showInterstitialIfDue() async -> Bool {
+    func showInterstitialIfDue(allowed: @MainActor () -> Bool = { true }) async -> Bool {
         await refreshExpiredInterstitial()
-        guard playsSinceAd >= Self.playsBetweenInterstitials, interstitialAllowed,
+        guard playsSinceAd >= Self.playsBetweenInterstitials, interstitialAllowed, !isCovering, allowed(),
               let ad = interstitial, let vc = Self.topViewController() else { return false }
         playsSinceAd = 0
         lastAdAt = Date()
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             interstitialDismiss = { cont.resume() }
-            AudioManager.shared.adWillShow()   // 広告の音と BGM を重ねない(閉じたら finishPresentation で戻す)
+            willPresent(from: vc)
             ad.present(from: vc)
         }
         return true
@@ -349,12 +370,12 @@ final class AdsService: NSObject, ObservableObject, FullScreenContentDelegate {
     @discardableResult
     func showInterstitialNow() async -> Bool {
         await refreshExpiredInterstitial()
-        guard interstitialAllowed, let ad = interstitial, let vc = Self.topViewController() else { return false }
+        guard interstitialAllowed, !isCovering, let ad = interstitial, let vc = Self.topViewController() else { return false }
         playsSinceAd = 0
         lastAdAt = Date()
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
             interstitialDismiss = { cont.resume() }
-            AudioManager.shared.adWillShow()   // 広告の音と BGM を重ねない(閉じたら finishPresentation で戻す)
+            willPresent(from: vc)
             ad.present(from: vc)
         }
         return true
@@ -362,11 +383,11 @@ final class AdsService: NSObject, ObservableObject, FullScreenContentDelegate {
 
     /// 広告を見終えて報酬を得たら true
     func showRewarded() async -> Bool {
-        guard let ad = rewarded, let vc = Self.topViewController() else { return false }
+        guard !isCovering, let ad = rewarded, let vc = Self.topViewController() else { return false }
         earned = false
         return await withCheckedContinuation { cont in
             onDismiss = { cont.resume(returning: $0) }
-            AudioManager.shared.adWillShow()   // 広告の音と BGM を重ねない(閉じたら finishPresentation で戻す)
+            willPresent(from: vc)
             ad.present(from: vc) { [weak self] in self?.earned = true }
         }
     }

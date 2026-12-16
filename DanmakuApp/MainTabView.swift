@@ -79,6 +79,7 @@ struct MainTabView: View {
             if ads.playingTabs.contains("battle"), $0 != .battle { pendingTab = $0; tab = .battle; return }
             // スワイプ弾幕のプレイ中も同じ(通知を開いたときなど。終わってから移る)
             if ads.lockedTabs.contains("swipe"), $0 != .swipe { pendingTab = $0; tab = .swipe; return }
+            ads.currentTab = $0.id
             opened.insert($0); if $0 == .battle { battleSeen = true }; if $0 == .shop { shopSeenDay = rewards.today }
             // メニューのタブへ移ったら、メニューの曲に戻す(スワイプやバトルの曲が、ほかの画面で鳴り続けないように)
             if $0 == .play || $0 == .shop || $0 == .settings { AudioManager.shared.play(.menu) }

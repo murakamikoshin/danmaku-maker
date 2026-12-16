@@ -142,6 +142,7 @@ struct PlayView: View {
     let onExit: () -> Void
     @StateObject private var model: PlayModel
     @State private var startedOnce = false
+    @State private var leavingResult = false
     @EnvironmentObject private var ads: AdsService
     @EnvironmentObject private var purchases: PurchaseService
     @State private var showStore = false
@@ -194,8 +195,8 @@ struct PlayView: View {
                 .overlay {
                     if let r = model.result {
                         ResultView(result: r, isTest: isTest, trial: trial, partialTest: partialTest, mrecUnitID: mrecAllowed ? ads.mrecUnitID : nil, share: share, ranking: ranking, moves: model.finalMoves, boss: model.stage.usedBosses.first,
-                                   retry: { Task { await retryWithAdBreak() } },   // もう一度は、3回続けるごとに全画面広告を挟む
-                                   back: { Task { await adBreak(); onExit() } },
+                                   retry: { leaveResult { await retryWithAdBreak() } },   // もう一度は、3回続けるごとに全画面広告を挟む
+                                   back: { leaveResult { await adBreak(); onExit() } },
                                    trialNeedsAd: model.trialFreeRetries == 0, trialFreeLeft: model.trialFreeRetries)
                     }
                 }
@@ -309,6 +310,13 @@ struct PlayView: View {
             .background(Color.black.opacity(0.35), in: PixelRect(cornerRadius: 6))
             .animation(.easeOut(duration: 0.2), value: model.lifeLeft)
         }
+    }
+
+    /// 結果画面から進む(もう一度・戻る)。広告を待っている間に続けて押されても、1回だけにする(始まったプレイに広告が重ならないように)
+    private func leaveResult(_ next: @escaping () async -> Void) {
+        guard !leavingResult else { return }
+        leavingResult = true
+        Task { await next(); leavingResult = false }
     }
 
     /// 結果画面から次へ進むときの全画面広告。広告削除の購入者・テストプレイには出さない

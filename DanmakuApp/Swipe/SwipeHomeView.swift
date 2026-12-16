@@ -72,11 +72,21 @@ struct SwipeHomeView: View {
     /// 区切りの良いところ(やめる・ランキングを閉じる)で、条件がそろっていれば全画面広告を出す。広告削除の購入者には出さない
     private func breakAd() {
         guard !purchases.isPremium else { return }
-        Task { try? await Task.sleep(nanoseconds: 600_000_000); await ads.showInterstitialIfDue() }   // 画面が閉じ終わってから
+        Task {
+            try? await Task.sleep(nanoseconds: 600_000_000)   // 画面が閉じ終わってから
+            // 待っている間に、次のプレイを始めた・別の画面を開いた・ほかのタブへ移ったときは、出さない(次の区切りで出す)。
+            // 1.6.1 までは確かめずに出していて、始まったプレイに広告が重なり、操作できないまま被弾することがあった
+            await ads.showInterstitialIfDue {
+                !busy && (model.phase == .title || model.phase == .over) && !showRanking && !showStamina
+                    && ads.currentTab == "swipe" && ads.coverCount == 0 && ads.playingTabs.isEmpty
+            }
+        }
     }
 
     private func makeScene() {
         let sc = SwipeScene(model: model, effects: cosmetics.effectsOn)
+        let ads = self.ads
+        sc.isCovered = { [weak ads] in ads?.isCovering ?? false }
         sc.onAdvance = {
             Task { @MainActor in
                 await model.advanceAfterResult()
@@ -86,7 +96,7 @@ struct SwipeHomeView: View {
     }
 
     private func start(author: String?, name: String = "") {
-        guard !busy else { return }
+        guard !busy, !ads.isCovering else { return }   // 広告が重なり始めた瞬間のタップでは始めない
         busy = true
         // 結果画面から「もう一度」を2回押すごとに、全画面広告を挟む(広告削除の購入者には出さない)
         let fromResult = model.phase == .over
