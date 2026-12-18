@@ -59,6 +59,8 @@ jobs:
           shot shop ja 20 -open-shop
           shot shop_bosses ja 20 -open-shop -shop-bosses
           shot shop_patterns ja 20 -open-shop -shop-focus patterns
+          shot shop_emitters ja 20 -open-shop -shop-focus emitters
+          shot shop_packs ja 20 -open-shop -shop-focus packs
           shot settings ja 20 -open-settings
           shot editor ja 20 -open-editor
           shot play ja 20 -open-stage o16
