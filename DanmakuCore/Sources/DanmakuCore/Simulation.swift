@@ -52,6 +52,17 @@ public struct Bullet: Equatable, Sendable {
     /// だんだん大きく・小さく(発射台の gz。1.6.0): 1秒あたりの大きさの倍率の変化と、行き着く倍率(0 は消える)
     public var scaleRate: Double = 0
     public var scaleTo: Double = 1
+    /// はじける数(発射台の bk。1.6.3): 分裂・地雷・近接信管がはじけて出す弾の数。0 はパターンの標準
+    public var burstN: Int = 0
+    /// ついていく発射台の番号(発射台の fo。1.6.3): 衛星がまわっている間、その発射台(ボス)が動いたぶんだけ一緒に動く。-1 はついていかない
+    public var anchor: Int = -1
+    /// はじけて生まれた弾に、親の弾の大きさ(だんだん大きく・小さくの途中も)・画面の外でも消さない・形を引き継ぐ(1.6.3。サーバーの inherit と同じ)。
+    /// 1.6.2 までは引き継がず、はじけると大きさが 100% に戻っていた
+    func inherit(into c: inout Bullet) {
+        c.scale = scale; c.scaleRate = scaleRate; c.scaleTo = scaleTo
+        c.wideCull = wideCull
+        if look < BulletLook.firstSpecial { c.look = look }
+    }
     /// だんだん大きく・小さく(1.6.0)の1ステップ。0 まで小さくなって消えたら false(ゲーム・見本・サーバーで同じ)
     public mutating func stepScale(dt: Double) -> Bool {
         if scaleRate == 0 { return true }
@@ -155,6 +166,8 @@ public struct Bullet: Equatable, Sendable {
     public var drawsAsBoomerang: Bool { look == 1 }
     /// 「棒」(細長いカプセル)で描くか(発射台の sh == 3。1.4.2 から。見た目だけ)
     public var drawsAsBar: Bool { look == 3 }
+    /// 「丸」で描くか(発射台の sh == 2。見た目だけ)。テーマの弾の形(花びら・星など)や、じぶんの画像に関係なく、つやのある丸い玉で描く(1.6.3)
+    public var drawsAsRound: Bool { look == 2 }
 
     /// チャージビームの印(script)。ビームは動かず、x, y が出る場所、vx, vy が向き(長さ1)、
     /// bounces が「まだ当たれるか」(1本のビームで当たるのは1回だけ)、age が出てからの経過秒。
@@ -260,18 +273,24 @@ public struct Bullet: Equatable, Sendable {
         if isMine {
             let speed = (vx * vx + vy * vy).squareRoot()
             let base = atan2(vy, vx)
+            let n = burstN > 0 ? burstN : DanmakuConfig.mineRing
             var out = [Bullet.blast(x: x, y: y, radius: DanmakuConfig.mineBlastRadius, warn: 0, color: color)]
-            for j in 0..<DanmakuConfig.mineRing {
-                let a = base + Double(j) * 2 * Double.pi / Double(DanmakuConfig.mineRing)
-                out.append(Bullet(x: x, y: y, vx: cos(a) * speed, vy: sin(a) * speed, color: color))
+            for j in 0..<n {
+                let a = base + Double(j) * 2 * Double.pi / Double(n)
+                var c = Bullet(x: x, y: y, vx: cos(a) * speed, vy: sin(a) * speed, color: color)
+                inherit(into: &c)
+                out.append(c)
             }
             return out
         }
         let speed = (vx * vx + vy * vy).squareRoot() * DanmakuConfig.splitSpeed
         let base = atan2(vy, vx)
-        return (0..<DanmakuConfig.splitCount).map { j in
-            let a = base + Double(j) * 2 * Double.pi / Double(DanmakuConfig.splitCount)
-            return Bullet(x: x, y: y, vx: cos(a) * speed, vy: sin(a) * speed, color: color)
+        let n = burstN > 0 ? burstN : DanmakuConfig.splitCount
+        return (0..<n).map { j in
+            let a = base + Double(j) * 2 * Double.pi / Double(n)
+            var c = Bullet(x: x, y: y, vx: cos(a) * speed, vy: sin(a) * speed, color: color)
+            inherit(into: &c)
+            return c
         }
     }
 }
@@ -900,9 +919,12 @@ public struct Simulation {
     /// 発射台 idx を、狙い方に合わせて撃つ。自機狙いは自機を、固定は真下を、ランダムはばらばらの場所を狙う
     private mutating func fire(_ m: Emitter, idx: Int, cx: Double, cy: Double, awakened: Bool, salt: UInt32) {
         var r = aimRng[idx]
+        let before = bullets.count
         Self.emitAimed(m, shot: shotCount[idx], cx: cx, cy: cy, px: player.x, py: player.y, aimRng: &r, rng: &rng,
                        into: &bullets, awakened: awakened, salt: salt)
         aimRng[idx] = r
+        // 衛星がついていく(1.6.3): まわっている弾に、発射台の番号を付ける
+        if m.fo == 1 { for j in before..<bullets.count where bullets[j].script == Bullet.boomerangScript { bullets[j].anchor = idx } }
     }
 
     /// 狙い方に合わせて 1 回撃つ(ゲームと、エディタの発射台の見本が同じ計算を使う)。
@@ -919,6 +941,28 @@ public struct Simulation {
             cx += o.dx; cy += o.dy
         }
         defer {
+            // 1.6.3: 曲がり具合・円の広さ・はじける数(サーバーの fire と同じ順)
+            if let cv = m.cv {
+                let k = Double(cv) / 100
+                for j in before..<out.count where out[j].script == Bullet.boomerangScript { out[j].turn *= k }
+            }
+            if let ow = m.ow {
+                let k = Double(ow) / 100
+                for j in before..<out.count {
+                    if out[j].script == Bullet.boomerangScript {
+                        // 衛星: 発射口(cx, cy)のまわりの円を広げる・縮める。同じ速さでまわるので、回る速さは半径に反比例
+                        out[j].x = cx + (out[j].x - cx) * k; out[j].y = cy + (out[j].y - cy) * k
+                        out[j].turn /= k
+                    } else if out[j].script == Bullet.whirlScript {
+                        // つむじ風: 輪の半径(u3)を変えて、最初の位置を置き直す
+                        out[j].u3 *= k
+                        out[j].x = out[j].u0 + cos(out[j].u2) * out[j].u3; out[j].y = out[j].u1 + sin(out[j].u2) * out[j].u3
+                    }
+                }
+            }
+            if let bk = m.bk {
+                for j in before..<out.count where out[j].script == 2 || out[j].isMine || out[j].script == Bullet.proximityScript { out[j].burstN = bk }
+            }
             // 光線の予告・照射の秒数(1.5.2)。狙いを合わせる時間(u0)も、予告と同じ割合でのばす・縮める
             if m.bc != nil || m.bf != nil {
                 for j in before..<out.count where out[j].isBeam {
@@ -978,6 +1022,26 @@ public struct Simulation {
         mookHP = sp.emitters.map { sp.mooksBreakable && Simulation.hasMook($0, boss: sp.boss) ? sp.mookHits : 0 }
         mookFlash = Array(repeating: 0, count: sp.emitters.count)
         chaseDX = Array(repeating: 0, count: sp.emitters.count)
+        anchorPrev = Array(repeating: nil, count: sp.emitters.count)
+    }
+    /// ついていく衛星(1.6.3)のための、発射台(ボス)の1ステップ前の位置。場面の始めに空に戻す
+    private var anchorPrev: [Point?] = []
+    /// 衛星がついていく(1.6.3): 発射台(ボスの位置から撃つものはボス)が前のステップから動いたぶんだけ、まわっている衛星を動かす。
+    /// 発射より前に呼ぶ(サーバーの fullsim.ts と同じ順)
+    private mutating func followAnchors() {
+        let sp = spec
+        guard sp.emitters.contains(where: { $0.fo == 1 }) else { return }
+        if anchorPrev.count != sp.emitters.count { anchorPrev = Array(repeating: nil, count: sp.emitters.count) }
+        var delta: [Int: (dx: Double, dy: Double)] = [:]
+        for (idx, m) in sp.emitters.enumerated() where m.fo == 1 {
+            let q = isBoss && !m.firesFromPoint ? bossPosition : emitterPoint(idx)
+            if let p = anchorPrev[idx] { delta[idx] = (q.x - p.x, q.y - p.y) }
+            anchorPrev[idx] = q
+        }
+        if delta.isEmpty { return }
+        for i in bullets.indices where bullets[i].anchor >= 0 && bullets[i].script == Bullet.boomerangScript && bullets[i].homeLeft > 0 {
+            if let d = delta[bullets[i].anchor] { bullets[i].x += d.dx; bullets[i].y += d.dy }
+        }
     }
     /// 自機を追う発射台の、決めた場所からの横のずれ(px。1.5.4)。場面の始めに 0 に戻す
     private var chaseDX: [Double] = []
@@ -1287,6 +1351,7 @@ public struct Simulation {
             let lim = Simulation.bossChaseSpeed * dt
             bossChaseDX += min(lim, max(-lim, want - bossChaseDX))
         }
+        if waveT >= 0 { followAnchors() }
         let bp = isBoss ? bossPosition : Point(x: 0, y: 0)
         if isBoss {
             let ph = phaseOf()
@@ -1327,7 +1392,9 @@ public struct Simulation {
                 let br = bossHitRadius
                 // 吸い込みの間は、ボスに当たらない(口に届いて食べられる)
                 if !dragon.absorbing && dx * dx + dy * dy < br * br {
-                    if holding { continue }   // 耐久の段階: 弾は消えるだけ
+                    // 耐久の段階・段階が変わった直後の名前の帯の間(1.6.3。ボスがまだ撃たない間): 弾は消えるだけ。
+                    // 1.6.2 までは帯の間も減って、次の段階の体力を撃たれる前に削れていた
+                    if holding || (banner > 0 && !isDamageRace) { continue }
                     damageDealt += s.damage
                     if !isDamageRace { hp = max(floor, hp - s.damage) }
                     flash = 0.06; continue

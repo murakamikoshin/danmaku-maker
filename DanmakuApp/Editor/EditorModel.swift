@@ -92,6 +92,7 @@ extension Emitter {
         i = d.i; c = d.c; v = d.v; r = d.r
         a = 0; k = 0; sh = nil; aim = nil; mir = nil; yr = nil
         sz = nil; om = nil; jr = nil; bc = nil; bf = nil; rv = nil
+        bk = nil; cv = nil; ow = nil; fo = nil
     }
 
     /// パターンを変えたとき、位置・タイミング・色は残して、弾の設定だけ初期値に戻す
@@ -105,6 +106,12 @@ extension Emitter {
         if Emitter.positionless.contains(p) { jr = nil; mv = nil; mw = nil; mt = nil }
         if p.dragonMove != nil { sz = nil; om = nil; jr = nil; rv = nil; mv = nil; mw = nil; mt = nil }
         if !Emitter.beamPatterns.contains(p) { bc = nil; bf = nil }   // 光線を撃たないパターンでは使わない
+        // 1.6.3: はじける数・曲がり具合・円の広さ・衛星がついていくは、効くパターンでだけ残す。動きを外したら向き・始まりの位置も外す
+        if !Emitter.burstPatterns.contains(p) { bk = nil }
+        if !Emitter.curvePatterns.contains(p) { cv = nil }
+        if !Emitter.ringPatterns.contains(p) { ow = nil }
+        if p != .orbit { fo = nil }
+        if mv == nil || mv == EmitterMove.chase.rawValue { mr = nil; ma = nil }
         // 狙い方が効かないパターンでは外す(雨のように、ランダムだけ効くものは固定を外す)
         switch aimSupport {
         case .none: aim = nil

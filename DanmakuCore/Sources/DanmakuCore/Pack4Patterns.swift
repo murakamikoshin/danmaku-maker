@@ -24,7 +24,7 @@ extension Bullet {
     public var isMark: Bool { script == Bullet.markScript }
 
     /// 近接信管がはじけたときの弾の数と、速さの割合
-    static let proximityCount = 6
+    public static let proximityCount = 6
     static let proximitySpeed = 0.55
 
     /// パック4の弾の1ステップ。パック4の弾でなければ nil
@@ -78,9 +78,12 @@ extension Bullet {
     func proximityChildren() -> [Bullet] {
         let speed = (vx * vx + vy * vy).squareRoot() * Bullet.proximitySpeed
         let base = atan2(vy, vx)
-        return (0..<Bullet.proximityCount).map { j in
-            let a = base + Double(j) * 2 * Double.pi / Double(Bullet.proximityCount)
-            return Bullet(x: x, y: y, vx: cos(a) * speed, vy: sin(a) * speed, color: color)
+        let n = burstN > 0 ? burstN : Bullet.proximityCount
+        return (0..<n).map { j in
+            let a = base + Double(j) * 2 * Double.pi / Double(n)
+            var c = Bullet(x: x, y: y, vx: cos(a) * speed, vy: sin(a) * speed, color: color)
+            inherit(into: &c)
+            return c
         }
     }
 }

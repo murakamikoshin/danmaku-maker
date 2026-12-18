@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { decodeReplay, simulate, isShotType, type SimStage } from "../src/fullsim.js";
+import { changedIn163, decodeReplay, simulate, simulateReplay, isShotType, type SimStage } from "../src/fullsim.js";
 
 interface Fixture {
   name: string;
@@ -58,5 +58,30 @@ describe("サーバーのゲーム計算は、アプリ(Swift)の計算と同じ
     expect(decodeReplay("!!!", 100)).toBeNull();
     expect(decodeReplay("AAAA", 100)).toBeNull();
     expect(decodeReplay(Buffer.from([1, 1, 2, 3, 4]).toString("base64"), 100)).toBeNull();
+  });
+});
+
+describe("1.6.3 の計算の変更と、古いアプリの記録", () => {
+  const phased = { mode: "boss", durationSec: 60, bossHp: 300, bossMove: 0, emitters: [{ t: "ring", x: 0.5, y: 0.2, s: 0, e: 60, i: 3, c: 2, v: 1, r: 0, k: 0, ph: 0 }] } as unknown as SimStage;
+  it("段階が変わった直後の名前の帯の間は、ボスに攻撃が効かない(1.6.2 までは効いた)", () => {
+    const moves = new Int8Array(0);
+    const now = simulate(phased, moves, 0, "standard");
+    const old = simulate(phased, moves, 0, "standard", undefined, 0, false, true);
+    // 動かずに真下から撃ち続けると、帯の間のぶんだけ倒すのが遅れる
+    expect(now.outcome).toBe("cleared");
+    expect(old.outcome).toBe("cleared");
+    expect(now.tick).toBeGreaterThan(old.tick);
+    expect(changedIn163(phased)).toBe(true);
+  });
+  it("1.6.2 までのアプリで倒した記録も受け付ける", () => {
+    // 1.6.2 の計算で、ちょうど倒せる長さの操作記録
+    const old = simulate(phased, new Int8Array(0), 0, "standard", undefined, 0, false, true);
+    const moves = new Int8Array(old.tick * 2);
+    const r = simulateReplay(phased, moves, old.tick);
+    expect(r.outcome).toBe("cleared");
+  });
+  it("大きさを変えていない、ふつうの生き残りは変わらない", () => {
+    const st = { mode: "survive", durationSec: 20, emitters: [{ t: "split", x: 0.5, y: 0.2, s: 0, e: 20, i: 0.5, c: 6, v: 2, r: 0, k: 0, ph: 0 }] } as unknown as SimStage;
+    expect(changedIn163(st)).toBe(false);
   });
 });

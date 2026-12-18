@@ -9,7 +9,7 @@ public enum DanmakuConfig {
     /// 10=1.5.1〜の弾の大きさ・白い弾・画面の外から戻る弾・発射位置のランダム・段階ごとのボスの動き、
     /// 11=1.5.2〜の耐久の段階・8色目と9色目の弾、12=1.5.4〜の逆再生・発射台の動き・1より遅い弾、13=1.5.6〜のボスの「動かない」)。
     /// サーバーが、これより高いレベルのステージに needs を付けたら、遊ばせずにアップデートを案内する
-    public static let contentLevel = 14
+    public static let contentLevel = 15
     public static let width = 360.0
     public static let height = 540.0
     /// 固定ステップ（秒）。描画フレームとは無関係に、必ずこの刻みで進める
@@ -570,9 +570,9 @@ public struct Wave: Codable, Equatable, Sendable {
         let nPh = isBoss ? (Wave.sanitizedPhaseCount(phases) ?? 3) : 3
         let ems = emitters.prefix(DanmakuConfig.maxEmitters).map { m in
             Emitter(t: Wave.allowedPattern(m.t, look: look),
-                    x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, 0.6)),
+                    x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, Emitter.maxY)),
                     s: r2(clamp(m.s, 0, 180)), e: r2(clamp(m.e, 0, 180)),
-                    i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
+                    i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, Double(Emitter.maxCount))),
                     v: r2(clamp(m.v.isFinite ? m.v : 1, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
                     k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: isBoss ? Emitter.sanitizedPhase(m.ph, count: nPh) : 0,
                     p: isBoss && m.p == 1 ? 1 : 0,
@@ -583,7 +583,8 @@ public struct Wave: Codable, Equatable, Sendable {
                     sz: m.sz, om: m.om, jr: m.jr,
                     bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil,
                     rv: m.rv, mv: !isBoss || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt,
-                    bn: m.bn, bo: m.bo, bb: m.bb, hl: Emitter.healPatternOK(m.t) ? m.hl : nil, gz: m.gz, gt: m.gt)
+                    bn: m.bn, bo: m.bo, bb: m.bb, hl: Emitter.healPatternOK(m.t) ? m.hl : nil, gz: m.gz, gt: m.gt,
+                    mr: m.mr, ma: m.ma, bk: m.bk, cv: m.cv, ow: m.ow, fo: m.fo)
         }
         var out = Wave(kind: kind, durationSec: d, bossHp: hp, bossMove: mv, emitters: isBoss ? Array(ems) : Wave.fixedTiming(Array(ems), limit: d), warning: (isBoss && warning == true) ? true : nil,
                     defeat: isBoss ? Wave.sanitizedDefeat(defeat) : nil,
@@ -777,12 +778,25 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// 0〜300 の 10 刻み(0 は消えてなくなる)。gt は 0.5〜10 の 0.5 刻み(nil は 2 秒)。needs: 14
     public var gz: Int?
     public var gt: Double?
+    /// 動きの向きを反対にする(1.6.3 から。1 だけ)。左右の往復は左から、上下は上から、円・8の字は反対まわり。needs: 15
+    public var mr: Int?
+    /// 動き始めの位置(度。1.6.3 から): 0〜345 の 15 刻み(0 は入れない)。1周のうちの、どこから動き始めるか(円なら周り始めの角度)。needs: 15
+    public var ma: Int?
+    /// はじける数(1.6.3 から): 分裂・地雷・近接信管などが、はじけて出す弾の数。2〜24(nil はパターンの標準)。needs: 15
+    public var bk: Int?
+    /// 曲がり具合(%。1.6.3 から): うずまき玉・三連輪・ブーメランの、曲がる強さ。0〜300 の 10 刻み(100 は入れない)。needs: 15
+    public var cv: Int?
+    /// 円の広さ(%。1.6.3 から): 衛星・つむじ風の、弾が作る円の半径。30〜300 の 10 刻み(100 は入れない)。needs: 15
+    public var ow: Int?
+    /// 衛星が、動く発射台・ボスについていく(1.6.3 から。1 だけ)。まわっている間だけついていき、飛び出したあとは離れる。needs: 15
+    public var fo: Int?
 
     public init(t: Pattern, x: Double = 0.5, y: Double = 0.2, s: Double = 0, e: Double = 30,
                 i: Double = 1, c: Int = 16, v: Double = 2, r: Double = 0, k: Int = 0, ph: Int = 0, p: Int = 0, a: Int = 0, path: [Double]? = nil, sh: Int? = nil, mir: Int? = nil, aim: Int? = nil, yr: Int? = nil,
                 sz: Int? = nil, om: Int? = nil, jr: Int? = nil, bc: Double? = nil, bf: Double? = nil,
                 rv: Int? = nil, mv: Int? = nil, mw: Int? = nil, mt: Double? = nil,
-                bn: Double? = nil, bo: Double? = nil, bb: Int? = nil, hl: Int? = nil, gz: Int? = nil, gt: Double? = nil) {
+                bn: Double? = nil, bo: Double? = nil, bb: Int? = nil, hl: Int? = nil, gz: Int? = nil, gt: Double? = nil,
+                mr: Int? = nil, ma: Int? = nil, bk: Int? = nil, cv: Int? = nil, ow: Int? = nil, fo: Int? = nil) {
         self.t = t; self.x = x; self.y = y; self.s = s; self.e = e
         self.i = i; self.c = c; self.v = v; self.r = r; self.k = k; self.ph = ph; self.p = p; self.a = a
         self.path = path
@@ -808,6 +822,70 @@ public struct Emitter: Codable, Equatable, Sendable {
         self.hl = free && hl == 1 ? 1 : nil
         self.gz = free ? Emitter.sanitizedGrowSize(gz) : nil
         self.gt = self.gz == nil ? nil : Emitter.sanitizedGrowTime(gt)
+        // 1.6.3: 動きの向き・動き始めの位置(動く発射台だけ。自機を追うには効かない)、はじける数・曲がり具合・円の広さ・衛星がついていく(効くパターンだけ)
+        let kind = move.flatMap(EmitterMove.init(rawValue:))
+        let turns = kind != nil && kind != .chase
+        self.mr = turns && mr == 1 ? 1 : nil
+        self.ma = turns ? Emitter.sanitizedMoveAngle(ma) : nil
+        self.bk = free && Emitter.burstPatterns.contains(t) ? Emitter.sanitizedBurstCount(bk) : nil
+        self.cv = free && Emitter.curvePatterns.contains(t) ? Emitter.sanitizedCurve(cv) : nil
+        self.ow = free && Emitter.ringPatterns.contains(t) ? Emitter.sanitizedRingSize(ow) : nil
+        self.fo = free && t == .orbit && fo == 1 ? 1 : nil
+    }
+
+    // MARK: 1.6.3 の設定
+
+    /// 発射台の縦の位置の上限(1.6.3 から画面の下の端まで。それまでは 0.6。0.6 より下は needs: 15)
+    public static let maxY = 1.0
+    public static let legacyMaxY = 0.6
+    /// 1回に撃つ数の上限(1.6.3 から 72。それまでは 36。36 より多いものは needs: 15)
+    public static let maxCount = 72
+    public static let legacyMaxCount = 36
+    /// 動き始めの位置(度)の刻み
+    public static let moveAngleStep = 15
+    public static func sanitizedMoveAngle(_ v: Int?) -> Int? {
+        guard let v else { return nil }
+        let r = ((Int((Double(v) / Double(moveAngleStep)).rounded()) * moveAngleStep) % 360 + 360) % 360
+        return r == 0 ? nil : r
+    }
+    /// はじける数の範囲
+    public static let burstCountRange = 2...24
+    public static func sanitizedBurstCount(_ v: Int?) -> Int? {
+        guard let v else { return nil }
+        return min(max(v, burstCountRange.lowerBound), burstCountRange.upperBound)
+    }
+    /// 曲がり具合(%)の範囲。100 は標準(保存しない)
+    public static let curveRange = 0...300
+    public static func sanitizedCurve(_ v: Int?) -> Int? {
+        guard let v else { return nil }
+        let r = Int((Double(min(max(v, curveRange.lowerBound), curveRange.upperBound)) / 10).rounded()) * 10
+        return r == 100 ? nil : r
+    }
+    /// 円の広さ(%)の範囲。100 は標準(保存しない)
+    public static let ringSizeRange = 30...300
+    public static func sanitizedRingSize(_ v: Int?) -> Int? {
+        guard let v else { return nil }
+        let r = Int((Double(min(max(v, ringSizeRange.lowerBound), ringSizeRange.upperBound)) / 10).rounded()) * 10
+        return r == 100 ? nil : r
+    }
+    /// はじける数を決められるパターン(分裂・地雷・近接信管など。はじけて弾の輪を出すもの)。サーバーの BURST_PATTERNS と同じ
+    public static let burstPatterns: Set<Pattern> = [.split, .shatterRing, .splitCurtain, .mine, .proximity]
+    /// はじける数の標準(パターンごと。地雷は 8、近接信管・分裂は 6)
+    public static func defaultBurstCount(_ t: Pattern) -> Int {
+        switch t {
+        case .mine: return DanmakuConfig.mineRing
+        case .proximity: return Bullet.proximityCount
+        default: return DanmakuConfig.splitCount
+        }
+    }
+    /// 曲がり具合を決められるパターン(弾の出し方の表で、カーブするもの)。サーバーの CURVE_PATTERNS と同じ
+    public static let curvePatterns: Set<Pattern> = [.tripleRing, .boomerang, .swirl]
+    /// 円の広さを決められるパターン(衛星・つむじ風)
+    public static let ringPatterns: Set<Pattern> = [.orbit, .whirlwind]
+    /// 1.6.3 の新しい設定・広げた範囲を使っているか(使っていれば needs: 15)
+    public var uses163: Bool {
+        mr != nil || ma != nil || bk != nil || cv != nil || ow != nil || fo != nil || mv == EmitterMove.spiral.rawValue
+            || y > Emitter.legacyMaxY + 1e-9 || c > Emitter.legacyMaxCount
     }
 
     /// 撃つ秒・止める秒の範囲(0.5 刻み)
@@ -875,16 +953,24 @@ public struct Emitter: Codable, Equatable, Sendable {
     public static func moveOffset(_ m: Emitter, t rawT: Double) -> (dx: Double, dy: Double) {
         guard let mv = m.move, mv != .chase else { return (0, 0) }
         let t = max(0, rawT), w = m.moveWidth, T = m.movePeriod
-        let ph = 2 * Double.pi * t / T
+        // 1.6.3: 向きを反対に(横のずれの符号を変える。上下の往復は縦)・動き始めの位置(1周の中の角度)。どちらも無ければ、これまでと同じ値
+        let dir: Double = m.mr == 1 ? -1 : 1
+        let a0 = Double(m.ma ?? 0)
+        let ph = m.ma == nil ? 2 * Double.pi * t / T : 2 * Double.pi * t / T + a0 * Double.pi / 180
         switch mv {
-        case .sway: return (w * sin(ph), 0)
-        case .bob: return (0, w * sin(ph))
-        case .circle: return (w * sin(ph), w * (1 - cos(ph)))
-        case .eight: return (w * sin(ph), w * 0.5 * sin(2 * ph))
+        case .sway: return (dir * w * sin(ph), 0)
+        case .bob: return (0, dir * w * sin(ph))
+        case .circle: return (dir * w * sin(ph), w * (1 - cos(ph)))
+        case .eight: return (dir * w * sin(ph), w * 0.5 * sin(2 * ph))
         case .zigzag:
             // 三角波(角で折り返す)。三角関数を使わず、端末とサーバーで同じ値にする
             func tri(_ u: Double) -> Double { let f = u + 0.25 - (u + 0.25).rounded(.down); return 1 - 4 * abs(f - 0.5) }
-            return (w * tri(t / T), w * 0.25 * tri(4 * t / T))
+            let u = m.ma == nil ? t / T : t / T + a0 / 360
+            return (dir * w * tri(u), w * 0.25 * tri(4 * u))
+        case .spiral:
+            // 螺旋(1.6.3): 決めた場所を中心にまわりながら、4周かけて幅まで広がって、また中心へ戻る
+            let rad = w * (0.5 - 0.5 * cos(Double.pi * t / (2 * T)))
+            return (dir * rad * sin(ph), -rad * cos(ph))
         case .chase: return (0, 0)
         }
     }
@@ -1083,7 +1169,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// ボス戦で、好きな場所から出すか
     public var firesFromPoint: Bool { p == 1 }
 
-    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr, bc, bf, nm, rv, mv, mw, mt, bn, bo, bb, hl, gz, gt }
+    private enum CodingKeys: String, CodingKey { case t, x, y, s, e, i, c, v, r, k, ph, p, a, path, sh, mir, aim, yr, sz, om, jr, bc, bf, nm, rv, mv, mw, mt, bn, bo, bb, hl, gz, gt, mr, ma, bk, cv, ow, fo }
 
     /// 出す場所が標準(ボス)のときは、データに入れない(これまでの投稿と同じ形のまま)
     public func encode(to encoder: Encoder) throws {
@@ -1118,6 +1204,15 @@ public struct Emitter: Codable, Equatable, Sendable {
             try c.encode(gz, forKey: .gz)
             if let gt = Emitter.sanitizedGrowTime(gt) { try c.encode(gt, forKey: .gt) }
         }
+        // 1.6.3
+        if let mv, mv != EmitterMove.chase.rawValue {
+            if mr == 1 { try c.encode(1, forKey: .mr) }
+            if let ma = Emitter.sanitizedMoveAngle(ma) { try c.encode(ma, forKey: .ma) }
+        }
+        if Emitter.burstPatterns.contains(t), let bk = Emitter.sanitizedBurstCount(bk) { try c.encode(bk, forKey: .bk) }
+        if Emitter.curvePatterns.contains(t), let cv = Emitter.sanitizedCurve(cv) { try c.encode(cv, forKey: .cv) }
+        if Emitter.ringPatterns.contains(t), let ow = Emitter.sanitizedRingSize(ow) { try c.encode(ow, forKey: .ow) }
+        if t == .orbit && fo == 1 { try c.encode(1, forKey: .fo) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -1156,6 +1251,14 @@ public struct Emitter: Codable, Equatable, Sendable {
         hl = (try? d.decodeIfPresent(Int.self, forKey: .hl)).flatMap { $0 == 1 ? 1 : nil }
         gz = Emitter.sanitizedGrowSize((try? d.decodeIfPresent(Int.self, forKey: .gz)) ?? nil)
         gt = gz == nil ? nil : Emitter.sanitizedGrowTime((try? d.decodeIfPresent(Double.self, forKey: .gt)) ?? nil)
+        // 1.6.3(効かない組み合わせは読み捨てる。サーバーの検証と同じ形)
+        let turns = mv != nil && mv != EmitterMove.chase.rawValue
+        mr = turns ? (try? d.decodeIfPresent(Int.self, forKey: .mr)).flatMap { $0 == 1 ? 1 : nil } : nil
+        ma = turns ? Emitter.sanitizedMoveAngle((try? d.decodeIfPresent(Int.self, forKey: .ma)) ?? nil) : nil
+        bk = Emitter.burstPatterns.contains(t) ? Emitter.sanitizedBurstCount((try? d.decodeIfPresent(Int.self, forKey: .bk)) ?? nil) : nil
+        cv = Emitter.curvePatterns.contains(t) ? Emitter.sanitizedCurve((try? d.decodeIfPresent(Int.self, forKey: .cv)) ?? nil) : nil
+        ow = Emitter.ringPatterns.contains(t) ? Emitter.sanitizedRingSize((try? d.decodeIfPresent(Int.self, forKey: .ow)) ?? nil) : nil
+        fo = t == .orbit ? (try? d.decodeIfPresent(Int.self, forKey: .fo)).flatMap { $0 == 1 ? 1 : nil } : nil
     }
 }
 
@@ -1603,9 +1706,9 @@ public struct Stage: Codable, Equatable, Sendable {
         let nPh = isBossMode ? (Wave.sanitizedPhaseCount(phases) ?? 3) : 3
         let ems = emitters.prefix(DanmakuConfig.maxEmitters).map { m in
             Emitter(t: Wave.allowedPattern(m.t, look: look),
-                    x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, 0.6)),
+                    x: r2(clamp(m.x, 0, 1)), y: r2(clamp(m.y, 0, Emitter.maxY)),
                     s: r2(clamp(m.s, 0, 180)), e: r2(clamp(m.e, 0, 180)),
-                    i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, 36)),
+                    i: r2(clamp(m.i, 0.05, Emitter.maxInterval)), c: Int(clamp(Double(m.c), 1, Double(Emitter.maxCount))),
                     v: r2(clamp(m.v.isFinite ? m.v : 1, Emitter.speedRange.lowerBound, Emitter.speedRange.upperBound)), r: clamp(m.r, -90, 90).rounded(),
                     // 生き残りでは段階を使わない(ボス戦で段階を選んでから生き残りに変えると、サーバーに断られて投稿できなかった)
                     k: Int(clamp(Double(m.k), 0, Double(Emitter.lastColor))), ph: mode == .survive ? 0 : Emitter.sanitizedPhase(m.ph, count: nPh),
@@ -1617,7 +1720,8 @@ public struct Stage: Codable, Equatable, Sendable {
                     sz: m.sz, om: m.om, jr: m.jr,
                     bc: Emitter.beamPatterns.contains(m.t) ? m.bc : nil, bf: Emitter.beamPatterns.contains(m.t) ? m.bf : nil,
                     rv: m.rv, mv: mode == .survive || m.p == 1 ? m.mv : nil, mw: m.mw, mt: m.mt,
-                    bn: m.bn, bo: m.bo, bb: m.bb, hl: Emitter.healPatternOK(m.t) ? m.hl : nil, gz: m.gz, gt: m.gt)
+                    bn: m.bn, bo: m.bo, bb: m.bb, hl: Emitter.healPatternOK(m.t) ? m.hl : nil, gz: m.gz, gt: m.gt,
+                    mr: m.mr, ma: m.ma, bk: m.bk, cv: m.cv, ow: m.ow, fo: m.fo)
         }
         // 耐久: 標準(ライフ1)は未指定に揃える。サーバーの検証と同じ丸め方
         let lm = effectiveLifeMode, lc = effectiveLifeCount

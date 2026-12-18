@@ -36,7 +36,7 @@ final class Release154Tests: XCTestCase {
         XCTAssertEqual(Emitter.sanitizedMovePeriod(2.7), 2.5)
         let slow = Stage(name: "s", mode: .survive, durationSec: 20, emitters: [Emitter(t: .ring, v: 0.01)]).sanitized()
         XCTAssertEqual(slow.emitters[0].v, 0.1)
-        XCTAssertNil(EmitterMove.sanitized(7))
+        XCTAssertNil(EmitterMove.sanitized(8))   // 7 は 1.6.3 の螺旋
     }
 
     func testMoveOnlyWhereThePositionIsUsed() {
@@ -116,7 +116,8 @@ final class Release154Tests: XCTestCase {
             let o = Emitter.moveOffset(m, t: 0)
             XCTAssertEqual(o.dx, 0, accuracy: 1e-9, "\(mv) は決めた場所から始まる")
             XCTAssertEqual(o.dy, 0, accuracy: 1e-9, "\(mv)")
-            let back = Emitter.moveOffset(m, t: m.movePeriod)
+            // 螺旋(1.6.3)は、4周かけて広がって戻る
+            let back = Emitter.moveOffset(m, t: m.movePeriod * (mv == .spiral ? 4 : 1))
             XCTAssertEqual(back.dx, 0, accuracy: 1e-6, "\(mv) は1周で戻る")
             XCTAssertEqual(back.dy, 0, accuracy: 1e-6, "\(mv)")
         }

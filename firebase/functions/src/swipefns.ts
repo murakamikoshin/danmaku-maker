@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { FieldPath, FieldValue, getFirestore, type Firestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions/v2";
-import { decodeReplay, usesScaledBullets, type SimStage } from "./fullsim.js";
+import { decodeReplay, changedIn163, usesScaledBullets, type SimStage } from "./fullsim.js";
 import { candidatesOf, estimatedClearRate, playRunAsync, rankingKey, type FeedEntry } from "./swipe.js";
 import { botCanClear } from "./swipebot.js";
 import { addDrink, current, dayKeyJst, hasPass, refillKeep, spend, type StaminaState } from "./stamina.js";
@@ -240,6 +240,11 @@ export async function submitSwipeRun(uid: string, member: boolean, data: unknown
     return stageCache.get(id) ?? null;
   };
   let result = await playRunAsync(run.seed as number, usePool, blocked, source, decoded);
+  // はじけた弾の大きさは 1.6.3 で変わった。アプリの途中経過と合わないときは、1.6.2 までの計算でも確かめて、合うほうを使う
+  if ((firstDiff(clips, result) !== null || result.clipsPlayed < clips.length) && [...stageCache.values()].some((c) => c !== null && changedIn163(c.stage))) {
+    const v162 = await playRunAsync(run.seed as number, usePool, blocked, source, decoded, false, true);
+    if (!v162.invalid && (v162.clipsPlayed > result.clipsPlayed || (v162.clipsPlayed === result.clipsPlayed && firstDiff(clips, v162) === null))) result = v162;
+  }
   // 大きさを変えた弾の当たり判定は 1.6.2 で変わった。アプリの途中経過と合わないときは、1.6.1 までの当たり判定でも計算して、合うほうを使う
   if ((firstDiff(clips, result) !== null || result.clipsPlayed < clips.length) && [...stageCache.values()].some((c) => c !== null && usesScaledBullets(c.stage))) {
     const old = await playRunAsync(run.seed as number, usePool, blocked, source, decoded, true);

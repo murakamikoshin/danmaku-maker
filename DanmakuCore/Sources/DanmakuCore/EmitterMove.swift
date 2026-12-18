@@ -15,11 +15,15 @@ public enum EmitterMove: Int, CaseIterable, Codable, Sendable {
     case zigzag = 5
     /// 自機を追う(横だけ。幅の範囲で、自機の真上へ向かう)
     case chase = 6
+    /// 螺旋(1.6.3 から): まわりながら広がって、また中心へ戻る。円を持っている人が使える(別の商品にはしない)。needs: 15
+    case spiral = 7
 
     /// 無料で使える動き
     public var isFree: Bool { self == .sway || self == .bob }
     /// 買う動き(売り場に並べる順)
-    public static let paid: [EmitterMove] = allCases.filter { !$0.isFree }
+    public static let paid: [EmitterMove] = allCases.filter { !$0.isFree && $0.includedWith == nil }
+    /// 別の動きを買うとついてくる動き(螺旋は円についてくる)。ショップには並べない
+    public var includedWith: EmitterMove? { self == .spiral ? .circle : nil }
 
     /// 商品 ID の一部(com.koshin.danmakumaker.move.<key>)
     public var productKey: String {
@@ -30,6 +34,7 @@ public enum EmitterMove: Int, CaseIterable, Codable, Sendable {
         case .eight: return "eight"
         case .zigzag: return "zigzag"
         case .chase: return "chase"
+        case .spiral: return "spiral"
         }
     }
 

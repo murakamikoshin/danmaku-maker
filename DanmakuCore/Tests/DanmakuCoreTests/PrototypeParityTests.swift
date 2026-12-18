@@ -34,7 +34,8 @@ final class PrototypeParityTests: XCTestCase {
             XCTAssertTrue(snaps.isEmpty, "\(c.name): 比べ損ねたスナップショットあり")
             XCTAssertEqual(overTick, c.over?.tick, "\(c.name) 終了ステップ")
             XCTAssertEqual(sim.outcome == .cleared, c.over?.kind == "win", "\(c.name) 勝敗")
-            XCTAssertEqual(sim.hp, c.over?.hp, "\(c.name) 終了時HP")
+            // 1.6.3 から、段階が変わった直後の名前の帯の間はボスに攻撃が効かない(試作には無い決まり)。そのぶん、残る HP は試作より多くなることがある
+            if stage.mode == .boss, let hp = c.over?.hp { XCTAssertGreaterThanOrEqual(sim.hp, hp, "\(c.name) 終了時HP") } else { XCTAssertEqual(sim.hp, c.over?.hp, "\(c.name) 終了時HP") }
         }
     }
 }

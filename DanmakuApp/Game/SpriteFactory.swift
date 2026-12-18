@@ -117,6 +117,36 @@ enum SpriteFactory {
         return list
     }
 
+    private static var roundCache: [Theme: [UIImage]] = [:]
+    private static var roundTextureCache: [Theme: [SKTexture]] = [:]
+
+    /// 弾の形「丸」(1.6.3 から作り直し。12×12)。テーマの形(花びら・星・ひし形など)に関係なく、つやのある丸い玉。
+    /// 標準の弾(色の丸に白い芯)と見分けがつくよう、うすい光の輪・色の玉・左上の白いつやで描く。当たる広さは変わらない
+    static func roundImages(_ theme: Theme) -> [UIImage] {
+        if let c = roundCache[theme] { return c }
+        let list = Skin.of(theme).bulletColors.map { color in
+            image(size: CGSize(width: 12, height: 12)) { c in
+                c.setFillColor(color.withAlphaComponent(0.35).cgColor)
+                c.fillEllipse(in: CGRect(x: 0, y: 0, width: 12, height: 12))
+                c.setFillColor(color.cgColor)
+                c.fillEllipse(in: CGRect(x: 1.5, y: 1.5, width: 9, height: 9))
+                c.setStrokeColor(UIColor.white.withAlphaComponent(0.85).cgColor)
+                c.setLineWidth(0.9)
+                c.strokeEllipse(in: CGRect(x: 1.5, y: 1.5, width: 9, height: 9))
+                c.setFillColor(UIColor.white.withAlphaComponent(0.95).cgColor)
+                c.fillEllipse(in: CGRect(x: 3.2, y: 3.0, width: 3.4, height: 3.0))
+            }
+        }
+        roundCache[theme] = list
+        return list
+    }
+    static func rounds(_ theme: Theme) -> [SKTexture] {
+        if let c = roundTextureCache[theme] { return c }
+        let list = roundImages(theme).map(texture)
+        roundTextureCache[theme] = list
+        return list
+    }
+
     /// 弾の形「棒」(細長いカプセル。見た目だけ)。右向きに進む弾の絵。描くときに進む向きへ回す
     private static var barCache: [Theme: [UIImage]] = [:]
     private static var barTextureCache: [Theme: [SKTexture]] = [:]

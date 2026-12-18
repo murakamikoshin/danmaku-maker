@@ -86,6 +86,12 @@ final class CosmeticsStore: ObservableObject {
         customImageRevision += 1
     }
 
+    /// 弾の画像を、進む向きに回すか(見た目だけ。1.6.3)
+    func setCustomBulletRotates(_ on: Bool, color: Int?) {
+        CustomImageStore.setBulletRotates(on, name: CustomImageStore.name(.bullet, color: color))
+        customImageRevision += 1
+    }
+
     /// 弾の画像の大きさ(見た目だけ)
     func setCustomBulletSize(_ percent: Int, color: Int?) {
         CustomImageStore.setBulletSize(percent, name: CustomImageStore.name(.bullet, color: color))

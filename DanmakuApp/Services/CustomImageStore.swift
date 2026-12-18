@@ -53,6 +53,28 @@ enum CustomImageStore {
     }
     static func setBulletSize(_ v: Int, name: String) { UserDefaults.standard.set(v, forKey: "customimg.size.\(name)") }
 
+    /// 弾の画像を、進む向きに合わせて回すか(1.6.3。見た目だけ。真下へ進むときは、いまと同じ向き)
+    private static var rotateCache: [String: Bool] = [:]
+    static func bulletRotates(name: String) -> Bool {
+        if let c = rotateCache[name] { return c }
+        let v = UserDefaults.standard.bool(forKey: "customimg.rotate.\(name)")
+        rotateCache[name] = v
+        return v
+    }
+    static func setBulletRotates(_ v: Bool, name: String) {
+        UserDefaults.standard.set(v, forKey: "customimg.rotate.\(name)")
+        rotateCache[name] = v
+    }
+    /// 色 k の弾で使う画像(色ごと → 共通の順。bullet(color:) と同じ選び方)を、進む向きに回すか
+    static func bulletRotates(color k: Int) -> Bool {
+        for n in [name(.bullet, color: k), name(.bullet)] where load(name: n) != nil { return bulletRotates(name: n) }
+        return false
+    }
+    /// 進む向きに回すときの角度(ラジアン。画面の下向きを 0 とし、y が下向きの座標で時計回り)。止まっている弾は回さない
+    static func travelAngle(vx: Double, vy: Double) -> Double {
+        vx * vx + vy * vy < 1e-6 ? 0 : atan2(vy, vx) - Double.pi / 2
+    }
+
     /// 色 k の弾に使う画像と大きさの倍率。色ごとの画像 → 共通の画像の順。どちらもなければ nil(標準の絵)
     static func bullet(color k: Int) -> (image: UIImage, scale: CGFloat)? {
         for n in [name(.bullet, color: k), name(.bullet)] {

@@ -171,7 +171,9 @@ final class Release151Tests: XCTestCase {
         }
         XCTAssertTrue(reachedPhase2, "段階2まで進む")
         XCTAssertTrue(moved, "段階2から、止まっていたボスが動き出す")
-        XCTAssertLessThan(maxJump, 4, "段階が変わっても、ボスは瞬間移動しない(1ステップの移動が小さい)")
+        // ワープの動きそのものが、速いところで 1 ステップ 4.35px ほど動く(1.6.3 で、段階の名前の帯の間はボスが倒れにくくなり、そこまで見えるようになった)。
+        // 瞬間移動なら何十 px も飛ぶ
+        XCTAssertLessThan(maxJump, 4.5, "段階が変わっても、ボスは瞬間移動しない(1ステップの移動が小さい)")
     }
 
     func testWithoutPhaseMovesNothingChanges() {

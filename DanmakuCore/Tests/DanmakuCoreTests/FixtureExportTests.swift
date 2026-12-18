@@ -711,6 +711,39 @@ final class FixtureExportTests: XCTestCase {
             stages.append(("boss-p4-\(p.rawValue)", Stage(name: "p", mode: .boss, durationSec: 60, bossHp: 260, bossMove: 4, emitters: [m, g], lifeMode: .hp, lifeCount: 12).sanitized()))
         }
 
+        // 1.6.3: 動きの向き・動き始めの位置・螺旋、はじける数と大きさの引き継ぎ、曲がり具合・円の広さ・衛星がついていく、
+        // 画面の下のほうの発射台・37発以上、段階の名前の帯の間はボスに攻撃が効かない
+        func v163(_ list: [Emitter], mr: Int? = nil, ma: Int? = nil, bk: Int? = nil, cv: Int? = nil, ow: Int? = nil, fo: Int? = nil) -> [Emitter] {
+            list.map { var e = $0; e.mr = mr; e.ma = ma; e.bk = bk; e.cv = cv; e.ow = ow; e.fo = fo; return e }
+        }
+        for mv in [1, 2, 3, 4, 5, 7] {
+            let moved = movedEms(mookEms, mv: mv, mw: 70, mt: 2.5)
+            stages.append(("survive-move163-\(mv)", Stage(name: "m", mode: .survive, durationSec: 20,
+                emitters: v163(moved, mr: mv % 2 == 1 ? 1 : nil, ma: [nil, 90, 135, 270, 45, 330][[1, 2, 3, 4, 5, 7].firstIndex(of: mv)!]), lifeMode: .hp, lifeCount: 12).sanitized()))
+        }
+        stages.append(("survive-burst163", Stage(name: "k", mode: .survive, durationSec: 20,
+            emitters: v163(v160(sized(emitters([.split, .shatterRing, .splitCurtain, .mine, .proximity], boss: false), sz: 150), gz: 60, gt: 1.5), bk: 11),
+            lifeMode: .hp, lifeCount: 12).sanitized()))
+        stages.append(("boss-burst163-inherit", Stage(name: "k", mode: .boss, durationSec: 60, bossHp: 240, bossMove: 2,
+            emitters: v160(sized(emitters([.split, .mine, .proximity, .ring], boss: true), sz: 180), gz: 70), lifeMode: .hp, lifeCount: 12).sanitized()))
+        stages.append(("survive-curve-ring", Stage(name: "c", mode: .survive, durationSec: 20,
+            emitters: v163(emitters([.swirl, .boomerang, .tripleRing], boss: false), cv: 230) + v163(emitters([.orbit, .whirlwind], boss: false), ow: 220),
+            lifeMode: .hp, lifeCount: 12).sanitized()))
+        do {
+            var follow = v163(movedEms(emitters([.orbit, .orbit], boss: false), mv: 3, mw: 90, mt: 2), ma: 60, ow: 160, fo: 1)
+            follow[1].mir = 1
+            stages.append(("survive-orbit-follow", Stage(name: "f", mode: .survive, durationSec: 20, emitters: follow, lifeMode: .hp, lifeCount: 12).sanitized()))
+            var bossFollow = v163(emitters([.orbit, .whirlwind], boss: true), ow: 60)
+            bossFollow[0].fo = 1
+            stages.append(("boss-orbit-follow", Stage(name: "f", mode: .boss, durationSec: 60, bossHp: 250, bossMove: 4, emitters: bossFollow, lifeMode: .hp, lifeCount: 12).sanitized()))
+            var low = emitters([.ring, .aim, .flower], boss: false)
+            for i in low.indices { low[i].y = [0.75, 0.9, 1.0][i]; low[i].c = [48, 72, 40][i] }
+            stages.append(("survive-low-many", Stage(name: "l", mode: .survive, durationSec: 20, emitters: low, lifeMode: .hp, lifeCount: 14).sanitized()))
+            var st = Stage(name: "p", mode: .boss, durationSec: 90, bossHp: 600, bossMove: 1, emitters: emitters([.ring, .aim, .spiral], boss: true), lifeMode: .hp, lifeCount: 16)
+            st.phases = 5
+            stages.append(("boss-phase-banner163", st.sanitized()))
+        }
+
         var cases: [Case] = []
         var seed: UInt64 = 1
         let exportStart = Date()

@@ -16,8 +16,8 @@ final class SanitizeTests: XCTestCase {
         XCTAssertEqual(s.emitters.count, DanmakuConfig.maxEmitters)   // 17個目からは捨てる(1.4.1 から 16 個まで)
         XCTAssertEqual(DanmakuConfig.maxEmitters, 16)
         let m = s.emitters[0]
-        XCTAssertEqual([m.x, m.y, m.s, m.e, m.i, m.v, m.r], [1, 0.6, 0, 180, 0.05, 5, 90])
-        XCTAssertEqual([m.c, m.k, m.ph], [36, Emitter.lastColor, 3])   // 色の番号の最後は 1.5.2 から 8
+        XCTAssertEqual([m.x, m.y, m.s, m.e, m.i, m.v, m.r], [1, 1, 0, 180, 0.05, 5, 90])   // 縦の位置は 1.6.3 から画面の下の端まで
+        XCTAssertEqual([m.c, m.k, m.ph], [72, Emitter.lastColor, 3])   // 弾数は 1.6.3 から 72 まで   // 色の番号の最後は 1.5.2 から 8
     }
 
     func testBossHpRoundsTo10() {

@@ -312,7 +312,8 @@ public struct Ownership: Equatable, Sendable {
 
     /// 発射台の動きを、ステージ作りで使えるか(左右・上下の往復は、いつでも使える)
     public func has(_ move: EmitterMove) -> Bool {
-        move.isFree || hasLifetime || owned.contains(.move(move)) || owned.contains(.movePack)
+        if let base = move.includedWith { return has(base) }
+        return move.isFree || hasLifetime || owned.contains(.move(move)) || owned.contains(.movePack)
     }
 
     /// ボスの動き「自機を追う」を、ステージ作りで使えるか

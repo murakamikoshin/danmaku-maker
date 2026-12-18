@@ -141,15 +141,24 @@ export function moveOffset(m: Emitter, rawT: number): { dx: number; dy: number }
   const mv = m.mv ?? 0;
   if (mv === 0 || mv === 6) return { dx: 0, dy: 0 };
   const t = Math.max(0, rawT), w = m.mw ?? MOVE_WIDTH_DEFAULT, T = m.mt ?? MOVE_PERIOD_DEFAULT;
-  const ph = 2 * Math.PI * t / T;
+  // 1.6.3: 向きを反対に・動き始めの位置(アプリと同じ式。どちらも無ければ、これまでと同じ値)
+  const dir = m.mr === 1 ? -1 : 1;
+  const a0 = m.ma ?? 0;
+  const ph = m.ma === undefined ? 2 * Math.PI * t / T : 2 * Math.PI * t / T + a0 * Math.PI / 180;
   switch (mv) {
-    case 1: return { dx: w * Math.sin(ph), dy: 0 };
-    case 2: return { dx: 0, dy: w * Math.sin(ph) };
-    case 3: return { dx: w * Math.sin(ph), dy: w * (1 - Math.cos(ph)) };
-    case 4: return { dx: w * Math.sin(ph), dy: w * 0.5 * Math.sin(2 * ph) };
+    case 1: return { dx: dir * w * Math.sin(ph), dy: 0 };
+    case 2: return { dx: 0, dy: dir * w * Math.sin(ph) };
+    case 3: return { dx: dir * w * Math.sin(ph), dy: w * (1 - Math.cos(ph)) };
+    case 4: return { dx: dir * w * Math.sin(ph), dy: w * 0.5 * Math.sin(2 * ph) };
+    case 7: {
+      // 螺旋(1.6.3): まわりながら、4周かけて幅まで広がって、また中心へ戻る
+      const rad = w * (0.5 - 0.5 * Math.cos(Math.PI * t / (2 * T)));
+      return { dx: dir * rad * Math.sin(ph), dy: -rad * Math.cos(ph) };
+    }
     default: {
       const tri = (u: number) => { const f = u + 0.25 - Math.floor(u + 0.25); return 1 - 4 * Math.abs(f - 0.5); };
-      return { dx: w * tri(t / T), dy: w * 0.25 * tri(4 * t / T) };
+      const u = m.ma === undefined ? t / T : t / T + a0 / 360;
+      return { dx: dir * w * tri(u), dy: w * 0.25 * tri(4 * u) };
     }
   }
 }
@@ -387,6 +396,18 @@ interface Bullet {
   hl?: boolean;
   /** だんだん大きく・小さく(発射台の gz。1.6.0): 1秒あたりの倍率の変化と、行き着く倍率(アプリの Bullet.scaleRate / scaleTo と同じ) */
   sr?: number; st?: number;
+  /** はじける数(発射台の bk。1.6.3。無ければパターンの標準)と、ついていく発射台の番号(発射台の fo。1.6.3)。アプリの Bullet.burstN / anchor と同じ */
+  bk?: number; an?: number;
+}
+/** はじけて生まれた弾に、親の弾の大きさ(変化の途中も)・画面の外でも消さない・形を引き継ぐ(1.6.3。アプリの Bullet.inherit と同じ)。legacy は 1.6.2 までの計算(引き継がない) */
+function inherit(p: Bullet, c: Bullet, legacy: boolean): Bullet {
+  if (legacy) return c;
+  if (p.sc !== undefined) c.sc = p.sc;
+  if (p.sr !== undefined) c.sr = p.sr;
+  if (p.st !== undefined) c.st = p.st;
+  if (p.wc !== undefined) c.wc = p.wc;
+  if ((p.look ?? 0) < FIRST_SPECIAL_LOOK && p.look !== undefined) c.look = p.look;
+  return c;
 }
 /** 左右の壁(と、fb なら下の端)ではね返る。はね返る回数は共通(アプリの Bullet.wallBounce と同じ) */
 function wallBounce(b: Bullet) {
@@ -623,6 +644,8 @@ export interface SwipeOptions {
   month?: number;
   /** 1.6.1 までのアプリの当たり判定(大きさを変えた弾だけ違う)で計算する。古いアプリの操作記録を確かめるときだけ true */
   legacyHit?: boolean;
+  /** 1.6.2 までのアプリの計算(はじけた弾が大きさを引き継がない・段階が変わった直後の名前の帯の間もボスに攻撃が効く)。古いアプリの操作記録を確かめるときだけ true */
+  legacy162?: boolean;
 }
 
 /** 大きさを変えた弾(発射台の sz・gz)があるステージか。あるときだけ、1.6.1 までと 1.6.2 からで当たり判定が違う */
@@ -647,6 +670,7 @@ export function grazeDistanceSquared(b: Bullet, legacyHit = false): number {
 export function createSim(stage: SimStage, shotType: ShotType = "standard", observe?: StepObserver, opts: SwipeOptions = {}) {
   const swipe = opts.swipe === true;
   const legacyHit = opts.legacyHit === true;
+  const legacy162 = opts.legacy162 === true;
   const specs = specsOf(stage);
   if (swipe) for (const sp of specs) if (sp.boss) sp.damage = true;
   let wi = 0;
@@ -675,6 +699,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   let mookHP = mookHPOf(specs[0]!);
   /** 自機を追う発射台の横のずれ(px。1.5.4。アプリの Simulation.chaseDX と同じ)。場面の始めに 0 */
   let chaseDX: number[] = specs[0]!.emitters.map(() => 0);
+  /** ついていく衛星(1.6.3)のための、発射台(ボス)の1ステップ前の位置(アプリの anchorPrev と同じ) */
+  let anchorPrev: ({ x: number; y: number } | null)[] = specs[0]!.emitters.map(() => null);
   /** 発射台 idx の、いまの位置(アプリの Simulation.emitterPoint と同じ) */
   const emitterPoint = (idx: number): { x: number; y: number } => movedPoint(spec().emitters[idx]!, t - waveStart, chaseDX[idx] ?? 0);
   let aimRng: Rng[] = aimRngOf();
@@ -804,6 +830,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     shotCount = spec().emitters.map(() => 0);
     mookHP = mookHPOf(spec());
     chaseDX = spec().emitters.map(() => 0);
+    anchorPrev = spec().emitters.map(() => null);
     aimRng = aimRngOf();
     hp = spec().hp;
     phase = 1; banner = 0; flash = 0; cooldown = 0; moveFrom = null; bossChaseDX = 0;
@@ -821,6 +848,27 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       cx += o.dx; cy += o.dy;
     }
     fireAimed(m, idx, cx, cy, awakened, s);
+    // 1.6.3: 曲がり具合・円の広さ・はじける数(アプリの emitAimed と同じ順)
+    if (m.cv !== undefined) {
+      const k = m.cv / 100;
+      for (let j = before; j < bullets.length; j++) { if (bullets[j]!.script === BOOMERANG_SCRIPT) bullets[j]!.turn *= k; }
+    }
+    if (m.ow !== undefined) {
+      const k = m.ow / 100;
+      for (let j = before; j < bullets.length; j++) {
+        const b = bullets[j]!;
+        if (b.script === BOOMERANG_SCRIPT) {
+          b.x = cx + (b.x - cx) * k; b.y = cy + (b.y - cy) * k;
+          b.turn /= k;
+        } else if (b.script === WHIRL_SCRIPT) {
+          b.u3 = (b.u3 ?? 0) * k;
+          b.x = (b.u0 ?? 0) + Math.cos(b.u2 ?? 0) * b.u3; b.y = (b.u1 ?? 0) + Math.sin(b.u2 ?? 0) * b.u3;
+        }
+      }
+    }
+    if (m.bk !== undefined) {
+      for (let j = before; j < bullets.length; j++) { const sc = bullets[j]!.script; if (sc === 2 || sc === MINE_SCRIPT || sc === PROXIMITY_SCRIPT) bullets[j]!.bk = m.bk; }
+    }
     // 光線の予告・照射の秒数(1.5.2)。狙いを合わせる時間(u0)も、予告と同じ割合(アプリと同じ)
     if (m.bc !== undefined || m.bf !== undefined) {
       for (let j = before; j < bullets.length; j++) {
@@ -851,6 +899,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       const rev = (pts: readonly number[]) => { let c = cache.get(pts); if (!c) { c = reversedPath(pts); cache.set(pts, c); } return c; };
       for (let j = before; j < bullets.length; j++) reverseFlight(bullets[j]!, rev);
     }
+    // 衛星がついていく(1.6.3): まわっている弾に、発射台の番号を付ける(アプリの Simulation.fire と同じ)
+    if (m.fo === 1) for (let j = before; j < bullets.length; j++) { if (bullets[j]!.script === BOOMERANG_SCRIPT) bullets[j]!.an = idx; }
   };
   const fireAimed = (m: Emitter, idx: number, cx: number, cy: number, awakened: boolean, s: number) => {
     if (m.aim === 1) {
@@ -905,6 +955,30 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       const lim = BOSS_CHASE_SPEED * dt;
       bossChaseDX += Math.min(lim, Math.max(-lim, want - bossChaseDX));
     }
+    // 衛星がついていく(1.6.3): 発射台(ボスの位置から撃つものはボス)が前のステップから動いたぶんだけ、まわっている衛星を動かす(アプリの followAnchors と同じ)
+    if (waveT >= 0 && sp.emitters.some((m) => m.fo === 1)) {
+      if (anchorPrev.length !== sp.emitters.length) anchorPrev = sp.emitters.map(() => null);
+      const delta = new Map<number, { dx: number; dy: number }>();
+      for (let idx = 0; idx < sp.emitters.length; idx++) {
+        const m = sp.emitters[idx]!;
+        if (m.fo !== 1) continue;
+        let q: { x: number; y: number };
+        if (sp.boss && m.p !== 1) {
+          q = bossBaseOf(sp);
+          if (sp.look === DRAGON_LOOK && (dragon.boffX !== 0 || dragon.boffY !== 0)) q = { x: q.x + dragon.boffX, y: q.y + dragon.boffY };
+        } else q = emitterPoint(idx);
+        const prev = anchorPrev[idx];
+        if (prev) delta.set(idx, { dx: q.x - prev.x, dy: q.y - prev.y });
+        anchorPrev[idx] = q;
+      }
+      if (delta.size > 0) {
+        for (const b of bullets) {
+          if (b.an === undefined || b.script !== BOOMERANG_SCRIPT || !(b.homeLeft > 0)) continue;
+          const d = delta.get(b.an);
+          if (d) { b.x += d.dx; b.y += d.dy; }
+        }
+      }
+    }
     const angel = isCharacterLook(sp.look);
     let bp = sp.boss ? bossBaseOf(sp) : { x: 0, y: 0 };
     // 竜王は、技で本体が動く(アプリの bossPosition と同じく、ずれを足す)
@@ -949,7 +1023,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         if (hitMook(s)) continue;
         const dx = s.x - bx, dy = s.y - by;
         if (!dragon.absorbing && dx * dx + dy * dy < bossRadius ** 2) {
-          if (holding) continue;   // 耐久の段階: 弾は消えるだけ
+          // 耐久の段階・段階が変わった直後の名前の帯の間(1.6.3。アプリと同じ): 弾は消えるだけ
+          if (holding || (!legacy162 && banner > 0 && !sp.damage)) continue;
           damage += s.damage;
           if (!sp.damage) hp = Math.max(floor, hp - s.damage);
           flash = 0.06; continue;
@@ -1110,9 +1185,9 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       const bm = dm2 ?? stepBossScript(b, dt, px, py) ?? stepPack3(b, dt) ?? stepPack4(b, dt, px, py);
       if (bm === "gone") continue;
       if (bm === "burst") {
-        for (const c of (b.script === PROXIMITY_SCRIPT ? proximityChildren(b) : branchChildren(b))) {
+        for (const c of (b.script === PROXIMITY_SCRIPT ? proximityChildren(b, b.bk) : branchChildren(b))) {
           if (w + born.length + (bullets.length - i - 1) >= MAX_BULLETS) break;
-          born.push(c as Bullet);
+          born.push(b.script === PROXIMITY_SCRIPT ? inherit(b, c as Bullet, legacy162) : c as Bullet);
         }
         continue;
       }
@@ -1217,9 +1292,10 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
           const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
           const base = Math.atan2(b.vy, b.vx);
           const frags: Bullet[] = [{ x: b.x, y: b.y, vx: 0, vy: 0, color: b.color, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 1, script: BLAST_SCRIPT, age: 0, radius: MINE_BLAST_RADIUS, fuse: 0 }];
-          for (let j = 0; j < MINE_RING; j++) {
-            const a = base + (j * 2 * Math.PI) / MINE_RING;
-            frags.push({ x: b.x, y: b.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, color: b.color, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 0, script: 0, age: 0 });
+          const nRing = b.bk ?? MINE_RING;
+          for (let j = 0; j < nRing; j++) {
+            const a = base + (j * 2 * Math.PI) / nRing;
+            frags.push(inherit(b, { x: b.x, y: b.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, color: b.color, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 0, script: 0, age: 0 }, legacy162));
           }
           const room = Math.max(0, MAX_BULLETS - (w + born.length + (bullets.length - i - 1)));
           for (const f of frags.slice(0, room)) born.push(f);
@@ -1279,10 +1355,11 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
           if (b.age >= SPLIT_AFTER) {
             const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) * SPLIT_SPEED;
             const base = Math.atan2(b.vy, b.vx);
-            for (let j = 0; j < SPLIT_COUNT; j++) {
+            const nSplit = b.bk ?? SPLIT_COUNT;
+            for (let j = 0; j < nSplit; j++) {
               if (w + born.length + (bullets.length - i - 1) >= MAX_BULLETS) break;
-              const a = base + (j * 2 * Math.PI) / SPLIT_COUNT;
-              born.push({ x: b.x, y: b.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, color: b.color, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 0, script: 0, age: 0 });
+              const a = base + (j * 2 * Math.PI) / nSplit;
+              born.push(inherit(b, { x: b.x, y: b.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, color: b.color, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 0, script: 0, age: 0 }, legacy162));
             }
             continue;
           }
@@ -1415,8 +1492,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   };
 }
 
-export function simulate(stage: SimStage, moves: ArrayLike<number>, moveCount: number, shotType: ShotType = "standard", observe?: StepObserver, month = 0, legacyHit = false): SimResult {
-  const sim = createSim(stage, shotType, observe, { month, legacyHit });
+export function simulate(stage: SimStage, moves: ArrayLike<number>, moveCount: number, shotType: ShotType = "standard", observe?: StepObserver, month = 0, legacyHit = false, legacy162 = false): SimResult {
+  const sim = createSim(stage, shotType, observe, { month, legacyHit, legacy162 });
   const limit = sim.waveLimitTicks;
   while (sim.outcome === "playing" && sim.tick < limit) {
     const k = sim.tick;
@@ -1431,10 +1508,25 @@ export function simulate(stage: SimStage, moves: ArrayLike<number>, moveCount: n
  */
 export function simulateReplay(stage: SimStage, moves: ArrayLike<number>, moveCount: number, shotType: ShotType = "standard", month = 0): SimResult {
   const now = simulate(stage, moves, moveCount, shotType, undefined, month);
-  if (now.outcome === "cleared" || !usesScaledBullets(stage)) return now;
-  const old = simulate(stage, moves, moveCount, shotType, undefined, month, true);
+  if (now.outcome === "cleared") return now;
+  // 1.6.2 までのアプリ(はじけた弾が大きさを引き継がない・段階の名前の帯の間もボスに攻撃が効く)
+  if (changedIn163(stage)) {
+    const v162 = simulate(stage, moves, moveCount, shotType, undefined, month, false, true);
+    if (v162.outcome === "cleared") return v162;
+  }
+  if (!usesScaledBullets(stage)) return now;
+  // 1.6.1 までのアプリ(大きさを変えた弾の当たり判定も違う)
+  const old = simulate(stage, moves, moveCount, shotType, undefined, month, true, true);
   return old.outcome === "cleared" ? old : now;
 }
+
+/** 1.6.3 で計算が変わったステージか: 大きさを変えた弾がはじける・段階が2つ以上のボス(ダメージ勝負は除く)。古いアプリの記録は、1.6.2 までの計算でも確かめる */
+export function changedIn163(stage: SimStage): boolean {
+  return specsOf(stage).some((sp) => (sp.boss && !sp.damage && sp.phases > 1)
+    || sp.emitters.some((m) => ((m.sz !== undefined && m.sz !== 100) || m.gz !== undefined) && (BURST_SIZE_PATTERNS as readonly string[]).includes(m.t)));
+}
+/** はじけて弾を出すパターン(はじけた弾が大きさを引き継ぐようになったもの)。発射台の設定で決められる BURST_PATTERNS と同じ */
+const BURST_SIZE_PATTERNS = ["split", "shatterRing", "splitCurtain", "mine", "proximity"] as const;
 
 /** 月の番号(UTC の 西暦×12 + 月-1)。アプリの Simulation.month(of:) と同じ */
 export function monthOf(ms: number): number {

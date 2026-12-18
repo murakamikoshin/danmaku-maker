@@ -397,7 +397,8 @@ extension GraphicsContext {
             return
         }
         let r: CGFloat = b.isGiant ? DanmakuConfig.giantDrawRadius : max(6, b.radius + 4)
-        let custom = i < customs.count ? customs[i] : nil
+        let round = b.drawsAsRound   // 「丸」: テーマの形・じぶんの画像を使わない(ゲームと同じ)
+        let custom = !round && i < customs.count ? customs[i] : nil
         let rr = max(r * s * sizeBoost * CGFloat(b.scale) * (custom?.scale ?? 1), 1.8)   // 弾の大きさ(1.5.1)も、ゲームと同じ倍率
         let rect = CGRect(x: c.x - rr, y: c.y - rr, width: rr * 2, height: rr * 2)
         var g = self
@@ -408,7 +409,15 @@ extension GraphicsContext {
             let br = DanmakuConfig.mineBlastRadius * s
             stroke(Path(ellipseIn: CGRect(x: c.x - br, y: c.y - br, width: br * 2, height: br * 2)), with: .color(.red.opacity(0.35)), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
         }
-        g.draw(Image(uiImage: custom?.image ?? images[min(i, images.count - 1)]), in: rect)
+        let roundImgs = round ? SpriteFactory.roundImages(theme) : []
+        if let custom, CustomImageStore.bulletRotates(color: i) {
+            // じぶんの画像を、進む向きに回す(1.6.3。ゲームと同じ向き)
+            g.translateBy(x: c.x, y: c.y)
+            g.rotate(by: .radians(CustomImageStore.travelAngle(vx: b.vx, vy: b.vy)))
+            g.draw(Image(uiImage: custom.image), in: CGRect(x: -rr, y: -rr, width: rr * 2, height: rr * 2))
+            return
+        }
+        g.draw(Image(uiImage: custom?.image ?? (round ? roundImgs[min(i, roundImgs.count - 1)] : images[min(i, images.count - 1)])), in: rect)
     }
 
     /// 爆風: 予告の間は赤い点線の円(だんだん濃く)、当たる間は明るい円

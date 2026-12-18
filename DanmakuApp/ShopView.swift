@@ -609,6 +609,17 @@ private struct CustomSlotRow: View {
             SliderRow(label: "shop.custom.size", value: Binding(get: { Double(CustomImageStore.bulletSize(name: name)) },
                                                                 set: { cosmetics.setCustomBulletSize(Int($0), color: color) }),
                       range: Double(CustomImageStore.bulletSizeRange.lowerBound)...Double(CustomImageStore.bulletSizeRange.upperBound), step: 10) { "\(Int($0))%" }
+            // 進む向きに合わせて回す(1.6.3。見た目だけ)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text("shop.custom.rotate").font(.system(size: 14, weight: .heavy)).foregroundStyle(GameStyle.text)
+                    Spacer()
+                    GameToggle(isOn: Binding(get: { _ = cosmetics.customImageRevision; return CustomImageStore.bulletRotates(name: name) },
+                                             set: { cosmetics.setCustomBulletRotates($0, color: color) }))
+                }
+                Text("shop.custom.rotate.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("shop.custom.rotate.\(name)")
         }
         }
         .padding(14)

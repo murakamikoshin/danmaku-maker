@@ -61,6 +61,8 @@ final class GameScene: SKScene {
     private let bulletTextures: [SKTexture]
     /// じぶんの画像の弾の大きさの倍率(色ごと。見た目だけ。標準の絵は nil = テクスチャの大きさのまま)
     private var customBulletScale: [CGFloat?] = []
+    /// じぶんの弾の画像を、進む向きに回すか(色ごと。1.6.3)
+    private var customBulletRotate: [Bool] = []
     /// 耐久の段階の残り秒数
     private let holdLabel: SKLabelNode = {
         let n = SKLabelNode(fontNamed: "DelaGothicOne-Regular")
@@ -72,6 +74,7 @@ final class GameScene: SKScene {
     /// ブーメランの弾の絵(🪃の形。弾の色ごと)
     private let boomerangTextures: [SKTexture]
     private let barTextures: [SKTexture]
+    private let roundTextures: [SKTexture]
     private let shipNode: SKSpriteNode
     private let shipSkinFrames: [SKTexture]
     private let bossNode: SKSpriteNode
@@ -199,11 +202,13 @@ final class GameScene: SKScene {
             let own = (0..<standardBullets.count).map { CustomImageStore.bullet(color: $0) }
             bulletTextures = own.enumerated().map { k, o in o.map { SpriteFactory.customBullet($0.image) } ?? standardBullets[k] }
             customBulletScale = own.map { $0.map(\.scale) }
+            customBulletRotate = (0..<standardBullets.count).map { CustomImageStore.bulletRotates(color: $0) }
         } else {
             bulletTextures = standardBullets
         }
         boomerangTextures = SpriteFactory.boomerangs(loadout.bullets)
         barTextures = SpriteFactory.bars(loadout.bullets)
+        roundTextures = SpriteFactory.rounds(loadout.bullets)
         // ドット絵の自機(招待のごほうび)。自分の画像を使うときは、そちらを優先する
         let skinFrames = (loadout.customShip && SpriteFactory.custom(.ship) != nil) ? [] : (loadout.shipSkin.map(ShipSkin.textures) ?? [])
         shipSkinFrames = skinFrames
@@ -1052,8 +1057,11 @@ final class GameScene: SKScene {
                 }
                 let boomerang = b.drawsAsBoomerang
                 let ci = min(max(b.color, 0), bulletTextures.count - 1)
-                let own: CGFloat? = boomerang || customBulletScale.isEmpty ? nil : customBulletScale[ci]
-                n.texture = boomerang ? boomerangTextures[min(max(b.color, 0), boomerangTextures.count - 1)] : bulletTextures[ci]
+                // 「丸」(sh == 2): テーマの形やじぶんの画像を使わず、丸い玉で描く
+                let round = b.drawsAsRound
+                let own: CGFloat? = boomerang || round || customBulletScale.isEmpty ? nil : customBulletScale[ci]
+                n.texture = boomerang ? boomerangTextures[min(max(b.color, 0), boomerangTextures.count - 1)]
+                    : round ? roundTextures[min(ci, roundTextures.count - 1)] : bulletTextures[ci]
                 // 巨大弾は、当たる範囲に合わせて大きく描く。ブーメランは🪃の形で、くるくる回す
                 // 膨らむ泡など、広さを持つ弾は、当たる広さに合わせて描く
                 let bw = wide / CGFloat(b.scale)   // 弾の大きさを除いた、広さの倍率
@@ -1065,7 +1073,8 @@ final class GameScene: SKScene {
                     : b.scale == 1 ? bulletTextures[0].size() : CGSize(width: bulletTextures[0].size().width * b.scale, height: bulletTextures[0].size().height * b.scale)
                 let shown = own.map { CGSize(width: size.width * $0, height: size.height * $0) } ?? size   // じぶんの画像の大きさ(見た目だけ)
                 if n.size != shown { n.size = shown }
-                n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14 + CGFloat(i) : 0
+                n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14 + CGFloat(i)
+                    : (own != nil && ci < customBulletRotate.count && customBulletRotate[ci]) ? -CGFloat(CustomImageStore.travelAngle(vx: b.vx, vy: b.vy)) : 0
                 // 回復の弾(1.6.0): 緑に光らせる(ゆっくり明滅)
                 let healBlend: CGFloat = b.heal ? 0.9 : 0
                 if n.colorBlendFactor != healBlend { n.colorBlendFactor = healBlend; n.color = .green }

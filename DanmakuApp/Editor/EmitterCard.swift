@@ -252,7 +252,7 @@ struct EmitterCard: View {
                     }
                     if emitter.firesFromPoint && !positionless {
                         SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                        SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+                        SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
                         moveSection
                     }
                     VStack(alignment: .leading, spacing: 6) {
@@ -262,7 +262,7 @@ struct EmitterCard: View {
                     }
                 } else {
                     SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                    SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+                    SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
                     if !positionless { moveSection }
                     SliderRow(label: "editor.start", value: $emitter.s, range: 0...Double(duration), step: 0.5, typeStep: 0.01) { String(format: "%g%@", $0, L("unit.s")) }
                     SliderRow(label: "editor.end", value: Binding(get: { min(emitter.e, Double(duration)) }, set: { emitter.e = $0 }),
@@ -271,7 +271,7 @@ struct EmitterCard: View {
             } else if !isBoss && !positionless {
                 // かんたん: 生き残りの発射台は、位置だけ選べる(時間は、最初から最後まで)
                 SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                SliderRow(label: "editor.y", value: $emitter.y, range: 0...0.6, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+                SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
                 moveSection
             }
             // 間隔: 2 秒までは 0.05 秒きざみ(これまでと同じ)、それより先は 0.5 秒きざみで 15 秒まで(1本のスライダーのまま)
@@ -284,7 +284,7 @@ struct EmitterCard: View {
             if isDragonMove {
                 Text("editor.dragon.interval.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
-            SliderRow(label: "editor.count", value: Binding(get: { Double(emitter.c) }, set: { emitter.c = Int($0) }), range: 1...36, step: 1,
+            SliderRow(label: "editor.count", value: Binding(get: { Double(emitter.c) }, set: { emitter.c = Int($0) }), range: 1...Double(Emitter.maxCount), step: 1,
                       onReset: resetter(emitter.c != defaults.c) { emitter.c = defaults.c }) { String(Int($0)) }
             // 速さ: スライダーは 0.1 きざみ、− / + で 0.01 ずつ(1.5.2。以前は 0.25 きざみだけ)
             // 速さ: 1.5.4 から 0.1 まで遅くできる(1 より遅い弾は、新しい版でだけ遊べる)
@@ -334,6 +334,7 @@ struct EmitterCard: View {
             SliderRow(label: "editor.size", value: Binding(get: { Double(emitter.sz ?? 100) }, set: { emitter.sz = Emitter.sanitizedSize(Int($0)) }),
                       range: Double(Emitter.sizeRange.lowerBound)...Double(Emitter.sizeRange.upperBound), step: Double(Emitter.sizeStep),
                       onReset: resetter(emitter.sz != nil) { emitter.sz = nil }) { "\(Int($0))%" }
+            settings163
             if advanced { newSettings }
             if advanced {
                 // 発射位置をずらす(1.5.1): 撃つたびに、ボスの位置(決めた場所)のまわりでランダムにずらす
@@ -396,6 +397,7 @@ struct EmitterCard: View {
             MoveChips(selection: Binding(get: { emitter.mv ?? 0 }, set: { v in
                 emitter.mv = v == 0 ? nil : v
                 if v == 0 { emitter.mw = nil; emitter.mt = nil }
+                if v == 0 || v == EmitterMove.chase.rawValue { emitter.mr = nil; emitter.ma = nil }
             }), index: index, onLocked: { shopFocus = ShopFocus(id: "moves") })
             if let mv = emitter.move {
                 SliderRow(label: "editor.move.width", value: Binding(get: { emitter.moveWidth }, set: { emitter.mw = Emitter.sanitizedMoveWidth(Int($0)) }),
@@ -404,10 +406,51 @@ struct EmitterCard: View {
                 SliderRow(label: LocalizedStringKey(mv == .chase ? "editor.move.chase" : "editor.move.period"), value: Binding(get: { emitter.movePeriod }, set: { emitter.mt = Emitter.sanitizedMovePeriod($0) }),
                           range: Emitter.movePeriodRange, step: 0.5,
                           onReset: resetter(emitter.mt != nil) { emitter.mt = nil }) { String(format: "%g%@", $0, L("unit.s")) }
-                Text(LocalizedStringKey(mv == .chase ? "editor.move.chase.note" : "editor.move.note")).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(LocalizedStringKey(mv == .chase ? "editor.move.chase.note" : mv == .spiral ? "editor.move.spiral.note" : "editor.move.note")).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if mv != .chase {
+                    // 1.6.3: 向きを反対に(左右の往復なら左から)・動き始めの位置(円なら周り始めの角度)
+                    toggleRow(icon: "arrow.left.arrow.right", title: "editor.move.reverse", isOn: Binding(get: { emitter.mr == 1 }, set: { emitter.mr = $0 ? 1 : nil }))
+                        .accessibilityIdentifier("emitter.move.reverse.\(index)")
+                    SliderRow(label: "editor.move.angle", value: Binding(get: { Double(emitter.ma ?? 0) }, set: { emitter.ma = Emitter.sanitizedMoveAngle(Int($0)) }),
+                              range: 0...345, step: Double(Emitter.moveAngleStep),
+                              nudge: { emitter.ma = Emitter.sanitizedMoveAngle((emitter.ma ?? 0) + $0 * Emitter.moveAngleStep) },
+                              onReset: resetter(emitter.ma != nil) { emitter.ma = nil }) { "\(Int($0))°" }
+                }
             }
         }
         .accessibilityIdentifier("emitter.move.\(index)")
+    }
+
+    /// 1.6.3 の設定: はじける数(分裂・地雷・近接信管など)、曲がり具合(うずまき玉など)、円の広さと、動く発射台についていく(衛星・つむじ風)
+    @ViewBuilder private var settings163: some View {
+        if Emitter.burstPatterns.contains(emitter.t) {
+            SliderRow(label: "editor.burstcount", value: Binding(get: { Double(emitter.bk ?? Emitter.defaultBurstCount(emitter.t)) }, set: { emitter.bk = Emitter.sanitizedBurstCount(Int($0)) }),
+                      range: Double(Emitter.burstCountRange.lowerBound)...Double(Emitter.burstCountRange.upperBound), step: 1,
+                      nudge: { emitter.bk = Emitter.sanitizedBurstCount((emitter.bk ?? Emitter.defaultBurstCount(emitter.t)) + $0) },
+                      onReset: resetter(emitter.bk != nil) { emitter.bk = nil }) { String(Int($0)) }
+                .accessibilityIdentifier("emitter.burstcount.\(index)")
+        }
+        if Emitter.curvePatterns.contains(emitter.t) {
+            SliderRow(label: "editor.curve", value: Binding(get: { Double(emitter.cv ?? 100) }, set: { emitter.cv = Emitter.sanitizedCurve(Int($0)) }),
+                      range: Double(Emitter.curveRange.lowerBound)...Double(Emitter.curveRange.upperBound), step: 10,
+                      nudge: { emitter.cv = Emitter.sanitizedCurve((emitter.cv ?? 100) + $0 * 10) },
+                      onReset: resetter(emitter.cv != nil) { emitter.cv = nil }) { "\(Int($0))%" }
+                .accessibilityIdentifier("emitter.curve.\(index)")
+        }
+        if Emitter.ringPatterns.contains(emitter.t) {
+            SliderRow(label: "editor.ringsize", value: Binding(get: { Double(emitter.ow ?? 100) }, set: { emitter.ow = Emitter.sanitizedRingSize(Int($0)) }),
+                      range: Double(Emitter.ringSizeRange.lowerBound)...Double(Emitter.ringSizeRange.upperBound), step: 10,
+                      nudge: { emitter.ow = Emitter.sanitizedRingSize((emitter.ow ?? 100) + $0 * 10) },
+                      onReset: resetter(emitter.ow != nil) { emitter.ow = nil }) { "\(Int($0))%" }
+                .accessibilityIdentifier("emitter.ringsize.\(index)")
+        }
+        if emitter.t == .orbit {
+            VStack(alignment: .leading, spacing: 2) {
+                toggleRow(icon: "scope", title: "editor.orbit.follow", isOn: Binding(get: { emitter.fo == 1 }, set: { emitter.fo = $0 ? 1 : nil }))
+                Text("editor.orbit.follow.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("emitter.orbit.follow.\(index)")
+        }
     }
 
     /// 1.6.0 の設定: 撃つ・止めるのくり返し、下の端ではね返る、回復の弾(有料)、だんだん大きく・小さく(膨らむ泡を持つ人の特典)

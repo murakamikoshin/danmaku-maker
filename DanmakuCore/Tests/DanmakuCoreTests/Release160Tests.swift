@@ -4,7 +4,7 @@ import XCTest
 /// 1.6.0: 要望の機能(撃つ・止める、下の端ではね返る、回復の弾、だんだん大きく・小さく、ボスが自機を追う、
 /// 第1段階から覚醒、段階で弾を残す、体力 10 きざみ、ボス前の会話)と、弾幕パック4、四隅を弱めた生成
 final class Release160Tests: XCTestCase {
-    func testContentLevel() { XCTAssertEqual(DanmakuConfig.contentLevel, 14) }
+    func testContentLevel() { XCTAssertGreaterThanOrEqual(DanmakuConfig.contentLevel, 14) }
 
     // MARK: 撃つ・止める
 

@@ -125,7 +125,7 @@ final class ShopTests: XCTestCase {
 
     func testSeasonalBossStageSurvivesSanitizeAndNeedsNewApp() {
         XCTAssertEqual(BossCharacter.maxLook, 14)
-        XCTAssertEqual(DanmakuConfig.contentLevel, 14)   // 14 は 1.6.0 の要望の機能と弾幕パック4。13 は 1.5.6 の「動かない」。8 は 1.4.3 の暗い色の弾。サンタ娘は 9(サーバーの needs も 9)。10 は 1.5.1、11 は 1.5.2、12 は 1.5.4 の要望の機能
+        XCTAssertEqual(DanmakuConfig.contentLevel, 15)   // 15 は 1.6.3 の要望の機能(発射台の下の位置・72発・動きの向き・螺旋・はじける数など)。14 は 1.6.0 の要望の機能と弾幕パック4。13 は 1.5.6 の「動かない」。8 は 1.4.3 の暗い色の弾。サンタ娘は 9(サーバーの needs も 9)。10 は 1.5.1、11 は 1.5.2、12 は 1.5.4 の要望の機能
         let st = Stage(name: "x", mode: .boss, durationSec: 60, bossHp: 300, emitters: [], bossLook: 14).sanitized()
         XCTAssertEqual(st.bossLook, 14)
     }

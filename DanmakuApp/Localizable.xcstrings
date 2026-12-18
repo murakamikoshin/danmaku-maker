@@ -86787,61 +86787,61 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fliegt einen Kreis unterhalb der Position."
+            "value": "Fliegt einen Kreis unterhalb der Position. (Inklusive Spiralbahn.)"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loops around in a circle below its spot."
+            "value": "Loops around in a circle below its spot. (Includes Spiral path.)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Da vueltas en un círculo bajo su posición."
+            "value": "Da vueltas en un círculo bajo su posición. (Incluye Ruta en espiral.)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tourne en cercle sous sa position."
+            "value": "Tourne en cercle sous sa position. (Inclut Trajet en spirale.)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "決めた位置から下へ、円を描いて回ります。"
+            "value": "決めた位置から下へ、円を描いて回ります。(螺旋も使えます)"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "정한 위치에서 아래로 원을 그리며 돌아요."
+            "value": "정한 위치에서 아래로 원을 그리며 돌아요. (나선 궤도도 쓸 수 있어요)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gira em círculo abaixo da posição."
+            "value": "Gira em círculo abaixo da posição. (Inclui Trajeto em espiral.)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Кружит по кругу под своей точкой."
+            "value": "Кружит по кругу под своей точкой. (Включает «Спиральный путь».)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从设定位置向下画圆旋转。"
+            "value": "从设定位置向下画圆旋转。(也可使用螺旋轨道)"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "從設定位置向下畫圓旋轉。"
+            "value": "從設定位置向下畫圓旋轉。(也可使用螺旋軌道)"
           }
         }
       }
@@ -92822,6 +92822,721 @@
           "stringUnit": {
             "state": "translated",
             "value": "與「彈幕·移動」分頁的禮包相同。"
+          }
+        }
+      }
+    },
+    "move.spiral": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spiralbahn"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spiral path"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ruta en espiral"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trajet en spirale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "螺旋"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나선 궤도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trajeto em espiral"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Спиральный путь"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "螺旋轨道"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "螺旋軌道"
+          }
+        }
+      }
+    },
+    "editor.move.spiral.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kreist um die gewählte Position, weitet sich in 4 Runden bis zur Weite aus und kommt dann zurück. Verfügbar, wenn du Kreis besitzt. Mobs bewegen sich mit."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Circles around the position you set, widening out to the Range over 4 loops and then coming back in. Available if you own Circle. Mobs move with it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gira alrededor de la posición elegida, se abre hasta la Amplitud en 4 vueltas y luego vuelve al centro. Disponible si tienes Círculo. Los enemigos se mueven con él."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tourne autour de la position choisie, s’élargit jusqu’à l’Amplitude en 4 tours, puis revient au centre. Disponible si vous avez Cercle. Les ennemis bougent avec lui."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "決めた位置を中心にまわりながら、4周かけて「動く幅」まで広がり、また中心へ戻ります。「円」を持っていると使えます。雑魚も一緒に動きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정한 위치를 중심으로 돌면서 4바퀴에 걸쳐 「움직이는 폭」까지 넓어졌다가 다시 중심으로 돌아와요. 「원」을 가지고 있으면 쓸 수 있어요. 잡몹도 함께 움직여요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gira em volta da posição escolhida, abrindo até a Amplitude em 4 voltas e depois volta ao centro. Disponível se você tiver Círculo. Os inimigos se movem junto."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кружит вокруг заданной точки, за 4 витка расходясь до размаха, и возвращается к центру. Доступно, если у вас есть «Круг». Мобы двигаются вместе с ним."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以设定位置为中心旋转，用4圈扩大到“移动幅度”，再回到中心。拥有“圆圈”即可使用。杂兵也会一起移动。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以設定位置為中心旋轉，用4圈擴大到「移動幅度」，再回到中心。擁有「圓圈」即可使用。雜兵也會一起移動。"
+          }
+        }
+      }
+    },
+    "editor.move.reverse": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richtung umkehren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse direction"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invertir dirección"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sens inverse"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向きを反対に"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방향 반대로"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inverter direção"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обратное направление"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "反方向"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "反方向"
+          }
+        }
+      }
+    },
+    "editor.move.angle": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startpunkt"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start point"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Punto inicial"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point de départ"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動き始めの位置"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시작 위치"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ponto inicial"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Начальная точка"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起始位置"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起始位置"
+          }
+        }
+      }
+    },
+    "editor.burstcount": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Splitteranzahl"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Burst count"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fragmentos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Éclats"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はじける数"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터지는 수"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fragmentos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Осколки"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "炸裂数"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "炸裂數"
+          }
+        }
+      }
+    },
+    "editor.curve": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Krümmung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curve"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curvatura"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Courbure"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曲がり具合"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휘는 정도"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curvatura"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изгиб"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弯曲程度"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "彎曲程度"
+          }
+        }
+      }
+    },
+    "editor.ringsize": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringgröße"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ring size"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamaño del anillo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taille de l’anneau"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "円の広さ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "원의 크기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamanho do anel"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Размер кольца"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圆的大小"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圓的大小"
+          }
+        }
+      }
+    },
+    "editor.orbit.follow": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emitter folgen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow the emitter"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir al emisor"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suivre l’émetteur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "発射台についていく"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "발사기를 따라가기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seguir o emissor"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следовать за излучателем"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随发射器"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟隨發射器"
+          }
+        }
+      }
+    },
+    "editor.orbit.follow.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während sie kreisen, folgen die Satelliten dem sich bewegenden Emitter (bzw. dem Boss, wenn vom Boss abgefeuert). Nach dem Wegfliegen lösen sie sich."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While orbiting, satellites move along with a moving emitter (or the boss, when fired from the boss). They break away once they fly off."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mientras giran, los satélites siguen al emisor en movimiento (o al jefe, si disparan desde él). Se separan al salir disparados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendant qu’ils tournent, les satellites suivent l’émetteur en mouvement (ou le boss s’ils partent du boss). Ils s’en détachent une fois lancés."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まわっている間、衛星が動く発射台(ボスの位置から撃つときはボス)についていきます。飛び出したあとは離れます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도는 동안 위성이 움직이는 발사기(보스 위치에서 쏠 때는 보스)를 따라가요. 날아간 뒤에는 떨어져요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enquanto giram, os satélites acompanham o emissor em movimento (ou o chefe, se dispararem dele). Eles se soltam ao sair voando."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока спутники кружат, они следуют за движущимся излучателем (или за боссом, если выпущены из босса). Вылетев, они отделяются."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旋转期间，卫星会跟随移动的发射器(从Boss位置发射时跟随Boss)。飞出后就会离开。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旋轉期間，衛星會跟隨移動的發射器(從Boss位置發射時跟隨Boss)。飛出後就會離開。"
+          }
+        }
+      }
+    },
+    "shop.custom.rotate": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Flugrichtung drehen"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotate with direction"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girar según la dirección"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tourner selon la direction"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進む向きに回す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나아가는 방향으로 돌리기"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Girar conforme a direção"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поворачивать по направлению"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随前进方向旋转"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隨前進方向旋轉"
+          }
+        }
+      }
+    },
+    "shop.custom.rotate.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dreht das Bild passend zur Flugrichtung (gerade nach unten bleibt es aufrecht). Nur optisch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns the image to match the bullet’s direction (it stays upright when moving straight down). Looks only."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gira la imagen según la dirección de la bala (queda derecha al bajar en vertical). Solo visual."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fait tourner l’image selon la direction de la balle (elle reste droite en descendant tout droit). Visuel uniquement."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弾が進む向きに合わせて、画像を回します(真下へ進むときは、そのままの向き)。見た目だけです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "탄이 나아가는 방향에 맞춰 이미지를 돌려요(똑바로 아래로 갈 때는 그대로). 겉모습만 바뀌어요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gira a imagem conforme a direção da bala (fica em pé ao descer reto). Só visual."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поворачивает изображение по направлению пули (при движении вниз остаётся как есть). Только внешний вид."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按子弹前进的方向旋转图片(笔直向下时保持原样)。仅影响外观。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "依子彈前進的方向旋轉圖片(筆直向下時保持原樣)。僅影響外觀。"
           }
         }
       }

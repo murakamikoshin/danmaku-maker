@@ -78,7 +78,29 @@ export interface Emitter {
   /** だんだん大きく・小さく(1.6.0 から): 最後の大きさ(0〜300 の 10 刻み)と、かける秒数(0.5〜10 の 0.5 刻み。2 は入れない)。needs: 14 */
   gz?: number;
   gt?: number;
+  /** 1.6.3 から(needs: 15): 動きの向きを反対に(1 だけ)・動き始めの位置(度。15 〜 345 の 15 刻み)。動く発射台だけ(自機を追うには付けない) */
+  mr?: 1;
+  ma?: number;
+  /** はじける数(2〜24)。分裂・地雷・近接信管など(BURST_PATTERNS)だけ */
+  bk?: number;
+  /** 曲がり具合(%。0〜300 の 10 刻み。100 は入れない)。CURVE_PATTERNS だけ */
+  cv?: number;
+  /** 円の広さ(%。30〜300 の 10 刻み。100 は入れない)。衛星・つむじ風だけ */
+  ow?: number;
+  /** 衛星が、動く発射台・ボスについていく(1 だけ)。衛星だけ */
+  fo?: 1;
 }
+/** はじける数を決められるパターン(アプリの Emitter.burstPatterns と同じ) */
+export const BURST_PATTERNS: readonly string[] = ["split", "shatterRing", "splitCurtain", "mine", "proximity"];
+/** 曲がり具合を決められるパターン(アプリの Emitter.curvePatterns と同じ) */
+export const CURVE_PATTERNS: readonly string[] = ["tripleRing", "boomerang", "swirl"];
+/** 円の広さを決められるパターン(アプリの Emitter.ringPatterns と同じ) */
+export const RING_PATTERNS: readonly string[] = ["orbit", "whirlwind"];
+export const BURST_COUNT_MIN = 2, BURST_COUNT_MAX = 24, CURVE_MAX = 300, RING_SIZE_MIN = 30, RING_SIZE_MAX = 300;
+/** 発射台の縦の位置・1回に撃つ数の上限(1.6.3 から。それまでは 0.6 と 36。超えるものは needs: 15) */
+export const EMITTER_MAX_Y = 1, LEGACY_EMITTER_MAX_Y = 0.6, EMITTER_MAX_COUNT = 72, LEGACY_EMITTER_MAX_COUNT = 36;
+/** 螺旋(1.6.3 の発射台の動き。needs: 15) */
+export const MOVE_SPIRAL = 7;
 
 /** 会話の1行(アプリの TalkLine と同じ): w 0 = ボス・1 = 自機、n 名前(10文字まで)、x せりふ(1〜60文字・2行まで) */
 export interface TalkLine { w: 0 | 1; n?: string; x: string }
@@ -351,7 +373,7 @@ const SIZE_MIN = 50, SIZE_MAX = 200, JITTER_MIN = 10, JITTER_MAX = 150;
 /** 弾の速さの下限(1.5.4 から 0.1。1 より遅い弾は needs: 12。アプリの Emitter.speedRange と同じ) */
 export const SPEED_MIN = 0.1, SPEED_LEGACY_MIN = 1;
 /** 発射台の動きの数(アプリの EmitterMove と同じ)と、幅・1周の秒数の標準と範囲(アプリの Emitter.moveWidthDefault など と同じ) */
-export const MOVE_KINDS = 6, MOVE_WIDTH_DEFAULT = 60, MOVE_WIDTH_MIN = 10, MOVE_WIDTH_MAX = 150, MOVE_PERIOD_DEFAULT = 4, MOVE_PERIOD_MIN = 1, MOVE_PERIOD_MAX = 10;
+export const MOVE_KINDS = 7, MOVE_WIDTH_DEFAULT = 60, MOVE_WIDTH_MIN = 10, MOVE_WIDTH_MAX = 150, MOVE_PERIOD_DEFAULT = 4, MOVE_PERIOD_MIN = 1, MOVE_PERIOD_MAX = 10;
 const NO_POSITION: readonly string[] = ["rain", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "encircle", "slideLaser", "uprising", "constellation"];
 /** 撃つ秒・止める秒の範囲、だんだん大きく・小さくの範囲(アプリの Emitter.burstRange / growSizeRange / growTimeRange と同じ) */
 export const BURST_MIN = 0.5, BURST_MAX = 30, GROW_SIZE_MIN = 0, GROW_SIZE_MAX = 300, GROW_TIME_MIN = 0.5, GROW_TIME_MAX = 10, GROW_TIME_DEFAULT = 2;
@@ -476,8 +498,8 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
   const list: Emitter[] = [];
   for (const item of raw) {
     if (!isObj(item) || !(PATTERNS as readonly unknown[]).includes(item.t)) return { ok: false, error: "emitter-pattern" };
-    const x = num(item.x, 0, 1), y = num(item.y, 0, 0.6), s = num(item.s, 0, 180), e = num(item.e, 0, 180);
-    const i = num(item.i, 0.05, 15), c = int(item.c, 1, 36), v = num(item.v, SPEED_MIN, 5), r = num(item.r, -90, 90);
+    const x = num(item.x, 0, 1), y = num(item.y, 0, EMITTER_MAX_Y), s = num(item.s, 0, 180), e = num(item.e, 0, 180);
+    const i = num(item.i, 0.05, 15), c = int(item.c, 1, EMITTER_MAX_COUNT), v = num(item.v, SPEED_MIN, 5), r = num(item.r, -90, 90);
     // 撃つ段階の値の上限は 2345(段階 5 のボスで、全部ではない並びのいちばん大きいもの)。正しい並びかは isPhaseCode で見る
     const k = int(item.k, 0, LAST_COLOR), ph = int(item.ph ?? 0, 0, 2345);
     if (ph !== null && !isPhaseCode(ph, opts.phases ?? 3)) return { ok: false, error: "emitter-range" };
@@ -525,6 +547,15 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     const gt = item.gt === undefined || item.gt === null ? GROW_TIME_DEFAULT : halves(item.gt, GROW_TIME_MIN, GROW_TIME_MAX);
     if (bn === null || bo === null || bb === null || hl === null || gz === null || gt === null || (gz >= 0 && gz % 10 !== 0)) return { ok: false, error: "emitter-range" };
     if (gz < 0 && gt !== GROW_TIME_DEFAULT) return { ok: false, error: "emitter-range" };
+    // 1.6.3: 動きの向き・動き始めの位置(自機を追う以外の動きだけ)、はじける数・曲がり具合・円の広さ・衛星がついていく(効くパターンだけ)
+    const turns = mv !== 0 && mv !== 6;
+    const mr = item.mr === undefined || item.mr === null ? 0 : item.mr === 1 && turns ? 1 : null;
+    const ma = item.ma === undefined || item.ma === null ? 0 : turns ? int(item.ma, 15, 345) : null;
+    const bk = item.bk === undefined || item.bk === null ? 0 : !bigDragon && BURST_PATTERNS.includes(item.t as string) ? int(item.bk, BURST_COUNT_MIN, BURST_COUNT_MAX) : null;
+    const cv = item.cv === undefined || item.cv === null ? 100 : !bigDragon && CURVE_PATTERNS.includes(item.t as string) ? int(item.cv, 0, CURVE_MAX) : null;
+    const ow = item.ow === undefined || item.ow === null ? 100 : RING_PATTERNS.includes(item.t as string) ? int(item.ow, RING_SIZE_MIN, RING_SIZE_MAX) : null;
+    const fo = item.fo === undefined || item.fo === null ? 0 : item.fo === 1 && item.t === "orbit" ? 1 : null;
+    if (mr === null || ma === null || bk === null || cv === null || ow === null || fo === null || ma % 15 !== 0 || cv % 10 !== 0 || ow % 10 !== 0) return { ok: false, error: "emitter-range" };
     // 描いた軌道は、custom のときだけ付き、custom には必ず付く
     const isCustom = item.t === "custom";
     const path = isCustom ? validatePath(item.path) : null;
@@ -534,7 +565,8 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     if (opts.survive && (s! >= opts.limit || e! <= s!)) return { ok: false, error: "emitter-timing" };
     list.push({ t: item.t as Pattern, x: r2(x!), y: r2(y!), s: r2(s!), e: r2(e!), i: r2(i!), c: c!, v: r2(v!), r: Math.round(r!), k: k!, ph: ph!, ...(fp === 1 ? { p: 1 as const } : {}), ...(ang !== 0 ? { a: ang! } : {}), ...(path ? { path } : {}), ...(sh ? { sh: sh as 1 | 2 | 3 } : {}), ...(mir === 1 ? { mir: 1 as const } : {}), ...(aim ? { aim: aim as 1 | 2 } : {}), ...(yr ? { yr: yr as 1 | 2 } : {}), ...(sz !== 100 ? { sz } : {}), ...(om === 1 ? { om: 1 as const } : {}), ...(jr ? { jr } : {}), ...(bc !== 1 ? { bc } : {}), ...(bf ? { bf } : {}), ...(rv === 1 ? { rv: 1 as const } : {}), ...(mv ? { mv, ...(mw !== MOVE_WIDTH_DEFAULT ? { mw } : {}), ...(mt !== MOVE_PERIOD_DEFAULT ? { mt } : {}) } : {}),
       ...(hasBn ? { bn: bn!, bo: bo! } : {}), ...(bb === 1 ? { bb: 1 as const } : {}), ...(hl === 1 ? { hl: 1 as const } : {}),
-      ...(gz >= 0 ? { gz, ...(gt !== GROW_TIME_DEFAULT ? { gt } : {}) } : {}) });
+      ...(gz >= 0 ? { gz, ...(gt !== GROW_TIME_DEFAULT ? { gt } : {}) } : {}),
+      ...(mr === 1 ? { mr: 1 as const } : {}), ...(ma ? { ma } : {}), ...(bk ? { bk } : {}), ...(cv !== 100 ? { cv } : {}), ...(ow !== 100 ? { ow } : {}), ...(fo === 1 ? { fo: 1 as const } : {}) });
   }
   return { ok: true, list };
 }
@@ -845,7 +877,10 @@ export function validatePublish(input: unknown): Validated {
   const uses160 = allEms.some((m) => isPack4Pattern(m.t) || m.bn !== undefined || m.bb !== undefined || m.hl !== undefined || m.gz !== undefined)
     || bossMove === BOSS_MOVE_CHASE_V || (bPm.v ?? []).includes(BOSS_MOVE_CHASE_V) || bAwaken.v === 1 || bKb.v === true || (bossHp !== null && bossHp % LEGACY_BOSS_HP_STEP !== 0)
     || (waves ?? []).some((w) => w.bossMove === BOSS_MOVE_CHASE_V || (w.pm ?? []).includes(BOSS_MOVE_CHASE_V) || w.awaken === 1 || w.kb === true || (w.bossHp !== null && w.bossHp % LEGACY_BOSS_HP_STEP !== 0));
-  const needs = uses160 ? 14 : usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
+  // 発射台の動きの向き・動き始めの位置・螺旋・はじける数・曲がり具合・円の広さ・衛星がついていく・画面の下のほうの発射台・37発以上(1.6.3〜)は 15
+  const uses163 = allEms.some((m) => m.mr !== undefined || m.ma !== undefined || m.mv === MOVE_SPIRAL || m.bk !== undefined || m.cv !== undefined || m.ow !== undefined || m.fo !== undefined
+    || m.y > LEGACY_EMITTER_MAX_Y + 1e-9 || m.c > LEGACY_EMITTER_MAX_COUNT);
+  const needs = uses163 ? 15 : uses160 ? 14 : usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
     : contentLevelOf(bBossLook.v, waves, bSize.v, { bossMove, bossX: bHx.v, bossY: bHy.v, ...(input.mooksBreakable === true && bMooks.v !== undefined ? { mooksBreakable: true as const } : {}) });
   // 自機の絵の ID(形だけ確かめる)
   const skinRaw = (input as { shipSkin?: unknown }).shipSkin;

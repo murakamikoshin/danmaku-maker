@@ -206,12 +206,13 @@ export function stepPack4(b: BossBullet, dt: number, px: number, py: number): "a
 }
 
 /** 近接信管がはじけて出る弾の輪(アプリの Bullet.proximityChildren と同じ) */
-export function proximityChildren(b: BossBullet): BossBullet[] {
+export function proximityChildren(b: BossBullet, count?: number): BossBullet[] {
   const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy) * PROXIMITY_SPEED;
   const base = Math.atan2(b.vy, b.vx);
   const out: BossBullet[] = [];
-  for (let j = 0; j < PROXIMITY_COUNT; j++) {
-    const a = base + (j * 2 * Math.PI) / PROXIMITY_COUNT;
+  const n = count ?? PROXIMITY_COUNT;   // はじける数(1.6.3。発射台の bk)
+  for (let j = 0; j < n; j++) {
+    const a = base + (j * 2 * Math.PI) / n;
     out.push(bullet(b.x, b.y, Math.cos(a) * speed, Math.sin(a) * speed, b.color));
   }
   return out;

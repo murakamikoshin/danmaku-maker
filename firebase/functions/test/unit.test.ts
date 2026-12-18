@@ -35,7 +35,8 @@ describe("validatePublish", () => {
     ["発射台なし", { emitters: [] }, "emitter-count"],
     ["発射台17個", { emitters: Array.from({ length: 17 }, () => em()) }, "emitter-count"],
     ["パターン不正", { emitters: [em({ t: "laser" })] }, "emitter-pattern"],
-    ["弾数37", { emitters: [em({ c: 37 })] }, "emitter-range"],
+    ["弾数73(1.6.3 から上限は 72)", { emitters: [em({ c: 73 })] }, "emitter-range"],
+    ["縦の位置が画面の外", { emitters: [em({ y: 1.05 })] }, "emitter-range"],
     ["弾数が小数", { emitters: [em({ c: 3.5 })] }, "emitter-range"],
     ["速さ0.05(1.5.4 から下限は 0.1)", { emitters: [em({ v: 0.05 })] }, "emitter-range"],
     ["間隔0.01", { emitters: [em({ i: 0.01 })] }, "emitter-range"],
@@ -1563,12 +1564,12 @@ describe("1.5.4: 逆再生・発射台の動き・1 より遅い弾", () => {
     expect(validatePublish(good({ emitters: [em({ rv: 2 })] }))).toEqual({ ok: false, error: "emitter-range" });
     expect(validatePublish(boss({ bossLook: 13, emitters: [em({ t: "dragonBreath", rv: 1 })] })).ok).toBe(false);
   });
-  it("発射台の動き(mv)は 1〜6。幅 10〜150 の 10 刻み・1周 1〜10 秒の 0.5 刻み。標準の値は保存しない", () => {
+  it("発射台の動き(mv)は 1〜7(7 の螺旋は 1.6.3 から)。幅 10〜150 の 10 刻み・1周 1〜10 秒の 0.5 刻み。標準の値は保存しない", () => {
     const r = validatePublish(good({ emitters: [em({ mv: 4, mw: 90, mt: 2.5 })] }));
     expect(r.ok && [r.stage.emitters[0]!.mv, r.stage.emitters[0]!.mw, r.stage.emitters[0]!.mt, r.stage.needs]).toEqual([4, 90, 2.5, 12]);
     const std = validatePublish(good({ emitters: [em({ mv: 1, mw: 60, mt: 4 })] }));
     expect(std.ok && ["mw" in std.stage.emitters[0]!, "mt" in std.stage.emitters[0]!]).toEqual([false, false]);
-    for (const bad of [{ mv: 7 }, { mv: 1, mw: 5 }, { mv: 1, mw: 155 }, { mv: 1, mw: 45 }, { mv: 1, mt: 0.5 }, { mv: 1, mt: 2.2 }, { mw: 80 }, { mt: 3 }])
+    for (const bad of [{ mv: 8 }, { mv: 1, mw: 5 }, { mv: 1, mw: 155 }, { mv: 1, mw: 45 }, { mv: 1, mt: 0.5 }, { mv: 1, mt: 2.2 }, { mw: 80 }, { mt: 3 }])
       expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
   });
   it("動かせるのは、位置を使う発射台だけ。ボス戦は「決めた場所」(p = 1)のときだけ", () => {
@@ -1669,5 +1670,27 @@ describe("撃つ・止める(burstResume)", () => {
         }
       }
     }
+  });
+});
+
+describe("1.6.3: 発射台の下の位置・72発・動きの向き・螺旋・はじける数・曲がり具合・円の広さ・衛星がついていく", () => {
+  it("画面の下のほうの発射台・37発以上は needs 15。0.6・36 までは今まで通り", () => {
+    const low = validatePublish(good({ emitters: [em({ y: 0.95, c: 72 })] }));
+    expect(low.ok && [low.stage.emitters[0]!.y, low.stage.emitters[0]!.c, low.stage.needs]).toEqual([0.95, 72, 15]);
+    const old = validatePublish(good({ emitters: [em({ y: 0.6, c: 36 })] }));
+    expect(old.ok && old.stage.needs).not.toBe(15);
+  });
+  it("動きの向き・始まりの位置・螺旋。自機を追う・動かない発射台には付けられない", () => {
+    const r = validatePublish(good({ emitters: [em({ mv: 7, mr: 1, ma: 120 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.mv, r.stage.emitters[0]!.mr, r.stage.emitters[0]!.ma, r.stage.needs]).toEqual([7, 1, 120, 15]);
+    for (const bad of [{ mr: 1 }, { ma: 90 }, { mv: 6, mr: 1 }, { mv: 3, ma: 50 }, { mv: 3, ma: 360 }, { mv: 3, mr: 2 }])
+      expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("はじける数・曲がり具合・円の広さ・ついていくは、効くパターンだけ", () => {
+    const r = validatePublish(good({ emitters: [em({ t: "split", bk: 12 }), em({ t: "swirl", cv: 250 }), em({ t: "orbit", ow: 160, fo: 1 }), em({ t: "whirlwind", ow: 40 })] }));
+    expect(r.ok && r.stage.emitters.map((m) => [m.bk, m.cv, m.ow, m.fo])).toEqual([[12, undefined, undefined, undefined], [undefined, 250, undefined, undefined], [undefined, undefined, 160, 1], [undefined, undefined, 40, undefined]]);
+    expect(r.ok && r.stage.needs).toBe(15);
+    for (const bad of [{ bk: 6 }, { t: "split", bk: 1 }, { t: "split", bk: 25 }, { cv: 120 }, { t: "swirl", cv: 125 }, { t: "swirl", cv: 310 }, { ow: 150 }, { t: "orbit", ow: 20 }, { t: "whirlwind", fo: 1 }, { t: "orbit", fo: 2 }])
+      expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
   });
 });
