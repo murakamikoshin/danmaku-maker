@@ -409,6 +409,8 @@ final class EditorModel: ObservableObject {
     static let maxAuthor = 12
 
     @Published var draft: Draft
+    /// 置ける発射台の数(1.6.3。16 に、ショップの「発射台を増やす」で 8 ずつ。画面が持っている課金の状態から入れる)
+    @Published var emitterLimit = DanmakuConfig.freeEmitters
     /// エディタで試聴中の BGM の番号(テストプレイから戻ったとき、続きを流すため。画面の更新には使わない)
     var previewingBGM: Int?
     /// 「元に戻す」の戻り先。画面を開いたとき、またはクリア・投稿したときの内容
@@ -441,7 +443,7 @@ final class EditorModel: ObservableObject {
     var publishedID: String? { isPublished ? entry.publishedID : nil }
 
     var durations: [Int] { Stage.durations[draft.mode] ?? [] }
-    var canAdd: Bool { draft.emitters.count < DanmakuConfig.maxEmitters }
+    var canAdd: Bool { draft.emitters.count < emitterLimit }
 
     /// 自動保存(内容が変わるたびに、マイステージへ書く)
     func save() {
@@ -516,12 +518,12 @@ final class EditorModel: ObservableObject {
 
     /// コピーした発射台を、連戦の場面に貼り付ける
     func pasteEmitter(_ m: Emitter, toWave id: UUID) {
-        guard let i = draft.waves.firstIndex(where: { $0.id == id }), draft.waves[i].emitters.count < DanmakuConfig.maxEmitters else { return }
+        guard let i = draft.waves.firstIndex(where: { $0.id == id }), draft.waves[i].emitters.count < emitterLimit else { return }
         draft.waves[i].emitters.append(m.fitted(boss: draft.waves[i].kind == .boss, end: Double(draft.waves[i].duration)))
     }
 
     func addEmitter(toWave id: UUID) {
-        guard let i = draft.waves.firstIndex(where: { $0.id == id }), draft.waves[i].emitters.count < DanmakuConfig.maxEmitters else { return }
+        guard let i = draft.waves.firstIndex(where: { $0.id == id }), draft.waves[i].emitters.count < emitterLimit else { return }
         draft.waves[i].emitters.append(Emitter.make(.ring, end: Double(draft.waves[i].duration)))
     }
 

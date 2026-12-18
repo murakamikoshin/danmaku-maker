@@ -36,7 +36,7 @@ struct ShopView: View {
         static func containing(_ id: String) -> ShopTab? {
             switch id {
             case "lifetime", "packs": return .deals
-            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves", "extras": return .patterns
+            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves", "extras", "emitters": return .patterns
             case "talk", "removeads", "daily": return .other
             case "shots": return .shots
             case "customimages", "ships": return .looks
@@ -157,6 +157,8 @@ struct ShopView: View {
             PatternShop(patterns: Pattern.pack4, pack: .patternPack4, title: "shop.pattern4.title", footer: "shop.pattern4.footer",
                         packTitle: "shop.pattern4.pack").id("patterns4")
             MoveShop().id("moves")
+            // 発射台を増やす(1.6.3): 16 → 24 → 32 → 40 と、40 個までのまとめ
+            EmitterSlotShop().id("emitters")
             // ステージ作りの追加機能: ボスの動き「自機を追う」・回復の弾
             ExtraShop().id("extras")
             MakerCard().id("maker")
@@ -939,6 +941,8 @@ private struct PackShop: View {
                 PackRow(title: "shop.pattern4.pack", singles: Pattern.pack4.map { Product.pattern($0) }, pack: .patternPack4)
                 CardDivider()
                 PackRow(title: "shop.move.pack", singles: EmitterMove.paid.map { Product.move($0) }, pack: .movePack)
+                CardDivider()
+                PackRow(title: "shop.emitters.pack", singles: Product.emitterSlotRange.map { Product.emitterSlots($0) }, pack: .emitterPack)
             }
         }
     }
@@ -1111,6 +1115,38 @@ private struct BossChaseDemo: View {
 }
 
 /// 発射台の動き(1.5.4): 円・8の字・ジグザグ・自機を追う。1つずつと、全部入り。左右・上下の往復は無料
+/// 発射台を増やす(1.6.3): 1つで置ける発射台が 8 個増える(500円。3つまで)。40 個までのまとめ(1,200円)もある。
+/// 遊ぶのは誰でもできる(買うのは作る人だけ)
+private struct EmitterSlotShop: View {
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+
+    var body: some View {
+        let limit = cosmetics.ownership.emitterLimit
+        ShopCard(title: "shop.emitters.title", footer: "shop.emitters.footer") {
+            CardBody {
+                HStack(spacing: 12) {
+                    Image(systemName: "square.stack.3d.up.fill").font(.system(size: 22, weight: .heavy)).foregroundStyle(GameStyle.yellow)
+                        .frame(width: 34)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("shop.emitters.single").font(.display(15))
+                        Text(String(format: L("shop.emitters.now"), limit, DanmakuConfig.maxEmitters)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let next = cosmetics.ownership.nextEmitterSlots {
+                        PriceButton(product: next)
+                    } else {
+                        Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green)
+                    }
+                }
+                .padding(14)
+                .accessibilityIdentifier("shop.emitters.single")
+                CardDivider()
+                PackRow(title: "shop.emitters.pack", singles: Product.emitterSlotRange.map { Product.emitterSlots($0) }, pack: .emitterPack)
+            }
+        }
+    }
+}
+
 private struct MoveShop: View {
     private var singles: [Product] { EmitterMove.paid.map { Product.move($0) } }
 

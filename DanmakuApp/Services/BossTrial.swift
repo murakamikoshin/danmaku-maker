@@ -45,9 +45,9 @@ enum BossTrial {
         // (上限が 8 だったころは、紅蓮の大旋回・メギドの火が捨てられて出ていなかった)
         var out = st.sanitized()
         var all: [Emitter] = []
-        for c in stride(from: 0, to: emitters.count, by: DanmakuConfig.maxEmitters) {
+        for c in stride(from: 0, to: emitters.count, by: DanmakuConfig.freeEmitters) {
             var part = st
-            part.emitters = Array(emitters[c..<min(c + DanmakuConfig.maxEmitters, emitters.count)])
+            part.emitters = Array(emitters[c..<min(c + DanmakuConfig.freeEmitters, emitters.count)])
             all += part.sanitized().emitters
         }
         out.emitters = all

@@ -80,6 +80,10 @@ public enum Product: Hashable, Sendable {
     case bossTalk
     /// やられる直前のせりふ(1.6.0)。ボスの体力が0になったとき、撃破の演出の前に話させる(遊ぶ・見るのは誰でも)
     case bossLastWords
+    /// 発射台を増やす(1.6.3): 1つで置ける発射台が 8 個増える(1〜3。どれを買っても同じ +8。3つで 40 個)。遊ぶのは誰でもできる
+    case emitterSlots(Int)
+    /// 発射台を 40 個まで(1.6.3。発射台を増やす3つのまとめ)
+    case emitterPack
     /// 弾幕パターン作成モード(弾の出る位置と軌道を線で描いて、自分だけの弾幕を作る)
     case patternMaker
     /// 発射台の動き(円・8の字・ジグザグ・自機を追う。1.5.4)。ステージ作りで使える(遊ぶのは誰でもできる)
@@ -98,6 +102,8 @@ public enum Product: Hashable, Sendable {
     case lifetime
 
     public static let idPrefix = "com.koshin.danmakumaker."
+    /// 発射台を増やす商品の番号(3つで 16 + 8 × 3 = 40)
+    public static let emitterSlotRange = 1...3
 
     public var id: String {
         switch self {
@@ -115,6 +121,8 @@ public enum Product: Hashable, Sendable {
         case .bossTalk: return Product.idPrefix + "bosstalk"
         case .bossLastWords: return Product.idPrefix + "bosslastwords"
         case .patternMaker: return Product.idPrefix + "patternmaker"
+        case .emitterSlots(let n): return Product.idPrefix + "emitters.\(n)"
+        case .emitterPack: return Product.idPrefix + "emitterpack"
         case .move(let m): return Product.idPrefix + "move." + m.productKey
         case .movePack: return Product.idPrefix + "movepack"
         case .boss(let b): return Product.idPrefix + "boss." + b.productKey
@@ -138,6 +146,10 @@ public enum Product: Hashable, Sendable {
         if id == Product.idPrefix + "bosstalk" { self = .bossTalk; return }
         if id == Product.idPrefix + "bosslastwords" { self = .bossLastWords; return }
         if id == Product.idPrefix + "patternmaker" { self = .patternMaker; return }
+        if id == Product.idPrefix + "emitterpack" { self = .emitterPack; return }
+        if id.hasPrefix(Product.idPrefix + "emitters."), let n = Int(id.dropFirst((Product.idPrefix + "emitters.").count)), Product.emitterSlotRange.contains(n) {
+            self = .emitterSlots(n); return
+        }
         if id == Product.idPrefix + "lifetime" { self = .lifetime; return }
         if id == Product.idPrefix + "movepack" { self = .movePack; return }
         if id.hasPrefix(Product.idPrefix + "move."), let m = EmitterMove.paid.first(where: { $0.productKey == String(id.dropFirst((Product.idPrefix + "move.").count)) }) {
@@ -185,6 +197,8 @@ public enum Product: Hashable, Sendable {
         case .bossTalk: return 500
         case .bossLastWords: return 500
         case .patternMaker: return 1000
+        case .emitterSlots: return 500
+        case .emitterPack: return 1200
         case .move: return 100
         case .movePack: return 300
         case .boss(let b): return b == .dragon ? 1200 : 400
@@ -217,6 +231,8 @@ public enum Product: Hashable, Sendable {
         list.append(.bossTalk)
         list.append(.bossLastWords)
         list.append(.patternMaker)
+        for n in Product.emitterSlotRange { list.append(.emitterSlots(n)) }
+        list.append(.emitterPack)
         for m in EmitterMove.paid { list.append(.move(m)) }
         list.append(.movePack)
         // 期間限定のボスも、期間に関係なく入れる(買った人の復元と、商品 ID の読み取りに要る)。売り場に出すかは BossCharacter.onShelf
@@ -310,6 +326,18 @@ public struct Ownership: Equatable, Sendable {
             && Theme.paid.filter { $0.season == season }.allSatisfy { t in ThemePart.allCases.allSatisfy { has($0, of: t) } }
     }
 
+    /// ステージ作りで置ける発射台の数(1.6.3): 16 に、発射台を増やす1つにつき 8。まとめ・永久買い切りパックは 40
+    public var emitterLimit: Int {
+        if hasLifetime || owned.contains(.emitterPack) { return DanmakuConfig.maxEmitters }
+        let n = Product.emitterSlotRange.filter { owned.contains(.emitterSlots($0)) }.count
+        return min(DanmakuConfig.maxEmitters, DanmakuConfig.freeEmitters + DanmakuConfig.emitterStep * n)
+    }
+    /// 次に売る「発射台を増やす」(まだ持っていない、いちばん小さい番号)。もう 40 個置ける人は nil
+    public var nextEmitterSlots: Product? {
+        guard emitterLimit < DanmakuConfig.maxEmitters else { return nil }
+        return Product.emitterSlotRange.first { !owned.contains(.emitterSlots($0)) }.map { .emitterSlots($0) }
+    }
+
     /// 発射台の動きを、ステージ作りで使えるか(左右・上下の往復は、いつでも使える)
     public func has(_ move: EmitterMove) -> Bool {
         if let base = move.includedWith { return has(base) }
@@ -350,6 +378,8 @@ public struct Ownership: Equatable, Sendable {
         case .bossTalk: return !hasBossTalk
         case .bossLastWords: return !hasBossLastWords
         case .patternMaker: return !hasPatternMaker
+        case .emitterSlots(let n): return !owned.contains(.emitterSlots(n)) && emitterLimit < DanmakuConfig.maxEmitters
+        case .emitterPack: return emitterLimit < DanmakuConfig.maxEmitters
         case .move(let m): return !has(m)
         case .movePack: return !EmitterMove.paid.allSatisfy { has($0) }
         case .boss(let b): return !has(b)

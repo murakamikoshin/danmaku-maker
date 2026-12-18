@@ -175,6 +175,14 @@ products.push(
   { id: 'bosslastwords', yen: 500, ref: 'Boss Last Words', ja: ['やられる直前のせりふ', 'ボスの体力が0になったとき、やられる前にせりふを言わせられます。'], en: ['Boss Last Words', 'The boss speaks when its HP hits 0, before it falls.'],
     notes: talkNotes('open the stage editor (Create), choose Boss mode, open "Boss\'s last words" and tap "Add a line". When the stage is played and the boss\'s HP reaches 0, the lines are shown before the defeat effect.') },
 );
+// 発射台を増やす(1.6.3): +8 個ずつ 500 円 × 3 と、40 個までのまとめ 1,200 円
+const emitterNotes = (what) => `This is a one-time (non-consumable) purchase. To test: open the Shop tab, open the "Patterns" tab at the top and scroll to "More emitters". Before purchase, the stage editor (Create) allows up to 16 emitters. After purchase, ${what} Anyone can play stages that use more emitters without buying. Use "Restore Purchases" in the Shop to restore it. No account is required.`;
+for (const n of [1, 2, 3]) {
+  products.push({ id: `emitters.${n}`, yen: 500, ref: `More Emitters ${n}`, ja: ['発射台 +8個', 'ステージ作りで置ける発射台が8個増えます。'], en: ['+8 Emitters', 'Place 8 more emitters when making stages.'],
+    notes: emitterNotes('the editor allows 8 more emitters (16 → 24 → 32 → 40 for the three items).') });
+}
+products.push({ id: 'emitterpack', yen: 1200, ref: 'Emitters Up To 40', ja: ['発射台40個まで', 'ステージ作りで、発射台を40個まで置けます。'], en: ['Up to 40 Emitters', 'Place up to 40 emitters when making stages.'],
+  notes: emitterNotes('the editor allows up to 40 emitters.') });
 
 const NOTES = 'This is a one-time (non-consumable) purchase. To test: tap the palette icon at the top left of the home screen to open "Customize & Shop", then buy this item. It becomes available to use right away. Use "Restore Purchases" at the bottom of the same screen to restore it. No account is required.';
 

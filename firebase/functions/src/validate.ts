@@ -471,7 +471,9 @@ export const BGM_COUNT = 8;
 export const MAX_NAME = 20;
 export const MAX_AUTHOR = 12;
 /** 発射台の上限(アプリの DanmakuConfig.maxEmitters と同じ)。1.4.0 までは 8 で、9個目からは古い版で捨てられるので needs: 6 にする */
-export const MAX_EMITTERS = 16;
+export const MAX_EMITTERS = 40;
+/** 1.6.2 までの発射台の上限(17個目からは古い版で捨てられるので needs: 15。1.6.3 から、作る人が買うと 40 まで) */
+export const LEGACY_MAX_EMITTERS_162 = 16;
 /** 1.4.0 までの発射台の上限(アプリの DanmakuConfig.legacyMaxEmitters と同じ) */
 export const LEGACY_MAX_EMITTERS = 8;
 /** 段階の名前の長さの上限(アプリの PhaseInfo.maxName と同じ) */
@@ -879,7 +881,8 @@ export function validatePublish(input: unknown): Validated {
     || (waves ?? []).some((w) => w.bossMove === BOSS_MOVE_CHASE_V || (w.pm ?? []).includes(BOSS_MOVE_CHASE_V) || w.awaken === 1 || w.kb === true || (w.bossHp !== null && w.bossHp % LEGACY_BOSS_HP_STEP !== 0));
   // 発射台の動きの向き・動き始めの位置・螺旋・はじける数・曲がり具合・円の広さ・衛星がついていく・画面の下のほうの発射台・37発以上(1.6.3〜)は 15
   const uses163 = allEms.some((m) => m.mr !== undefined || m.ma !== undefined || m.mv === MOVE_SPIRAL || m.bk !== undefined || m.cv !== undefined || m.ow !== undefined || m.fo !== undefined
-    || m.y > LEGACY_EMITTER_MAX_Y + 1e-9 || m.c > LEGACY_EMITTER_MAX_COUNT);
+    || m.y > LEGACY_EMITTER_MAX_Y + 1e-9 || m.c > LEGACY_EMITTER_MAX_COUNT)
+    || emitters.length > LEGACY_MAX_EMITTERS_162 || (waves ?? []).some((w) => w.emitters.length > LEGACY_MAX_EMITTERS_162);
   const needs = uses163 ? 15 : uses160 ? 14 : usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
     : contentLevelOf(bBossLook.v, waves, bSize.v, { bossMove, bossX: bHx.v, bossY: bHy.v, ...(input.mooksBreakable === true && bMooks.v !== undefined ? { mooksBreakable: true as const } : {}) });
   // 自機の絵の ID(形だけ確かめる)

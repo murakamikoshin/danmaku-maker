@@ -3,6 +3,7 @@ import DanmakuCore
 
 struct EditorView: View {
     @StateObject private var model: EditorModel
+    @EnvironmentObject private var cosmetics: CosmeticsStore
     @State private var testRun: TestRun?
     @State private var publishing = false
     @State private var naming = false
@@ -36,7 +37,12 @@ struct EditorView: View {
         self.onClose = onClose
     }
 
-    var body: some View { screenContent.hidesBannerWhileShown() }
+    var body: some View {
+        screenContent.hidesBannerWhileShown()
+            // 置ける発射台の数(1.6.3): 持っている「発射台を増やす」に合わせる(ショップで買ったら、すぐ増える)
+            .onAppear { model.emitterLimit = cosmetics.ownership.emitterLimit }
+            .onChange(of: cosmetics.ownership.emitterLimit) { model.emitterLimit = $0 }
+    }
 
     private var screenContent: some View {
         VStack(spacing: 0) {
@@ -148,6 +154,7 @@ struct EditorView: View {
                         AddButton(enabled: model.canAdd) { model.addEmitter() }
                             .accessibilityIdentifier("editor.add")
                         PasteButton(enabled: model.canAdd) { model.pasteEmitter($0) }
+                        MoreEmittersButton(count: model.draft.emitters.count, limit: model.emitterLimit)
                     }
 
                     StatusBox(verified: model.isVerified)
@@ -1270,6 +1277,33 @@ private struct CustomLookPanel: View {
 }
 
 
+/// 置ける数まで発射台を置いたとき(1.6.3): 「発射台を増やす」のショップへ案内する。40 個置ける人には出さない
+private struct MoreEmittersButton: View {
+    let count: Int
+    let limit: Int
+    @State private var showShop = false
+
+    var body: some View {
+        if count >= limit && limit < DanmakuConfig.maxEmitters {
+            Button { gameTap(); showShop = true } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "lock.fill").font(.system(size: 13, weight: .heavy))
+                    Text(String(format: L("editor.emitters.more"), limit, DanmakuConfig.maxEmitters)).font(.system(size: 13, weight: .heavy))
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 12, weight: .heavy))
+                }
+                .foregroundStyle(GameStyle.yellow)
+                .padding(12)
+                .background(GameStyle.yellow.opacity(0.12), in: PixelRect(cornerRadius: 12))
+            }
+            .buttonStyle(BounceButtonStyle())
+            .accessibilityIdentifier("editor.emitters.more")
+            .sheet(isPresented: $showShop) { ShopView(focus: "emitters") }
+        }
+    }
+}
+
 private struct AddButton: View {
     let enabled: Bool
     var title: LocalizedStringKey = "editor.add"
@@ -1460,8 +1494,9 @@ private struct WaveCard: View {
                             canDelete: wave.emitters.count > 1, onDelete: { model.removeEmitter(e, fromWave: waveID) })
                     .id(EmitterListSheet.cardID("\(waveID)", e))
             }
-            AddButton(enabled: wave.emitters.count < DanmakuConfig.maxEmitters) { model.addEmitter(toWave: waveID) }
-            PasteButton(enabled: wave.emitters.count < DanmakuConfig.maxEmitters) { model.pasteEmitter($0, toWave: waveID) }
+            AddButton(enabled: wave.emitters.count < model.emitterLimit) { model.addEmitter(toWave: waveID) }
+            PasteButton(enabled: wave.emitters.count < model.emitterLimit) { model.pasteEmitter($0, toWave: waveID) }
+            MoreEmittersButton(count: wave.emitters.count, limit: model.emitterLimit)
             if i > 0 {
                 // 2場面目より後: その場面からすぐ試せる(連戦のテストプレイは、ふつう1場面目から始まる)
                 Button { gameTap(); onTestFrom(i) } label: {

@@ -16,8 +16,13 @@ public enum DanmakuConfig {
     public static let step = 1.0 / 120.0
     public static let readySeconds = 1.2
     public static let maxBullets = 1600
-    /// 1つのステージ(連戦は1つの場面)の発射台の上限。1.4.0 までは 8(9個目からは古い版では捨てられるので、サーバーが needs: 6 を付ける)
-    public static let maxEmitters = 16
+    /// 1つのステージ(連戦は1つの場面)の発射台の上限。1.4.0 までは 8(9個目からは古い版では捨てられるので、サーバーが needs: 6 を付ける)、
+    /// 1.6.2 までは 16。1.6.3 から、作る人が「発射台を増やす」を買うと 40 まで置ける(遊ぶのは誰でもできる。17個目からは needs: 15)
+    public static let maxEmitters = 40
+    /// 買わなくても置ける発射台の数(1.6.2 までの上限と同じ)
+    public static let freeEmitters = 16
+    /// 「発射台を増やす」1つで増える数
+    public static let emitterStep = 8
     /// 1.4.0 までの発射台の上限(これを超えると needs: 6)
     public static let legacyMaxEmitters = 8
     /// 追尾弾が曲がり続ける時間(秒)

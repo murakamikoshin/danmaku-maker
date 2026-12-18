@@ -33,7 +33,7 @@ describe("validatePublish", () => {
     ["モード不正", { mode: "hard" }, "mode"],
     ["時間が選択肢外", { durationSec: 25 }, "duration"],
     ["発射台なし", { emitters: [] }, "emitter-count"],
-    ["発射台17個", { emitters: Array.from({ length: 17 }, () => em()) }, "emitter-count"],
+    ["発射台41個(1.6.3 から、買えば 40 個まで)", { emitters: Array.from({ length: 41 }, () => em()) }, "emitter-count"],
     ["パターン不正", { emitters: [em({ t: "laser" })] }, "emitter-pattern"],
     ["弾数73(1.6.3 から上限は 72)", { emitters: [em({ c: 73 })] }, "emitter-range"],
     ["縦の位置が画面の外", { emitters: [em({ y: 1.05 })] }, "emitter-range"],
@@ -380,13 +380,15 @@ describe("validatePublish: 連戦(場面)", () => {
   });
   const total = (n: number, d: number) => d + 2 * (n - 1);
 
-  it("場面の発射台も16個まで。9個以上の場面があれば needs: 6(1.4.1 以降が必要)", () => {
+  it("場面の発射台も40個まで(1.6.3 から。17個以上は needs: 15)。9個以上の場面があれば needs: 6(1.4.1 以降が必要)", () => {
     const ems = (n: number) => Array.from({ length: n }, () => em({ e: 20 }));
     const r = validatePublish(seq([waveSurvive({ emitters: ems(16) }), waveBoss()], { durationSec: total(2, 20 + 60) }));
     expect(r.ok && [r.stage.waves![0]!.emitters.length, r.stage.needs]).toEqual([16, 6]);
     const eight = validatePublish(seq([waveSurvive({ emitters: ems(8) }), waveBoss()], { durationSec: total(2, 20 + 60) }));
     expect(eight.ok && "needs" in eight.stage).toBe(false);
-    expect(validatePublish(seq([waveSurvive({ emitters: ems(17) })], { durationSec: 20 }))).toEqual({ ok: false, error: "emitter-count" });
+    const many = validatePublish(seq([waveSurvive({ emitters: ems(17) }), waveBoss()], { durationSec: total(2, 20 + 60) }));
+    expect(many.ok && many.stage.needs).toBe(15);
+    expect(validatePublish(seq([waveSurvive({ emitters: ems(41) })], { durationSec: 20 }))).toEqual({ ok: false, error: "emitter-count" });
   });
 
   it("ボスに触れるとダメージは、ボスの場面だけ付けられ、そのステージは needs: 3", () => {
@@ -1692,5 +1694,14 @@ describe("1.6.3: 発射台の下の位置・72発・動きの向き・螺旋・�
     expect(r.ok && r.stage.needs).toBe(15);
     for (const bad of [{ bk: 6 }, { t: "split", bk: 1 }, { t: "split", bk: 25 }, { cv: 120 }, { t: "swirl", cv: 125 }, { t: "swirl", cv: 310 }, { ow: 150 }, { t: "orbit", ow: 20 }, { t: "whirlwind", fo: 1 }, { t: "orbit", fo: 2 }])
       expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+});
+
+describe("1.6.3: 発射台を増やす", () => {
+  it("17個以上は needs 15。16個までは今まで通り。40個まで", () => {
+    const many = validatePublish(good({ emitters: Array.from({ length: 40 }, () => em()) }));
+    expect(many.ok && [many.stage.emitters.length, many.stage.needs]).toEqual([40, 15]);
+    const sixteen = validatePublish(good({ emitters: Array.from({ length: 16 }, () => em()) }));
+    expect(sixteen.ok && sixteen.stage.needs).not.toBe(15);
   });
 });

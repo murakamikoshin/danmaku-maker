@@ -181,6 +181,40 @@ final class Release163Tests: XCTestCase {
         XCTAssertLessThan(sim.hp, hp, "帯のあとは減る")
     }
 
+    // MARK: 発射台を増やす
+
+    func testEmitterSlots() {
+        XCTAssertEqual(Ownership().emitterLimit, 16)
+        XCTAssertEqual(Ownership(owned: [.emitterSlots(1)]).emitterLimit, 24)
+        XCTAssertEqual(Ownership(owned: [.emitterSlots(3)]).emitterLimit, 24)   // どれを買っても +8
+        XCTAssertEqual(Ownership(owned: [.emitterSlots(1), .emitterSlots(2)]).emitterLimit, 32)
+        XCTAssertEqual(Ownership(owned: [.emitterSlots(1), .emitterSlots(2), .emitterSlots(3)]).emitterLimit, 40)
+        XCTAssertEqual(Ownership(owned: [.emitterPack]).emitterLimit, 40)
+        XCTAssertEqual(Ownership(owned: [.lifetime]).emitterLimit, 40)
+        XCTAssertEqual(Ownership().nextEmitterSlots, .emitterSlots(1))
+        XCTAssertEqual(Ownership(owned: [.emitterSlots(1)]).nextEmitterSlots, .emitterSlots(2))
+        XCTAssertNil(Ownership(owned: [.emitterPack]).nextEmitterSlots)
+        XCTAssertFalse(Ownership(owned: [.emitterPack]).canBuy(.emitterSlots(1)))
+        XCTAssertFalse(Ownership(owned: [.lifetime]).canBuy(.emitterPack))
+        XCTAssertTrue(Ownership(owned: [.emitterSlots(1), .emitterSlots(2)]).canBuy(.emitterPack))
+        XCTAssertEqual(Product.emitterSlots(2).yen, 500)
+        XCTAssertEqual(Product.emitterPack.yen, 1200)
+        for p in [Product.emitterSlots(1), .emitterSlots(2), .emitterSlots(3), .emitterPack] {
+            XCTAssertEqual(Product(id: p.id), p)
+            XCTAssertTrue(Product.all.contains(p))
+        }
+        XCTAssertNil(Product(id: Product.idPrefix + "emitters.4"))
+    }
+
+    func testFortyEmittersSurviveSanitize() {
+        let ems = (0..<45).map { Emitter(t: .ring, x: Double($0 % 10) / 10, y: 0.2, e: 20, c: 4) }
+        let st = Stage(name: "m", mode: .survive, durationSec: 20, emitters: ems).sanitized()
+        XCTAssertEqual(st.emitters.count, 40)
+        var sim = Simulation(stage: st)
+        for _ in 0..<600 { sim.step(.zero) }
+        XCTAssertLessThanOrEqual(sim.bullets.count, DanmakuConfig.maxBullets)
+    }
+
     // MARK: 保存
 
     func testNewFieldsRoundTrip() throws {
