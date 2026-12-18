@@ -93872,61 +93872,61 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bis zu 40 Emitter (Paket)"
+            "value": "+24 Emitter (bis max. 40)"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Up to 40 emitters (bundle)"
+            "value": "+24 emitters (up to 40 total)"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hasta 40 emisores (lote)"
+            "value": "+24 emisores (hasta 40 en total)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jusqu’à 40 émetteurs (lot)"
+            "value": "+24 émetteurs (40 au total)"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "発射台を40個までまとめて"
+            "value": "発射台 +24個(最大40個に)"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "발사기 40개까지 한 번에"
+            "value": "발사기 +24개(최대 40개로)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Até 40 emissores (pacote)"
+            "value": "+24 emissores (até 40 no total)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "До 40 излучателей (набор)"
+            "value": "+24 излучателя (до 40 всего)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发射器一次增加到40个"
+            "value": "发射器 +24个(最多40个)"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "發射器一次增加到40個"
+            "value": "發射器 +24個(最多40個)"
           }
         }
       }
