@@ -21,6 +21,8 @@ final class PreviewEngine {
     private var aimRng = Mulberry32(seed: 7)
     /// 自機を追う発射台の横のずれ(ゲームの Simulation と同じ規則で、見本の自機を追う)
     private var chaseDX = 0.0
+    /// 衛星がついていく(1.6.3)ための、1コマ前の発射口の位置
+    private var anchorPrev: Point?
     /// 発射台の、いまの位置(動く発射台は、ゲームと同じ式で動く)
     private(set) var emitterAt = Point(x: 180, y: 108)
 
@@ -39,7 +41,7 @@ final class PreviewEngine {
         key.nm = nil
         if current != key {
             current = key
-            t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0
+            t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0; anchorPrev = nil
             fieldH = PreviewEngine.height(for: m)
         }
         let dt = min(0.05, last.map { now.timeIntervalSince($0) } ?? 0)
@@ -58,6 +60,16 @@ final class PreviewEngine {
         emitterAt = m.movedPoint(t: t, chaseDX: chaseDX)
         let cx = atBoss ? bossAt.x : emitterAt.x
         let cy = atBoss ? bossAt.y : emitterAt.y
+        // 衛星がついていく(1.6.3): 発射口が動いたぶんだけ、まわっている衛星を動かす(ゲームと同じく、撃つ前に)
+        if m.fo == 1 {
+            if let p = anchorPrev {
+                let dx = cx - p.x, dy = cy - p.y
+                for i in bullets.indices where bullets[i].anchor >= 0 && bullets[i].script == Bullet.boomerangScript && bullets[i].homeLeft > 0 {
+                    bullets[i].x += dx; bullets[i].y += dy
+                }
+            }
+            anchorPrev = Point(x: cx, y: cy)
+        }
         // キャラクターのボスの大きさに合わせて、技の出る場所を広げる・縮める(ゲームと同じ)
         if character != nil { Emit.anchorScale = look.characterScale }
         defer { Emit.anchorScale = 1 }
@@ -68,6 +80,7 @@ final class PreviewEngine {
             // ゲームと同じ計算で、狙い方に合わせて撃つ
             Simulation.emitAimed(m, shot: shot, cx: cx, cy: cy, px: player.x, py: player.y, aimRng: &aimRng, rng: &rng, into: &bullets)
             if let sh = m.sh { for j in before..<bullets.count { bullets[j].look = UInt8(sh) } }
+            if m.fo == 1 { for j in before..<bullets.count where bullets[j].script == Bullet.boomerangScript { bullets[j].anchor = 0 } }
             shot += 1
             next += max(0.05, m.i)
         }
