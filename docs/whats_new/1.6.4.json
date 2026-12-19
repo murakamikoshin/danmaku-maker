@@ -1,0 +1,12 @@
+{
+ "ja": "不具合の修正\n・ボス戦で、弾を出す場所(ボスの位置 / 好きな場所)を「かんたん」でも選べるようにしました。\n・発射台を画面の下のほうに置いたとき、エディタの見本に弾が映らなかったのを直しました。",
+ "en": "Fixes\n- In boss stages, you can now choose where bullets come from (Boss / Anywhere) in Simple mode too.\n- Bullets didn't show in the editor preview when an emitter was placed low on the screen. Fixed.",
+ "de": "Korrekturen\n- In Bosskämpfen kannst du jetzt auch im einfachen Modus wählen, woher die Kugeln kommen (Boss / beliebige Stelle).\n- Kugeln wurden in der Editor-Vorschau nicht angezeigt, wenn ein Emitter weit unten stand. Behoben.",
+ "es": "Correcciones\n- En los niveles de jefe, ahora también puedes elegir desde dónde salen las balas (jefe / cualquier lugar) en el modo sencillo.\n- Las balas no se veían en la vista previa del editor si el emisor estaba en la parte baja de la pantalla. Corregido.",
+ "fr": "Corrections\n- Dans les combats de boss, vous pouvez maintenant choisir d’où partent les balles (boss / n’importe où) aussi en mode simple.\n- Les balles n’apparaissaient pas dans l’aperçu de l’éditeur quand un émetteur était placé bas sur l’écran. Corrigé.",
+ "ko": "버그 수정\n- 보스전에서 탄을 쏘는 위치(보스 위치 / 원하는 위치)를 「간단」에서도 고를 수 있게 했어요.\n- 발사기를 화면 아래쪽에 두면 에디터 미리보기에 탄이 보이지 않던 문제를 고쳤어요.",
+ "pt-BR": "Correções\n- Nas fases de chefe, agora você também pode escolher de onde saem as balas (chefe / qualquer lugar) no modo simples.\n- As balas não apareciam na prévia do editor quando o emissor ficava na parte de baixo da tela. Corrigido.",
+ "ru": "Исправления\n- В боях с боссом теперь и в простом режиме можно выбрать, откуда летят пули (босс / любое место).\n- Пули не отображались в предпросмотре редактора, если излучатель стоял внизу экрана. Исправлено.",
+ "zh-Hans": "问题修正\n- Boss战中，在“简单”模式下也可以选择子弹的发射位置(Boss的位置 / 任意位置)。\n- 修正了发射器放在屏幕下方时，编辑器预览中不显示子弹的问题。",
+ "zh-Hant": "問題修正\n- Boss戰中，在「簡單」模式下也可以選擇子彈的發射位置(Boss的位置 / 任意位置)。\n- 修正了發射器放在螢幕下方時，編輯器預覽中不顯示子彈的問題。"
+}

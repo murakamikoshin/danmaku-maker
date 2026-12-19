@@ -242,19 +242,7 @@ struct EmitterCard: View {
                 }
             } else if advanced {
                 if isBoss {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("editor.origin").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
-                        ChipGrid(items: [(0, L("editor.origin.boss")), (1, L("editor.origin.point"))],
-                                 selection: Binding(get: { emitter.p }, set: { choosePoint($0) }), idPrefix: "emitter.origin.\(index)", minimum: 110)
-                        if emitter.firesFromPoint {
-                            Text("editor.origin.point.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    if emitter.firesFromPoint && !positionless {
-                        SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                        SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                        moveSection
-                    }
+                    bossOriginSection
                     VStack(alignment: .leading, spacing: 6) {
                         Text("editor.phase").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                         PhaseChips(code: $emitter.ph, index: index, count: phaseCount)
@@ -268,6 +256,10 @@ struct EmitterCard: View {
                     SliderRow(label: "editor.end", value: Binding(get: { min(emitter.e, Double(duration)) }, set: { emitter.e = $0 }),
                               range: 0...Double(duration), step: 0.5, typeStep: 0.01) { $0 >= Double(duration) ? L("editor.until.end") : String(format: "%g%@", $0, L("unit.s")) }
                 }
+            } else if isBoss && !positionless {
+                // かんたん(1.6.4): ボス戦でも、弾を出す場所(ボスの位置 / 好きな場所)を選べるようにする。
+                // 「くわしく」の奥にしかなく、見つけられずに「発射位置の設定が無くなった」と要望が来た(2026-12-19)
+                bossOriginSection
             } else if !isBoss && !positionless {
                 // かんたん: 生き残りの発射台は、位置だけ選べる(時間は、最初から最後まで)
                 SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
@@ -388,6 +380,23 @@ struct EmitterCard: View {
 
     /// 竜王の技(本体が動く・範囲攻撃。数・速さ・向きなどは使わない)
     private var isDragonMove: Bool { emitter.t.dragonMove != nil }
+
+    /// ボス戦の、弾を出す場所(ボスの位置 / 好きな場所)と、好きな場所のときの X・Y・発射台の動き
+    @ViewBuilder private var bossOriginSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("editor.origin").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+            ChipGrid(items: [(0, L("editor.origin.boss")), (1, L("editor.origin.point"))],
+                     selection: Binding(get: { emitter.p }, set: { choosePoint($0) }), idPrefix: "emitter.origin.\(index)", minimum: 110)
+            if emitter.firesFromPoint {
+                Text("editor.origin.point.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        if emitter.firesFromPoint && !positionless {
+            SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+            SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+            moveSection
+        }
+    }
 
     /// 発射台の動き(1.5.4): 動かない・左右・上下(無料)と、円・8の字・ジグザグ・自機を追う(買うと使える)。
     /// 持っていない動きを押すと、ショップの「発射台の動き」を開く

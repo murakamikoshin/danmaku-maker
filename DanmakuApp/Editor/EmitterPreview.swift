@@ -6,7 +6,17 @@ import DanmakuCore
 final class PreviewEngine {
     static let height = 330.0
     /// 見本の高さ。弾幕パック4は、画面の下の端・画面全体を使うので、ゲームと同じ 540 を見せる
-    static func height(for m: Emitter) -> Double { m.t.isPack4 ? DanmakuConfig.height : height }
+    /// 1.6.4: 発射台を画面の下のほう(330 より下。1.6.3 で縦の位置を下の端まで置けるようにした)に置いたときも、
+    /// ゲームと同じ 540 を見せる(330 のままだと、発射台が見本の外に出て、弾がすぐ消えて何も映らなかった)
+    static func height(for m: Emitter, boss: Bool) -> Double {
+        if m.t.isPack4 { return DanmakuConfig.height }
+        let usesPoint = (!boss || m.firesFromPoint) && !m.isPositionless
+        if usesPoint {
+            let swing = (m.move != nil && m.move != .chase) ? m.moveWidth : 0
+            if m.y * DanmakuConfig.height + swing > height - 50 { return DanmakuConfig.height }
+        }
+        return height
+    }
     private var fieldH = PreviewEngine.height
     private var t = 0.0
     private var next = 0.0
@@ -42,7 +52,7 @@ final class PreviewEngine {
         if current != key {
             current = key
             t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0; anchorPrev = nil
-            fieldH = PreviewEngine.height(for: m)
+            fieldH = PreviewEngine.height(for: m, boss: boss)
         }
         let dt = min(0.05, last.map { now.timeIntervalSince($0) } ?? 0)
         last = now
@@ -142,7 +152,7 @@ struct EmitterPreview: View {
         let bossImage = (own && look.customs.boss) ? CustomImageStore.load(.boss) : nil
         // 画面に映っていない見本は、計算も描画もしない(連戦で発射台が多いと、画面の外の見本まで動いて重くなっていた)
         Color.clear
-        .aspectRatio(DanmakuConfig.width / PreviewEngine.height(for: emitter), contentMode: .fit)
+        .aspectRatio(DanmakuConfig.width / PreviewEngine.height(for: emitter, boss: isBoss), contentMode: .fit)
         .overlay(GeometryReader { geo in
         // 60 コマまで(120Hz の画面で倍の回数を描かない)。画面から外れたカードは止める
         VisibleTimeline(interval: 1.0 / 60) { timeline in
