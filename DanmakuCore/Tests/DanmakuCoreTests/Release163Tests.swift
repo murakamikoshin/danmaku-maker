@@ -196,7 +196,15 @@ final class Release163Tests: XCTestCase {
         XCTAssertNil(Ownership(owned: [.emitterPack]).nextEmitterSlots)
         XCTAssertFalse(Ownership(owned: [.emitterPack]).canBuy(.emitterSlots(1)))
         XCTAssertFalse(Ownership(owned: [.lifetime]).canBuy(.emitterPack))
-        XCTAssertTrue(Ownership(owned: [.emitterSlots(1), .emitterSlots(2)]).canBuy(.emitterPack))
+        // +8個を1つでも買った人には、まとめ(+24個)は売らない・出さない
+        XCTAssertTrue(Ownership().canBuy(.emitterPack))
+        XCTAssertTrue(Ownership().showsEmitterPack)
+        XCTAssertFalse(Ownership(owned: [.emitterSlots(1)]).canBuy(.emitterPack))
+        XCTAssertFalse(Ownership(owned: [.emitterSlots(1)]).showsEmitterPack)
+        XCTAssertFalse(Ownership(owned: [.emitterSlots(2), .emitterSlots(3)]).showsEmitterPack)
+        XCTAssertTrue(Ownership(owned: [.emitterPack]).showsEmitterPack)   // 持っている表示で出す
+        XCTAssertTrue(Ownership(owned: [.lifetime]).showsEmitterPack)
+        XCTAssertFalse(Ownership(owned: [.emitterSlots(1), .emitterSlots(2)]).canBuy(.emitterPack))   // 残り +8 個なので、まとめではなく +8個を買う
         XCTAssertEqual(Product.emitterSlots(2).yen, 500)
         XCTAssertEqual(Product.emitterPack.yen, 1200)
         for p in [Product.emitterSlots(1), .emitterSlots(2), .emitterSlots(3), .emitterPack] {

@@ -332,6 +332,10 @@ public struct Ownership: Equatable, Sendable {
         let n = Product.emitterSlotRange.filter { owned.contains(.emitterSlots($0)) }.count
         return min(DanmakuConfig.maxEmitters, DanmakuConfig.freeEmitters + DanmakuConfig.emitterStep * n)
     }
+    /// 「発射台を増やす」(+8個)を1つでも持っているか
+    public var hasAnyEmitterSlots: Bool { Product.emitterSlotRange.contains { owned.contains(.emitterSlots($0)) } }
+    /// ショップに「発射台 +24個(まとめ)」の行を出すか。+8個を1つでも買った人には出さない(まとめは +24 個で、残りの数と合わず損になるため)。持っている人には「持っている」で出す
+    public var showsEmitterPack: Bool { hasLifetime || owned.contains(.emitterPack) || !hasAnyEmitterSlots }
     /// 次に売る「発射台を増やす」(まだ持っていない、いちばん小さい番号)。もう 40 個置ける人は nil
     public var nextEmitterSlots: Product? {
         guard emitterLimit < DanmakuConfig.maxEmitters else { return nil }
@@ -379,7 +383,7 @@ public struct Ownership: Equatable, Sendable {
         case .bossLastWords: return !hasBossLastWords
         case .patternMaker: return !hasPatternMaker
         case .emitterSlots(let n): return !owned.contains(.emitterSlots(n)) && emitterLimit < DanmakuConfig.maxEmitters
-        case .emitterPack: return emitterLimit < DanmakuConfig.maxEmitters
+        case .emitterPack: return emitterLimit < DanmakuConfig.maxEmitters && !hasAnyEmitterSlots
         case .move(let m): return !has(m)
         case .movePack: return !EmitterMove.paid.allSatisfy { has($0) }
         case .boss(let b): return !has(b)

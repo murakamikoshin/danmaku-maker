@@ -929,6 +929,7 @@ private struct PackRow: View {
 
 /// 「おトク」タブのまとめ買い: 弾幕パック1〜4と、発射台の動きのパック(「弾幕・動き」タブのものと同じ)
 private struct PackShop: View {
+    @EnvironmentObject private var cosmetics: CosmeticsStore
     var body: some View {
         ShopCard(title: "shop.packs.title", footer: "shop.packs.footer") {
             CardBody {
@@ -941,8 +942,10 @@ private struct PackShop: View {
                 PackRow(title: "shop.pattern4.pack", singles: Pattern.pack4.map { Product.pattern($0) }, pack: .patternPack4)
                 CardDivider()
                 PackRow(title: "shop.move.pack", singles: EmitterMove.paid.map { Product.move($0) }, pack: .movePack)
-                CardDivider()
-                PackRow(title: "shop.emitters.pack", singles: Product.emitterSlotRange.map { Product.emitterSlots($0) }, pack: .emitterPack)
+                if cosmetics.ownership.showsEmitterPack {
+                    CardDivider()
+                    PackRow(title: "shop.emitters.pack", singles: Product.emitterSlotRange.map { Product.emitterSlots($0) }, pack: .emitterPack)
+                }
             }
         }
     }
@@ -1140,8 +1143,10 @@ private struct EmitterSlotShop: View {
                 }
                 .padding(14)
                 .accessibilityIdentifier("shop.emitters.single")
-                CardDivider()
-                PackRow(title: "shop.emitters.pack", singles: Product.emitterSlotRange.map { Product.emitterSlots($0) }, pack: .emitterPack)
+                if cosmetics.ownership.showsEmitterPack {
+                    CardDivider()
+                    PackRow(title: "shop.emitters.pack", singles: Product.emitterSlotRange.map { Product.emitterSlots($0) }, pack: .emitterPack)
+                }
             }
         }
     }
