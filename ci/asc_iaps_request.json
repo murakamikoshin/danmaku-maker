@@ -1,0 +1,65 @@
+{
+ "submit": false,
+ "products": [
+  {
+   "id": "patternpack5",
+   "yen": 600,
+   "ref": "Pattern Pack 5",
+   "ja": [
+    "弾幕パック5",
+    "針と光線の弾幕8種類が、すべて使えるようになります。"
+   ],
+   "en": [
+    "Patterns Pack 5",
+    "Unlocks all 8 needle and beam patterns."
+   ],
+   "notes": "This is a one-time (non-consumable) purchase. To test: open the Shop tab, choose the \"Patterns\" section, scroll to \"Bullet patterns 5\" and buy this item. The 8 patterns then become available in the stage editor (the lock on the pattern tiles disappears). Use \"Restore Purchases\" at the bottom of the Shop screen to restore it. No account is required. Anyone can play stages that use it.",
+   "shot": "ci/iap_shots/patternpack5.png"
+  },
+  {
+   "id": "bulletfx",
+   "yen": 500,
+   "ref": "Bullet Effects Set",
+   "ja": [
+    "弾の演出セット",
+    "回転や光の尾など、弾とボスの見た目の演出です。"
+   ],
+   "en": [
+    "Bullet Effects Set",
+    "Spin, light tails and more looks for bullets."
+   ],
+   "notes": "This is a one-time (non-consumable) purchase. To test: open the Shop tab, choose the \"Patterns\" section, scroll to \"Bullet effects & riding emitters\" and buy this item. Then open the stage editor: \"Bullet effects\" on each emitter and \"Boss look motion\" are unlocked. Use \"Restore Purchases\" at the bottom of the Shop screen to restore it. No account is required. Anyone can play stages that use it.",
+   "shot": "ci/iap_shots/bulletfx.png"
+  },
+  {
+   "id": "carrier",
+   "yen": 500,
+   "ref": "Emitter From Emitter",
+   "ja": [
+    "発射台から発射台",
+    "飛んでいく弾に発射台を乗せて、弾から撃てます。"
+   ],
+   "en": [
+    "Emitter from Emitter",
+    "Put an emitter on flying bullets."
+   ],
+   "notes": "This is a one-time (non-consumable) purchase. To test: open the Shop tab, choose the \"Patterns\" section, scroll to \"Bullet effects & riding emitters\" and buy this item. Then open the stage editor with two or more emitters: \"Ride on bullets\" is unlocked. Use \"Restore Purchases\" at the bottom of the Shop screen to restore it. No account is required. Anyone can play stages that use it.",
+   "shot": "ci/iap_shots/bulletfx.png"
+  },
+  {
+   "id": "imagemotion",
+   "yen": 500,
+   "ref": "Animated Custom Images",
+   "ja": [
+    "動くじぶんの画像",
+    "じぶんの画像に、GIFや攻撃中の絵を使えます。"
+   ],
+   "en": [
+    "Animated Custom Images",
+    "Use GIFs and attack images for your own art."
+   ],
+   "notes": "This is a one-time (non-consumable) purchase. It is an add-on for \"Your own images\", so buy that first. To test: open the Shop tab, choose the \"Looks\" section, buy \"Your own images\", then buy \"Animated custom images\" at the bottom of the same card. You can then pick GIFs for the boss, your ship and enemies. Images are only stored on the device and are never uploaded. Use \"Restore Purchases\" at the bottom of the Shop screen to restore it. No account is required.",
+   "shot": "ci/iap_shots/imagemotion.png"
+  }
+ ]
+}
