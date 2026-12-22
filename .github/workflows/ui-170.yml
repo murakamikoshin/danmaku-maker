@@ -54,16 +54,10 @@ jobs:
             xcrun simctl io "$UDID" screenshot "shots/${DEVICE:-iphone}_${lang}_${name}.png"
           }
           ADV="-editor.advanced.v1 YES"
-          shot card_simple0 ja 16 -unlock-all -demo170-edit 3 -editor-scroll emitter.card.0 0.3
-          shot card_simple1 ja 16 -unlock-all -demo170-edit 3 -editor-scroll emitter.card.1 0.4
-          for y in 0.0 0.35 0.7 1.0; do shot card_adv0_$y ja 16 -unlock-all $ADV -demo170-edit 3 -editor-scroll emitter.card.0 $y; done
-          shot card_locked_shop ja 16 $ADV -demo170-edit 3 -editor-scroll emitter.card.1 0.35
-          for y in 0.35 0.7; do shot card_boss_$y ja 16 -unlock-all $ADV -demo170-edit 2 -editor-scroll emitter.card.0 $y; done
-          for y in 0.0 1.0; do shot enemy_$y ja 16 -unlock-all $ADV -demo170-edit 2 -editor-scroll editor.section.enemy $y; done
-          for y in 0.0 0.5; do shot phases_$y ja 16 -unlock-all $ADV -demo170-edit 2 -editor-scroll editor.section.phases $y; done
-          shot card_de de 16 -unlock-all $ADV -demo170-edit 3 -editor-scroll emitter.card.1 0.4
-          shot home_mine ja 16 -unlock-all
-          shot shop_fx2 en 20 -open-shop -shop-focus emitters
+          for y in 1.5 1.9 2.3; do shot phases_$y ja 16 -unlock-all $ADV -demo170-edit 2 -editor-scroll editor.section.enemy $y; done
+          shot mine ja 16 -unlock-all -mine-tab
+          shot mine de 16 -unlock-all -mine-tab
+          shot mine ru 16 -unlock-all -mine-tab
           xcrun simctl shutdown "$UDID" || true
       - uses: actions/upload-artifact@v4
         if: always()

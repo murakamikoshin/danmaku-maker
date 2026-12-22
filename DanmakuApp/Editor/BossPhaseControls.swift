@@ -319,6 +319,9 @@ struct PhaseHomePicker: View {
             }
             Text("editor.phases.home.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+        #if DEBUG
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-demo170-edit") { open = 1 } }   // 画面確認用
+        #endif
     }
 
     private func set(_ i: Int, _ x: Double?, _ y: Double?) {

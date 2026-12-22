@@ -519,6 +519,7 @@ struct HomeView: View {
                     if edit { editingEntry = e } else { playingMine = e }
                 }
             }
+            if args.contains("-mine-tab") { tab = .mine }
             // 画面確認用: 保存した最初のステージで遊ぶ
             if args.contains("-play-first-mine"), playingMine == nil, let first = saved.stages.first { playingMine = first }
             if args.contains("-open-store"), !showStoreDebug { showStoreDebug = true }
