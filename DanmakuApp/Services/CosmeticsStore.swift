@@ -53,6 +53,7 @@ final class CosmeticsStore: ObservableObject {
         hitDotOn = defaults.bool(forKey: "cosmetics.hitDotOn")
         shipFxOn = defaults.object(forKey: "cosmetics.shipFxOn") as? Bool ?? true
         dimShots = defaults.bool(forKey: "cosmetics.dimShots")
+        bulletFxOn = defaults.object(forKey: "cosmetics.bulletFxOn") as? Bool ?? true
         battleGhostOn = defaults.object(forKey: "cosmetics.battleGhostOn") as? Bool ?? true
         ownership.adPatterns = AdPatternStore.load(defaults).unlocked
         ownership.freeBosses = Set((defaults.stringArray(forKey: Self.freeBossesKey) ?? []).compactMap { k in BossCharacter.allCases.first { $0.productKey == k } })
@@ -77,12 +78,28 @@ final class CosmeticsStore: ObservableObject {
     @discardableResult
     func setCustomImage(_ image: UIImage, for slot: CustomSlot, color: Int? = nil) -> Bool {
         guard ownership.hasCustomImages, CustomImageStore.save(image, for: slot, color: color) else { return false }
+        if color == nil { CustomAnimStore.remove(slot, state: .idle) }   // 止まった画像に替えたら、前の GIF の動きは外す
         customImageRevision += 1
         return true
     }
 
+    /// 動く画像(1.7.0): GIF や、攻撃・移動のときの画像を保存する。idle はふだんの絵なので、止まった絵としても1コマ目を保存する
+    @discardableResult
+    func setCustomAnim(_ data: Data, for slot: CustomSlot, state: CustomAnimState) -> Bool {
+        guard ownership.hasImageMotion, let frames = CustomAnimStore.decode(data), let first = frames.first else { return false }
+        if state == .idle, !CustomImageStore.save(first.image, for: slot) { return false }
+        guard CustomAnimStore.save(frames, slot: slot, state: state) else { return false }
+        customImageRevision += 1
+        return true
+    }
+    func removeCustomAnim(_ slot: CustomSlot, state: CustomAnimState) {
+        CustomAnimStore.remove(slot, state: state)
+        customImageRevision += 1
+    }
+
     func removeCustomImage(_ slot: CustomSlot, color: Int? = nil) {
         CustomImageStore.remove(slot, color: color)
+        if color == nil { for s in CustomAnimState.allCases { CustomAnimStore.remove(slot, state: s) } }
         customImageRevision += 1
     }
 
@@ -107,6 +124,8 @@ final class CosmeticsStore: ObservableObject {
     @Published var shipFxOn: Bool { didSet { defaults.set(shipFxOn, forKey: "cosmetics.shipFxOn") } }
     /// 自機の弾を薄く描く(ボスを撃っている間も、敵の弾が見やすい)。見た目だけ(1.5.1)
     @Published var dimShots: Bool { didSet { defaults.set(dimShots, forKey: "cosmetics.dimShots") } }
+    /// 弾の演出(ステージの作者が付けた、回転・光の尾・色の変化など。1.7.0)を出すか。オフにすると、弾はふつうの絵だけになる
+    @Published var bulletFxOn: Bool { didSet { defaults.set(bulletFxOn, forKey: "cosmetics.bulletFxOn") } }
     /// 弾幕バトルで、相手の自機を薄く出す(オフでも、相手が落ちたときの爆発は出る)。見た目だけ(1.5.4)
     @Published var battleGhostOn: Bool { didSet { defaults.set(battleGhostOn, forKey: "cosmetics.battleGhostOn") } }
 
@@ -135,6 +154,7 @@ final class CosmeticsStore: ObservableObject {
             l.customBoss = customs.boss && CustomImageStore.exists(.boss)
             l.customBullet = customs.bullet && CustomImageStore.hasAnyBullet
             l.customShip = customs.ship && CustomImageStore.exists(.ship)
+            l.customMook = customs.mook && CustomImageStore.exists(.mook)
         }
         return l
     }

@@ -66,6 +66,8 @@ struct EmitterCard: View {
     /// ボスの段階の数(3〜5)。撃つ段階の選び方に使う
     var phaseCount = 3
     let look: PreviewLook
+    /// 同じ場面の発射台(この発射台も含む。1.7.0 の「弾に乗せる」で、乗せる発射台を選ぶのに使う)
+    var siblings: [Emitter] = []
     /// 「くわしく」のとき、発射位置・時間・段階・間隔・角度など、細かい設定も出す
     var advanced = true
     let duration: Int
@@ -87,6 +89,8 @@ struct EmitterCard: View {
     /// パターン欄の目印(選んだあと、ここへスクロールし直す)
     @State private var patternAnchor = UUID()
     @State private var confirmReset = false
+    /// 項目ごとのロックを選んでいるところか(1.7.0)
+    @State private var lockEditing = false
 
     /// カード全体を畳む(位置の設定などを探しやすくする)と、パターンの一覧を開いているか
     @State private var patternOpen = false
@@ -142,7 +146,13 @@ struct EmitterCard: View {
                 // コピー(ほかの発射台・場面・ステージへ貼り付けられる)と、初期値に戻す
                 Menu {
                     Button { gameTap(); clipboard.emitter = emitter } label: { Label("editor.copy", systemImage: "doc.on.doc") }
-                    Button(role: .destructive) { confirmReset = true } label: { Label("editor.reset.all", systemImage: "arrow.counterclockwise") }
+                    Button { gameTap(); lockEditing = false; emitter.toggleLock(Emitter.lockAll) } label: {
+                        Label(emitter.isLocked ? "editor.lock.off" : "editor.lock.all", systemImage: emitter.isLocked ? "lock.open.fill" : "lock.fill")
+                    }
+                    if !emitter.isLocked {
+                        Button { gameTap(); collapsed = false; lockEditing.toggle() } label: { Label("editor.lock.items", systemImage: "lock.rectangle.stack") }
+                        Button(role: .destructive) { confirmReset = true } label: { Label("editor.reset.all", systemImage: "arrow.counterclockwise") }
+                    }
                 } label: {
                     Image(systemName: "ellipsis.circle.fill")
                         .font(.system(size: 22)).foregroundStyle(GameStyle.text.opacity(0.6))
@@ -150,7 +160,7 @@ struct EmitterCard: View {
                 }
                 .accessibilityLabel(Text("editor.emitter.menu"))
                 .accessibilityIdentifier("emitter.menu.\(index)")
-                if canDelete {
+                if canDelete && !emitter.isLocked {
                     Button { gameTap(); onDelete() } label: {
                         Label("editor.delete", systemImage: "trash.fill").font(.system(size: 12, weight: .heavy))
                             .foregroundStyle(GameStyle.pinkColor)
@@ -168,7 +178,9 @@ struct EmitterCard: View {
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
             }
             if !collapsed {
-            if showPreview { EmitterPreview(emitter: emitter, isBoss: isBoss, look: look) }
+            if showPreview { EmitterPreview(emitter: emitter, carrier: carrier, isBoss: isBoss, look: look.inPhase(emitter.ph)) }
+            lockBanner
+            Group {
             // 発射台の名前(1.5.2。自分用のメモ。一覧と、畳んだカードに出る)
             TextField("", text: Binding(get: { emitter.nm ?? "" }, set: { v in
                 let cut = String(v.replacingOccurrences(of: "\n", with: " ").prefix(Emitter.maxMemo))
@@ -207,9 +219,10 @@ struct EmitterCard: View {
                 Text("editor.color.label").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                 ColorSwatches(selection: $emitter.k, index: index, theme: look.bullets)
             }
+            .modifier(lock("k"))
             }
 
-            if emitter.aimSupport != .none { aimPicker }
+            if emitter.aimSupport != .none { aimPicker.modifier(lock("aim")) }
 
             if !isDragonMove {
                 // 弾の形: 標準(パターンごとの形) / くの字(ブーメラン) / 丸 / 棒(細長いカプセル)。見た目だけ(当たる範囲は同じ)。
@@ -220,6 +233,9 @@ struct EmitterCard: View {
                              selection: Binding(get: { emitter.sh ?? 0 }, set: { emitter.sh = $0 == 0 ? nil : $0 }),
                              idPrefix: "emitter.shape.\(index)", minimum: 72)
                 }
+                .modifier(lock("sh"))
+                if !Emitter.beamPatterns.contains(emitter.t) { fxSection.modifier(lock("fx")) }
+                rideSection
             }
 
             if emitter.t == .sideL || emitter.t == .sideR {
@@ -242,29 +258,33 @@ struct EmitterCard: View {
                 }
             } else if advanced {
                 if isBoss {
-                    bossOriginSection
+                    if carrier == nil { bossOriginSection.modifier(lock("pos")) }
                     VStack(alignment: .leading, spacing: 6) {
                         Text("editor.phase").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                         PhaseChips(code: $emitter.ph, index: index, count: phaseCount)
                         Text("editor.phase.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
+                    .modifier(lock("time"))
+                    bossStartRow
                 } else {
-                    SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                    SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                    if !positionless { moveSection }
+                    if carrier == nil { placeSection }
                     SliderRow(label: "editor.start", value: $emitter.s, range: 0...Double(duration), step: 0.5, typeStep: 0.01) { String(format: "%g%@", $0, L("unit.s")) }
                     SliderRow(label: "editor.end", value: Binding(get: { min(emitter.e, Double(duration)) }, set: { emitter.e = $0 }),
                               range: 0...Double(duration), step: 0.5, typeStep: 0.01) { $0 >= Double(duration) ? L("editor.until.end") : String(format: "%g%@", $0, L("unit.s")) }
                 }
+            } else if carrier != nil {
+                // 弾に乗る発射台(1.7.0)は、場所を自分では決めない(乗せている弾の位置から撃つ)
+                if isBoss { bossStartRow }
             } else if isBoss && !positionless {
                 // かんたん(1.6.4): ボス戦でも、弾を出す場所(ボスの位置 / 好きな場所)を選べるようにする。
                 // 「くわしく」の奥にしかなく、見つけられずに「発射位置の設定が無くなった」と要望が来た(2026-12-19)
-                bossOriginSection
+                bossOriginSection.modifier(lock("pos"))
+                bossStartRow
+            } else if isBoss {
+                bossStartRow
             } else if !isBoss && !positionless {
                 // かんたん: 生き残りの発射台は、位置だけ選べる(時間は、最初から最後まで)
-                SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
-                moveSection
+                placeSection
             }
             // 間隔: 2 秒までは 0.05 秒きざみ(これまでと同じ)、それより先は 0.5 秒きざみで 15 秒まで(1本のスライダーのまま)
             // − / + で 0.01 秒ずつ細かく決められる(スライダーの目盛りの間の値も使える)
@@ -273,21 +293,25 @@ struct EmitterCard: View {
                       nudge: { emitter.i = IntervalScale.nudged(emitter.i, by: $0) },
                       onReset: resetter(abs(emitter.i - defaults.i) > 0.001) { emitter.i = defaults.i },
                       typedValue: emitter.i, onType: { emitter.i = IntervalScale.nudged($0, by: 0) }) { _ in IntervalScale.label(emitter.i) }
+                .modifier(lock("i"))
             if isDragonMove {
                 Text("editor.dragon.interval.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
             SliderRow(label: "editor.count", value: Binding(get: { Double(emitter.c) }, set: { emitter.c = Int($0) }), range: 1...Double(Emitter.maxCount), step: 1,
                       onReset: resetter(emitter.c != defaults.c) { emitter.c = defaults.c }) { String(Int($0)) }
+                .modifier(lock("c"))
             // 速さ: スライダーは 0.1 きざみ、− / + で 0.01 ずつ(1.5.2。以前は 0.25 きざみだけ)
             // 速さ: 1.5.4 から 0.1 まで遅くできる(1 より遅い弾は、新しい版でだけ遊べる)
             SliderRow(label: "editor.speed", value: Binding(get: { emitter.v }, set: { emitter.v = ($0 * 100).rounded() / 100 }), range: Emitter.speedRange, step: 0.1,
                       nudge: { emitter.v = min(Emitter.speedRange.upperBound, max(Emitter.speedRange.lowerBound, ((emitter.v * 100).rounded() + Double($0)) / 100)) },
                       onReset: resetter(abs(emitter.v - defaults.v) > 0.001) { emitter.v = defaults.v }, typeStep: 0.01) { String(format: "%.2f", $0) }
+                .modifier(lock("v"))
             // 向き: スライダーは 15° きざみ、− / + で 1° ずつ
             SliderRow(label: "editor.rotate", value: Binding(get: { Double(emitter.a) }, set: { emitter.a = Int($0) }),
                       range: -180...180, step: 15, disabled: !emitter.canRotate,
                       nudge: { emitter.a = min(180, max(-180, emitter.a + $0)) },
                       onReset: resetter(emitter.a != 0) { emitter.a = 0 }, typeStep: 1) { "\(Int($0))°" }
+                .modifier(lock("a"))
             // 左右反転(線対称): 発射位置・向き・回る向きを、画面の左右で反転して撃つ。
             // 向きの設定のすぐ下に置く(「くわしく」の奥の、弾の形と撃つ場所のあいだにあって、見つけにくかった)
             HStack {
@@ -312,6 +336,13 @@ struct EmitterCard: View {
             .accessibilityIdentifier("emitter.reverse.\(index)")
             // 光線の予告・照射の秒数(1.5.2): 光線を撃つパターンだけ
             if Emitter.beamPatterns.contains(emitter.t) {
+                // 光線の太さ(1.7.0): 当たる広さも同じ倍率で変わる
+                SliderRow(label: "editor.beam.width", value: Binding(get: { Double(emitter.bw ?? 100) }, set: { emitter.bw = Emitter.sanitizedBeamWidth(Int($0)) }),
+                          range: Double(Emitter.beamWidthRange.lowerBound)...Double(Emitter.beamWidthRange.upperBound), step: 10,
+                          nudge: { emitter.bw = Emitter.sanitizedBeamWidth((emitter.bw ?? 100) + $0 * 10) },
+                          onReset: resetter(emitter.bw != nil) { emitter.bw = nil }) { "\(Int($0))%" }
+                    .modifier(lock("beam"))
+                    .accessibilityIdentifier("emitter.beam.width.\(index)")
                 SliderRow(label: "editor.beam.charge", value: Binding(get: { emitter.bc ?? DanmakuConfig.beamCharge }, set: { emitter.bc = Emitter.sanitizedBeamCharge($0) }),
                           range: Emitter.beamChargeRange, step: 0.1,
                           nudge: { emitter.bc = Emitter.sanitizedBeamCharge((emitter.bc ?? DanmakuConfig.beamCharge) + Double($0) * 0.1) },
@@ -326,6 +357,7 @@ struct EmitterCard: View {
             SliderRow(label: "editor.size", value: Binding(get: { Double(emitter.sz ?? 100) }, set: { emitter.sz = Emitter.sanitizedSize(Int($0)) }),
                       range: Double(Emitter.sizeRange.lowerBound)...Double(Emitter.sizeRange.upperBound), step: Double(Emitter.sizeStep),
                       onReset: resetter(emitter.sz != nil) { emitter.sz = nil }) { "\(Int($0))%" }
+                .modifier(lock("sz"))
             settings163
             if advanced { newSettings }
             if advanced {
@@ -344,11 +376,14 @@ struct EmitterCard: View {
                     Text("editor.offscreen.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityIdentifier("emitter.offscreen.\(index)")
-                SliderRow(label: angleLabel, value: $emitter.r, range: -90...90, step: 1, disabled: [.rain, .heart, .lightning, .carpetBomb, .pincer, .whirlwind, .trackLaser, .encircle, .slideLaser, .uprising, .constellation].contains(emitter.t),
+                SliderRow(label: angleLabel, value: $emitter.r, range: -90...90, step: 1, disabled: [.rain, .heart, .lightning, .carpetBomb, .pincer, .whirlwind, .trackLaser, .encircle, .slideLaser, .uprising, .constellation, .needleRain, .twinBeam].contains(emitter.t),
                           nudge: { emitter.r = min(90, max(-90, emitter.r.rounded() + Double($0))) },
                           onReset: resetter(abs(emitter.r - defaults.r) > 0.001) { emitter.r = defaults.r }) { "\(Int($0))" + (emitter.t == .kitsuneTorii || emitter.t == .reaperDeadline || emitter.t == .zoneRain ? "px" : "°") }
+                    .modifier(lock("r"))
             }
             }   // if !isDragonMove
+            }
+            .allowsHitTesting(!emitter.isLocked).opacity(emitter.isLocked ? 0.5 : 1)
             }   // if !collapsed
         }
         .padding(14)
@@ -395,6 +430,130 @@ struct EmitterCard: View {
             SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
             SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
             moveSection
+        }
+    }
+
+    /// 位置(X・Y)と発射台の動き(生き残りの発射台)
+    @ViewBuilder private var placeSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SliderRow(label: "editor.x", value: $emitter.x, range: 0...1, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+            SliderRow(label: "editor.y", value: $emitter.y, range: 0...Emitter.maxY, step: 0.05, disabled: positionless, typeStep: 0.01, typeScale: 100) { "\(Int(($0 * 100).rounded()))%" }
+            if !positionless { moveSection }
+        }
+        .modifier(lock("pos"))
+    }
+
+    // MARK: 1.7.0
+
+    /// 項目ごとのロック。選んでいる間は、行を押すとロックを切り替える。ロックした行は触れない(パターンを変えても・初期値に戻しても残る)
+    private func lock(_ key: String) -> LockRow {
+        LockRow(locked: emitter.isLocked(key), editing: lockEditing && !emitter.isLocked, id: "emitter.lock.\(index).\(key)") { emitter.toggleLock(key) }
+    }
+
+    /// ロック中の知らせと、解除・終わるボタン
+    @ViewBuilder private var lockBanner: some View {
+        if emitter.isLocked || lockEditing {
+            HStack(spacing: 10) {
+                Image(systemName: "lock.fill").font(.system(size: 14, weight: .heavy))
+                Text(emitter.isLocked ? "editor.lock.on" : "editor.lock.pick").font(.system(size: 12, weight: .heavy)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button {
+                    gameTap()
+                    if emitter.isLocked { emitter.toggleLock(Emitter.lockAll) } else { lockEditing = false }
+                } label: { Chip(title: L(emitter.isLocked ? "editor.lock.off" : "editor.lock.done"), selected: true) }
+                    .buttonStyle(BounceButtonStyle())
+                    .accessibilityIdentifier("emitter.lock.close.\(index)")
+            }
+            .foregroundStyle(GameStyle.yellow)
+            .padding(10)
+            .background(GameStyle.yellow.opacity(0.12), in: PixelRect(cornerRadius: 10))
+        }
+    }
+
+    /// ボス戦の撃ち始め(段階が始まってから何秒後に撃つか)
+    private var bossStartRow: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            SliderRow(label: "editor.bossstart", value: Binding(get: { emitter.bs ?? 0 }, set: { emitter.bs = Emitter.sanitizedBossStart($0) }),
+                      range: Emitter.bossStartRange, step: 0.5,
+                      nudge: { emitter.bs = Emitter.sanitizedBossStart((emitter.bs ?? 0) + Double($0) * 0.5) },
+                      onReset: resetter(emitter.bs != nil) { emitter.bs = nil }) { $0 < 0.5 ? L("editor.bossstart.now") : String(format: "%g%@", $0, L("unit.s")) }
+            Text("editor.bossstart.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .modifier(lock("time"))
+        .accessibilityIdentifier("emitter.bossstart.\(index)")
+    }
+
+    /// この発射台を弾に乗せている発射台(1.7.0)。設定が効かない組み合わせなら nil(Emitter.fixedRiders と同じ決まり)
+    private var carrier: Emitter? { emitter.carrier(in: siblings, index: index) }
+
+    /// 発射台から発射台(1.7.0。有料): ほかの発射台の弾に乗せて、その弾から撃つ
+    @ViewBuilder private var rideSection: some View {
+        if Emitter.canRide(emitter.t) {
+            let owned = cosmetics.ownership.hasCarrier
+            let choices = siblings.indices.filter { $0 != index && siblings[$0].cr == nil && Emitter.canCarry(siblings[$0].t) }
+            // ほかの発射台を乗せている発射台は、自分は乗れない(1段だけ)
+            let carrying = siblings.indices.contains { $0 != index && siblings[$0].cr == index + 1 }
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 5) {
+                    Text("editor.ride").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                    if !owned { Image(systemName: "lock.fill").font(.system(size: 10, weight: .heavy)).foregroundStyle(GameStyle.yellow) }
+                }
+                if carrying {
+                    Text("editor.ride.carrying").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else if choices.isEmpty {
+                    Text("editor.ride.need").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ChipGrid(items: [(0, L("editor.ride.none"))] + choices.map { ($0 + 1, String(format: L("editor.emitter"), $0 + 1)) },
+                             selection: Binding(get: { carrier == nil ? 0 : (emitter.cr ?? 0) }, set: { n in
+                                 if n != 0 && !owned && emitter.cr == nil { shopFocus = ShopFocus(id: "carrier"); return }
+                                 ride(n)
+                             }), idPrefix: "emitter.ride.\(index)", minimum: 96)
+                    Text(carrier == nil ? "editor.ride.note" : "editor.ride.on").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .modifier(lock("ride"))
+        }
+    }
+
+    private func ride(_ n: Int) {
+        guard n > 0 else { emitter.cr = nil; return }
+        var m = emitter
+        m.cr = n
+        // 場所と動きは、乗せている弾で決まる
+        m.p = 0; m.mv = nil; m.mw = nil; m.mt = nil; m.mr = nil; m.ma = nil; m.fo = nil
+        emitter = m
+    }
+
+    /// 弾の演出(1.7.0。有料): 回転・光の尾・色の変化・脈打つ光・出現の演出。いくつでも重ねられる(尾は、短め・長めのどちらか)
+    private var fxSection: some View {
+        let owned = cosmetics.ownership.hasBulletFx
+        let fx = BulletFx(rawValue: emitter.fx ?? 0)
+        let items: [(BulletFx, String)] = [(.spin, "spin"), (.shortTail, "tail.short"), (.longTail, "tail.long"), (.hue, "hue"), (.pulse, "pulse"), (.birth, "birth")]
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text("editor.fx").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                if !owned { Image(systemName: "lock.fill").font(.system(size: 10, weight: .heavy)).foregroundStyle(GameStyle.yellow) }
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 8) {
+                ForEach(items, id: \.1) { f, key in
+                    let on = fx.contains(f)
+                    Button {
+                        gameTap()
+                        if !on && !owned { shopFocus = ShopFocus(id: "bulletfx"); return }
+                        var next = fx
+                        if on { next.remove(f) } else {
+                            if f == .shortTail { next.remove(.longTail) }
+                            if f == .longTail { next.remove(.shortTail) }
+                            next.insert(f)
+                        }
+                        emitter.fx = next.isEmpty ? nil : next.rawValue
+                    } label: { Chip(title: L("editor.fx.\(key)"), selected: on, fill: true) }
+                    .buttonStyle(BounceButtonStyle())
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                    .accessibilityIdentifier("emitter.fx.\(index).\(key)")
+                }
+            }
+            Text("editor.fx.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -485,6 +644,12 @@ struct EmitterCard: View {
                 Text("editor.floorbounce.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityIdentifier("emitter.floorbounce.\(index)")
+            // はね返る弾が、上の端でもはね返る(1.7.0)
+            VStack(alignment: .leading, spacing: 2) {
+                toggleRow(icon: "arrow.up.to.line", title: "editor.ceilbounce", isOn: Binding(get: { emitter.ub == 1 }, set: { emitter.ub = $0 ? 1 : nil }))
+                Text("editor.ceilbounce.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityIdentifier("emitter.ceilbounce.\(index)")
         }
         // 回復の弾(有料。選んであれば外せる)
         if Emitter.healPatternOK(emitter.t) {
@@ -563,6 +728,11 @@ struct EmitterCard: View {
         case .pinball, .trailDrop, .proximity: return "angle.spread"
         case .wrapShot, .stepShot: return "angle.rotate"
         case .encircle, .slideLaser, .uprising, .constellation: return "angle.none"
+        // 弾幕パック5(1.7.0)
+        case .needleRing, .needleSpiral: return "angle.rotate"
+        case .needleChase, .wideBeam, .fanBeam: return "angle.spread"
+        case .spinBeam: return "angle.swing"
+        case .needleRain, .twinBeam: return "angle.none"
         case .radialLaser, .implode: return "angle.rotate"
         case .dashShot, .bounceBall, .needle, .blinkShot: return "angle.spread"
         case .lightning, .carpetBomb, .pincer, .whirlwind, .trackLaser: return "angle.none"
@@ -600,6 +770,53 @@ struct EmitterCard: View {
             default: return r.sweepAmp > 0 ? "angle.swing" : (r.fan == 0 ? "angle.spread" : "angle.none")
             }
         }
+    }
+}
+
+/// ロックできる行(1.7.0)
+private struct LockRow: ViewModifier {
+    let locked: Bool
+    let editing: Bool
+    let id: String
+    let toggle: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .allowsHitTesting(!locked && !editing)
+            .opacity(locked ? 0.45 : editing ? 0.7 : 1)
+            .overlay {
+                if editing {
+                    // 選んでいる間は、行ぜんぶが「ロックする・外す」のボタンになる
+                    Button { gameTap(); toggle() } label: {
+                        ZStack {
+                            PixelRect(cornerRadius: 8).fill((locked ? GameStyle.yellow : Color.white).opacity(locked ? 0.16 : 0.05))
+                            PixelRect(cornerRadius: 8).stroke(locked ? GameStyle.yellow : Color.white.opacity(0.3), lineWidth: 1.5)
+                            Image(systemName: locked ? "lock.fill" : "lock.open").font(.system(size: 16, weight: .heavy))
+                                .foregroundStyle(locked ? GameStyle.yellow : GameStyle.text.opacity(0.8))
+                                .padding(6).background(GameStyle.night, in: Circle())
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(-4)
+                    .accessibilityLabel(Text(locked ? "editor.lock.off" : "editor.lock.items"))
+                    .accessibilityIdentifier(id)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if locked && !editing {
+                    Image(systemName: "lock.fill").font(.system(size: 9, weight: .heavy)).foregroundStyle(GameStyle.yellow).offset(x: -11, y: 0)
+                }
+            }
+    }
+}
+
+extension Emitter {
+    /// 場面の発射台 list の index 番目(自分)を、弾に乗せている発射台。効かない組み合わせなら nil(DanmakuCore の fixedRiders と同じ決まり)
+    func carrier(in list: [Emitter], index: Int) -> Emitter? {
+        guard let cr, cr >= 1, cr <= list.count, cr - 1 != index, list[cr - 1].cr == nil,
+              Emitter.canCarry(list[cr - 1].t), Emitter.canRide(t) else { return nil }
+        return list[cr - 1]
     }
 }
 

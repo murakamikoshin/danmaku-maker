@@ -1657,6 +1657,9 @@ public struct Stage: Codable, Equatable, Sendable {
                          phases: mode != .survive ? (phases ?? 3) : 3, moves: mode != .survive ? pm : nil, homes: mode != .survive ? WaveSpec.homes(hx, hy) : nil, holds: mode == .boss ? pd : nil, keepBullets: mode != .survive && kb == true)]
     }
 
+    /// 弾の演出(1.7.0)つきの発射台があるか
+    public var usesBulletFx: Bool { (emitters + (waves ?? []).flatMap(\.emitters)).contains { $0.fx != nil } }
+
     /// 場面 i の、ボス・雑魚の絵だけの動き(1.7.0)
     public func motions(forWave i: Int) -> (boss: EnemyMotion?, mook: EnemyMotion?) {
         let raw: (Int?, Int?) = mode == .sequence ? (waves.flatMap { i < $0.count ? $0[i].bmo : nil }, waves.flatMap { i < $0.count ? $0[i].mmo : nil }) : (bmo, mmo)

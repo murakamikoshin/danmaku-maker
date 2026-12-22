@@ -55,6 +55,15 @@ public struct Bullet: Equatable, Sendable {
     /// 弾の演出(発射台の fx。1.7.0。見た目だけ。BulletFx)と、出てからの秒数(見た目だけ)
     public var fx: UInt8 = 0
     public var fxAge: Double = 0
+    /// 直前に動いた速さ(px/秒。演出の尾の向きと長さに使う。見た目だけ)。描いた軌道や円を描く弾は vx, vy が動きと合わないので、位置の差から出す
+    public var fxVX: Double = 0
+    public var fxVY: Double = 0
+    /// 演出つきの弾の、見た目だけの時間と速さを進める(ゲーム・見本で同じ)。from は動く前の位置
+    public mutating func stepFx(dt: Double, from: Point) {
+        guard fx != 0, dt > 0 else { return }
+        fxAge += dt
+        fxVX = (x - from.x) / dt; fxVY = (y - from.y) / dt
+    }
     /// 回復の弾(発射台の hl。1.6.0): 触れると消えて、ライフ・HP が1回復する。当たってもやられない
     public var heal = false
     /// だんだん大きく・小さく(発射台の gz。1.6.0): 1秒あたりの大きさの倍率の変化と、行き着く倍率(0 は消える)
@@ -108,7 +117,7 @@ public struct Bullet: Equatable, Sendable {
     var canHeal: Bool { !isBeam && !isBlast && !isMine && !isRing && script < Bullet.dragonPlainScript && script != Bullet.featherScript && script != Bullet.shardScript }
 
     /// ほかの発射台を載せられる弾か(1.7.0): ふつうに飛ぶ弾だけ(光線・爆風・予告の印などは除く)
-    var canCarryRider: Bool { !isBeam && !isBlast && !isMine && !isRing && !isMark && !(30..<40).contains(script) }
+    public var canCarryRider: Bool { !isBeam && !isBlast && !isMine && !isRing && !isMark && !(30..<40).contains(script) }
 
     /// 左右の壁(と、floorBounce なら下の端)ではね返る。はね返る回数は共通
     mutating func wallBounce(width W: Double) {
@@ -1589,8 +1598,9 @@ public struct Simulation {
         var born: [Bullet] = []
         for i in 0..<bullets.count {
             var b = bullets[i]
-            if b.fx != 0 { b.fxAge += dt }
+            let from = Point(x: b.x, y: b.y)
             let motion = b.advance(dt: dt, width: W, playerX: player.x, playerY: player.y)
+            b.stepFx(dt: dt, from: from)
             if motion == .burst {
                 let room = max(0, DanmakuConfig.maxBullets - (w + born.count + (bullets.count - i - 1)))
                 born.append(contentsOf: b.fragments().prefix(room))

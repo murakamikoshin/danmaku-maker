@@ -24,6 +24,8 @@ struct BossPhaseControls: View {
     var holds: Binding<[Int]?>? = nil
     /// 制限時間(秒。0 は無制限)。耐久の合計が届いていたら、クリアできないと知らせる
     var limit = 0
+    /// 段階ごとのボスの位置(1.7.0)。nil の欄は出さない
+    var homes: PhaseHomes? = nil
 
     private var count: Int { phases ?? 3 }
 
@@ -42,6 +44,9 @@ struct BossPhaseControls: View {
             }
             if showNames, count >= 2, let moves {
                 PhaseMovePicker(moves: moves, baseMove: baseMove, count: count, character: character, idPrefix: "\(idPrefix).move")
+            }
+            if showNames, count >= 2, let homes {
+                PhaseHomePicker(homes: homes, count: count, idPrefix: "\(idPrefix).home")
             }
             if showNames, count >= 2, let holds {
                 PhaseHoldPicker(holds: holds, count: count, limit: limit, idPrefix: "\(idPrefix).hold")
@@ -261,5 +266,98 @@ struct PhaseHoldPicker: View {
         var list = (0..<count).map { value($0) }
         list[i] = v <= 1 ? 0 : min(max(v, lo), Wave.holdRange.upperBound)
         holds = list.allSatisfy { $0 == 0 } ? nil : list
+    }
+}
+
+/// 段階ごとのボスの位置(1.7.0)の入れ物。x・y は段階1からの並び(段階1は baseX・baseY と同じ)
+struct PhaseHomes {
+    let x: Binding<[Double]?>
+    let y: Binding<[Double]?>
+    let baseX: Double?
+    let baseY: Double?
+}
+
+/// 段階ごとのボスの位置(1.7.0)。段階1はボスの位置の欄のとおり。段階2から、スイッチを入れると別の位置にできる
+struct PhaseHomePicker: View {
+    let homes: PhaseHomes
+    var count: Int
+    var idPrefix = "editor.phases.home"
+    /// 位置の枠を開いている段階(0 から)
+    @State private var open: Int?
+
+    private var base: (Double, Double) { (homes.baseX ?? EditorPhaseHomes.stdX, homes.baseY ?? EditorPhaseHomes.stdY) }
+    private func value(_ i: Int) -> (Double, Double) {
+        guard i > 0, let xs = homes.x.wrappedValue, let ys = homes.y.wrappedValue, i < xs.count, i < ys.count else { return base }
+        return (xs[i], ys[i])
+    }
+    private func same(_ a: (Double, Double), _ b: (Double, Double)) -> Bool { abs(a.0 - b.0) < 0.001 && abs(a.1 - b.1) < 0.001 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("editor.phases.home").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
+            ForEach(1..<count, id: \.self) { i in
+                let v = value(i), changed = !same(v, base)
+                Button { gameTap(); withAnimation(.easeInOut(duration: 0.2)) { open = open == i ? nil : i } } label: {
+                    HStack {
+                        Text(String(format: L("play.phase"), i + 1)).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.text)
+                        Spacer()
+                        Text(changed ? "X \(Int((v.0 * 100).rounded()))%  Y \(Int((v.1 * 100).rounded()))%" : L("editor.phases.home.same"))
+                            .font(.system(size: 13, weight: .heavy)).foregroundStyle(changed ? GameStyle.yellow : GameStyle.text.opacity(0.7))
+                        Image(systemName: open == i ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 8).padding(.horizontal, 10)
+                    .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("\(idPrefix).\(i)")
+                if open == i {
+                    // 位置の枠は、画面の標準の位置を nil で渡してくる
+                    BossPositionPad(x: Binding(get: { value(i).0 }, set: { nx in set(i, nx ?? (EditorPhaseHomes.stdX), nil) }),
+                                    y: Binding(get: { value(i).1 }, set: { ny in set(i, nil, ny ?? (EditorPhaseHomes.stdY)) }))
+                }
+            }
+            Text("editor.phases.home.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func set(_ i: Int, _ x: Double?, _ y: Double?) {
+        var list = (0..<count).map { value($0) }
+        list[0] = base
+        if let x { list[i].0 = x }
+        if let y { list[i].1 = y }
+        store(list)
+    }
+
+    private func store(_ list: [(Double, Double)]) {
+        let all = list.allSatisfy { same($0, base) }
+        homes.x.wrappedValue = all ? nil : list.map { $0.0 }
+        homes.y.wrappedValue = all ? nil : list.map { $0.1 }
+    }
+}
+
+/// ボス・雑魚の、絵だけの動き(1.7.0。「弾の演出セット」に入っている)。当たり判定・撃つ場所は変わらない
+struct EnemyMotionPicker: View {
+    let title: LocalizedStringKey
+    @Binding var motion: Int?
+    var idPrefix = "editor.motion"
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    @State private var shopOpen = false
+
+    var body: some View {
+        let owned = cosmetics.ownership.hasBulletFx
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Text(title).font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
+                if !owned { Image(systemName: "lock.fill").font(.system(size: 10, weight: .heavy)).foregroundStyle(GameStyle.yellow) }
+            }
+            ChipGrid(items: [(0, L("editor.motion.0"))] + EnemyMotion.allCases.map { ($0.rawValue, L("editor.motion.\($0.rawValue)")) },
+                     selection: Binding(get: { motion ?? 0 }, set: { v in
+                         if v != 0 && !owned { shopOpen = true; return }
+                         motion = v == 0 ? nil : v
+                     }), idPrefix: idPrefix, minimum: 96)
+            Text("editor.motion.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .sheet(isPresented: $shopOpen) { ShopView(focus: "bulletfx") }
     }
 }

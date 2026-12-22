@@ -172,6 +172,8 @@ private enum LegacyShareSheet {
 /// 選んだら onPick に画像(読めなかったときは nil)を渡す。何も選ばずに閉じたときは、onPick を呼ばない
 struct PhotoPickerSheet: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
+    /// 画像のデータのまま受け取る(1.7.0。GIF の動きを残すため)。これがあるときは onPick を使わない
+    var onPickData: ((Data?) -> Void)? = nil
     let onPick: (UIImage?) -> Void
 
     func makeUIViewController(context: Context) -> PHPickerViewController {
@@ -196,6 +198,12 @@ struct PhotoPickerSheet: UIViewControllerRepresentable {
             let onPick = parent.onPick
             // 何も選ばずに閉じたときは、何もしない
             guard let provider = results.first?.itemProvider else { return }
+            if let onData = parent.onPickData {
+                // GIF なら GIF のまま、なければふつうの画像のデータで
+                let type = provider.hasItemConformingToTypeIdentifier("com.compuserve.gif") ? "com.compuserve.gif" : "public.image"
+                provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in DispatchQueue.main.async { onData(data) } }
+                return
+            }
             guard provider.canLoadObject(ofClass: UIImage.self) else { onPick(nil); return }
             provider.loadObject(ofClass: UIImage.self) { obj, _ in
                 let image = obj as? UIImage

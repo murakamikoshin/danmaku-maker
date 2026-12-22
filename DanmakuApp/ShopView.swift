@@ -36,7 +36,7 @@ struct ShopView: View {
         static func containing(_ id: String) -> ShopTab? {
             switch id {
             case "lifetime", "packs": return .deals
-            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "maker", "moves", "extras", "emitters": return .patterns
+            case "adpatterns", "patterns", "patterns2", "patterns3", "patterns4", "patterns5", "maker", "moves", "extras", "emitters", "bulletfx", "carrier": return .patterns
             case "talk", "removeads", "daily": return .other
             case "shots": return .shots
             case "customimages", "ships": return .looks
@@ -156,6 +156,10 @@ struct ShopView: View {
                         packTitle: "shop.pattern3.pack").id("patterns3")
             PatternShop(patterns: Pattern.pack4, pack: .patternPack4, title: "shop.pattern4.title", footer: "shop.pattern4.footer",
                         packTitle: "shop.pattern4.pack").id("patterns4")
+            // パック5(1.7.0)は、まとめてだけ売る(1つずつの商品はない)
+            PatternShop(patterns: Pattern.pack5, pack: .patternPack5, title: "shop.pattern5.title", footer: "shop.pattern5.footer",
+                        packTitle: "shop.pattern5.pack", packOnly: true).id("patterns5")
+            EffectShop().id("bulletfx")
             MoveShop().id("moves")
             // 発射台を増やす(1.6.3): 16 → 24 → 32 → 40 と、40 個までのまとめ
             EmitterSlotShop().id("emitters")
@@ -509,8 +513,24 @@ private struct CustomImagesCard: View {
                     ForEach(Array(CustomSlot.allCases.enumerated()), id: \.element) { idx, slot in
                         CustomSlotRow(slot: slot)
                         if slot == .bullet { CustomBulletColors() }
+                        if !slot.animStates.isEmpty && cosmetics.ownership.hasImageMotion { CustomAnimRows(slot: slot) }
                         if idx < CustomSlot.allCases.count - 1 { CardDivider() }
                     }
+                    CardDivider()
+                    // 動く画像(1.7.0): GIF と、攻撃・移動のときの画像
+                    HStack(spacing: 12) {
+                        Image(systemName: "square.stack.3d.forward.dottedline.fill").font(.system(size: 20, weight: .heavy)).foregroundStyle(GameStyle.yellow).frame(width: 34)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("shop.imagemotion").font(.display(15))
+                            Text("shop.imagemotion.desc").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 0)
+                        if cosmetics.ownership.canBuy(.imageMotion) { PriceButton(product: .imageMotion) }
+                        else { Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green) }
+                    }
+                    .padding(14)
+                    .background(GameStyle.yellow.opacity(0.10))
+                    .accessibilityIdentifier("shop.imagemotion")
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("shop.custom.intro").font(.footnote).foregroundStyle(.secondary)
@@ -560,6 +580,74 @@ private struct CustomBulletColors: View {
                 }
             }
         }
+    }
+}
+
+/// 動く画像(1.7.0): ふだんの動き(GIF)・攻撃・移動の画像を、場所(ボス・自機・雑魚)ごとに選ぶ
+private struct CustomAnimRows: View {
+    @EnvironmentObject private var cosmetics: CosmeticsStore
+    let slot: CustomSlot
+    @State private var picking: CustomAnimState?
+    @State private var failed: CustomAnimState?
+
+    var body: some View {
+        let _ = cosmetics.customImageRevision
+        VStack(spacing: 8) {
+            ForEach(slot.animStates) { state in row(state) }
+        }
+        .padding(.horizontal, 14).padding(.bottom, 12)
+        .sheet(item: $picking) { state in
+            PhotoPickerSheet(isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), onPickData: { data in
+                failed = data.map { cosmetics.setCustomAnim($0, for: slot, state: state) } == true ? nil : state
+            }, onPick: { _ in })
+            .ignoresSafeArea()
+        }
+    }
+
+    private func row(_ state: CustomAnimState) -> some View {
+        let frames = CustomAnimStore.frames(slot, state: state)
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle().fill(Color.white.opacity(0.08))
+                if frames.isEmpty { Image(systemName: "photo.stack").font(.system(size: 12)).foregroundStyle(.secondary) }
+                else { AnimThumb(frames: frames).clipShape(Circle()) }
+            }
+            .frame(width: 34, height: 34)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(LocalizedStringKey(state.nameKey)).font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.text)
+                if failed == state { Text("shop.custom.failed").font(.caption2).foregroundStyle(.red) }
+            }
+            Spacer()
+            if !frames.isEmpty {
+                Button(role: .destructive) { cosmetics.removeCustomAnim(slot, state: state) } label: { Image(systemName: "trash").frame(width: 36, height: 36) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("editor.delete"))
+            }
+            Button { picking = state } label: {
+                Text(frames.isEmpty ? "shop.custom.pick" : "shop.custom.change").font(.footnote.bold())
+                    .padding(.vertical, 6).padding(.horizontal, 12)
+                    .background(GameStyle.panelHi, in: PixelRect(cornerRadius: 8))
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("shop.custom.anim.\(slot.rawValue).\(state.rawValue)")
+        }
+    }
+}
+
+/// 動く画像の小さな見本
+private struct AnimThumb: View {
+    let frames: [CustomAnimStore.Frame]
+
+    var body: some View {
+        let total = frames.reduce(0) { $0 + $1.seconds }
+        VisibleTimeline(interval: 1.0 / 20.0) { tl in
+            Image(uiImage: frame(at: tl.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: max(0.02, total)))).resizable().scaledToFill()
+        }
+    }
+    private func frame(at t: Double) -> UIImage {
+        var end = 0.0
+        for f in frames { end += f.seconds; if t < end { return f.image } }
+        return frames[frames.count - 1].image
     }
 }
 
@@ -882,14 +970,16 @@ private struct PatternShop: View {
     var title: LocalizedStringKey = "shop.pattern.title"
     var footer: LocalizedStringKey = "shop.pattern.footer"
     var packTitle: LocalizedStringKey = "shop.pattern.pack"
+    /// まとめてだけ売るか(1つずつの値段を出さない)
+    var packOnly = false
 
-    private var singles: [Product] { patterns.map { Product.pattern($0) } }
+    private var singles: [Product] { packOnly ? [] : patterns.map { Product.pattern($0) } }
 
     var body: some View {
         ShopCard(title: title, footer: footer) {
             VStack(spacing: 10) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) { ForEach(patterns, id: \.self) { PatternTile(pattern: $0) } }
+                    HStack(spacing: 10) { ForEach(patterns, id: \.self) { PatternTile(pattern: $0, packOnly: packOnly) } }
                         .padding(.horizontal, 2).padding(.vertical, 2)
                 }
                 CardBody { PackRow(title: packTitle, singles: singles, pack: pack) }
@@ -910,7 +1000,7 @@ private struct PackRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.display(15))
-                if let total = purchases.totalText(singles), let price = purchases.prices[pack] {
+                if !singles.isEmpty, let total = purchases.totalText(singles), let price = purchases.prices[pack] {
                     HStack(spacing: 6) {
                         Text(total).strikethrough().foregroundStyle(.secondary)
                         Text("→").foregroundStyle(.secondary)
@@ -940,6 +1030,8 @@ private struct PackShop: View {
                 PackRow(title: "shop.pattern3.pack", singles: Pattern.pack3.map { Product.pattern($0) }, pack: .patternPack3)
                 CardDivider()
                 PackRow(title: "shop.pattern4.pack", singles: Pattern.pack4.map { Product.pattern($0) }, pack: .patternPack4)
+                CardDivider()
+                PackRow(title: "shop.pattern5.pack", singles: [], pack: .patternPack5)
                 CardDivider()
                 PackRow(title: "shop.move.pack", singles: EmitterMove.paid.map { Product.move($0) }, pack: .movePack)
                 if cosmetics.ownership.showsEmitterPack {
@@ -974,6 +1066,43 @@ private struct ExtraShop: View {
         m.hl = 1
         return m
     }
+}
+
+/// 弾の演出セットと、発射台から発射台(1.7.0)。見本は、エディタの見本と同じ計算で動かす
+private struct EffectShop: View {
+    var body: some View {
+        ShopCard(title: "shop.fx.title", footer: "shop.fx.footer") {
+            HStack(alignment: .top, spacing: 10) {
+                ExtraTile(product: .bulletFx, name: "shop.fx.set", desc: "shop.fx.set.desc") {
+                    VisibleTimeline(interval: 0.5) { tl in
+                        let n = Int(tl.date.timeIntervalSinceReferenceDate / 4) % EffectShop.fxDemos.count
+                        EmitterPreview(emitter: EffectShop.fxDemos[n], isBoss: false, look: PreviewLook())
+                    }
+                }
+                ExtraTile(product: .carrier, name: "shop.fx.carrier", desc: "shop.fx.carrier.desc") {
+                    EmitterPreview(emitter: EffectShop.rider, carrier: EffectShop.carrier, isBoss: false, look: PreviewLook())
+                }
+                .id("carrier")
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    /// 演出を1つずつ、4秒ごとに切り替えて見せる
+    static let fxDemos: [Emitter] = {
+        func demo(_ fx: BulletFx, _ sh: Int?, _ k: Int) -> Emitter {
+            var m = Emitter(t: .ring, x: 0.5, y: 0.3, e: 60, i: 0.9, c: 10, v: 1.6, r: 9, k: k)
+            m.fx = fx.rawValue; m.sh = sh
+            return m
+        }
+        return [demo([.longTail, .birth], nil, 1), demo([.spin], 3, 2), demo([.hue, .shortTail], nil, 0), demo([.pulse], nil, 3)]
+    }()
+    static let carrier = Emitter(t: .ring, x: 0.5, y: 0.25, e: 60, i: 2.6, c: 5, v: 0.9, r: 20, k: 1)
+    static let rider: Emitter = {
+        var m = Emitter(t: .ring, x: 0.5, y: 0.25, e: 60, i: 0.7, c: 6, v: 1.4, r: 12, k: 2)
+        m.cr = 1
+        return m
+    }()
 }
 
 /// ボスのせりふ(「その他」タブ): ボス前の会話・やられる直前のせりふを、2つ横に並べる
@@ -1207,6 +1336,7 @@ private struct MoveTile: View {
 private struct PatternTile: View {
     @EnvironmentObject private var cosmetics: CosmeticsStore
     let pattern: Pattern
+    var packOnly = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1222,12 +1352,14 @@ private struct PatternTile: View {
                 Label("shop.bubble.bonus", systemImage: "gift.fill").font(.caption2.bold()).foregroundStyle(GameStyle.yellow)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
-                Spacer()
-                if cosmetics.ownership.has(pattern) {
-                    Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green)
-                } else {
-                    PriceButton(product: .pattern(pattern))
+            if !packOnly {
+                HStack {
+                    Spacer()
+                    if cosmetics.ownership.has(pattern) {
+                        Label("shop.owned", systemImage: "checkmark.seal.fill").font(.footnote.bold()).foregroundStyle(GameStyle.green)
+                    } else {
+                        PriceButton(product: .pattern(pattern))
+                    }
                 }
             }
         }

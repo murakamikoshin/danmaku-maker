@@ -3,7 +3,7 @@ import UIKit
 
 /// 自分で選んだ画像を置く場所の種類。見た目だけを差し替える(当たり判定は変わらない)
 enum CustomSlot: String, CaseIterable, Identifiable {
-    case boss, bullet, ship
+    case boss, bullet, ship, mook
     var id: String { rawValue }
 
     /// ゲーム画面での大きさ(ポイント)。標準の絵と同じにして、見た目の大きさで有利・不利が出ないようにする
@@ -12,6 +12,15 @@ enum CustomSlot: String, CaseIterable, Identifiable {
         case .boss: return CGSize(width: 48, height: 48)
         case .bullet: return CGSize(width: 12, height: 12)
         case .ship: return CGSize(width: 24, height: 24)
+        case .mook: return CGSize(width: 36, height: 36)
+        }
+    }
+    /// 動かせる状態(1.7.0)。弾は動かせない。自機はいつも撃っているので、攻撃の絵は分けない
+    var animStates: [CustomAnimState] {
+        switch self {
+        case .boss, .mook: return [.idle, .attack, .move]
+        case .ship: return [.idle, .move]
+        case .bullet: return []
         }
     }
     var nameKey: String { "custom.slot.\(rawValue)" }

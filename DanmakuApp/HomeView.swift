@@ -199,7 +199,8 @@ struct HomeView: View {
             } else {
                 folderBar
                 ForEach(mineVisible) { e in MyStageRow(entry: e, onFolder: { movingEntry = e }, onPlay: { playingMine = e }, onEdit: { editingEntry = e },
-                                                         onPublish: { if e.draft.name.trimmingCharacters(in: .whitespaces).isEmpty || (AuthorName.current.isEmpty && e.draft.authorName.trimmingCharacters(in: .whitespaces).isEmpty) { editingEntry = e } else { publishingEntry = e } }, onDelete: { deletingEntry = e }) }
+                                                         onPublish: { if e.draft.name.trimmingCharacters(in: .whitespaces).isEmpty || (AuthorName.current.isEmpty && e.draft.authorName.trimmingCharacters(in: .whitespaces).isEmpty) { editingEntry = e } else { publishingEntry = e } }, onDelete: { deletingEntry = e },
+                                                         onDuplicate: saved.canCreate ? { withAnimation { _ = saved.duplicate(id: e.id) } } : nil) }
             }
         }
     }
@@ -727,6 +728,8 @@ struct MyStageRow: View {
     let onEdit: () -> Void
     let onPublish: () -> Void
     let onDelete: () -> Void
+    /// 複製(1.7.0)。nil は、保存できる数がいっぱい
+    var onDuplicate: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 10) {
@@ -772,6 +775,9 @@ struct MyStageRow: View {
                 action(entry.isPublished ? "mystage.posted" : (entry.isVerified ? "mystage.publish" : "mystage.publish.unlisted"), "paperplane.fill", GameStyle.pinkColor, onPublish)
                     .opacity(entry.isPublished ? 0.4 : 1)
                     .disabled(entry.isPublished)
+                action("mystage.duplicate", "plus.square.on.square", GameStyle.green) { onDuplicate?() }
+                    .opacity(onDuplicate == nil ? 0.4 : 1).disabled(onDuplicate == nil)
+                    .accessibilityIdentifier("mystage.duplicate")
                 action("mystage.delete", "trash", GameStyle.pinkColor.opacity(0.8), onDelete)
             }
             .padding(.horizontal, 4)
@@ -798,7 +804,8 @@ struct MyStageRow: View {
     private func action(_ key: LocalizedStringKey, _ symbol: String, _ color: Color, _ run: @escaping () -> Void) -> some View {
         Button { gameTap(); run() } label: {
             Label(key, systemImage: symbol).font(.system(size: 12, weight: .heavy)).foregroundStyle(color)
-                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity).padding(.vertical, 8).padding(.horizontal, 4)
                 .background(color.opacity(0.14), in: PixelRect(cornerRadius: 10))
         }
         .buttonStyle(BounceButtonStyle())

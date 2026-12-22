@@ -96,6 +96,25 @@ final class LocalStageStore: ObservableObject {
         return s
     }
 
+    /// ステージを複製する(1.7.0)。中身・クリア確認・フォルダは引き継ぎ、「投稿済み」の印は付けない。名前には「のコピー」を付ける
+    @discardableResult
+    func duplicate(id: UUID) -> SavedStage? {
+        guard canCreate, let i = stages.firstIndex(where: { $0.id == id }) else { return nil }
+        var s = stages[i]
+        s.id = UUID()
+        s.updatedAt = Date()
+        s.publishedStage = nil; s.publishedID = nil; s.publishedUid = nil; s.publishedAt = nil
+        let base = s.draft.name.trimmingCharacters(in: .whitespaces)
+        if !base.isEmpty {
+            // ステージ名の長さの上限に収める(元の名前のほうを短くする)
+            let suffix = L("mystage.copy.suffix")
+            s.draft.name = String(base.prefix(max(1, EditorModel.maxName - suffix.count))) + suffix
+        }
+        stages.insert(s, at: 0)
+        persist()
+        return s
+    }
+
     func update(_ s: SavedStage) {
         guard let i = stages.firstIndex(where: { $0.id == s.id }) else { return }
         var v = s
@@ -286,7 +305,11 @@ extension Stage {
         a.bossWarning = nil; a.bossDefeat = nil
         a.mookLook = nil
         a.phaseInfo = nil
-        a.waves = waves?.map { var w = $0; w.warning = nil; w.defeat = nil; w.mookLook = nil; w.phaseInfo = nil; return w }
+        a.bmo = nil; a.mmo = nil
+        a.emitters = Self.plain(emitters)
+        a.waves = waves?.map { var w = $0; w.warning = nil; w.defeat = nil; w.mookLook = nil; w.phaseInfo = nil; w.bmo = nil; w.mmo = nil; w.emitters = Self.plain(w.emitters); return w }
         return a
     }
+    /// 発射台の、遊びに関わらない項目(自分用の名前・ロック・弾の演出)を外す
+    private static func plain(_ list: [Emitter]) -> [Emitter] { list.map { var m = $0; m.nm = nil; m.lk = nil; m.fx = nil; return m } }
 }

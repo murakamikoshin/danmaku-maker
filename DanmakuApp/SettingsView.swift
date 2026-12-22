@@ -88,6 +88,8 @@ struct SettingsView: View {
                         Text("settings.effects.note").font(.caption).foregroundStyle(.secondary)
                         toggleRow("settings.shipfx", "sparkle", $cosmetics.shipFxOn)
                         Text("settings.shipfx.note").font(.caption).foregroundStyle(.secondary)
+                        toggleRow("settings.bulletfx", "wand.and.stars", $cosmetics.bulletFxOn)
+                        Text("settings.bulletfx.note").font(.caption).foregroundStyle(.secondary)
                         toggleRow("settings.dimshots", "circle.lefthalf.filled", $cosmetics.dimShots)
                         Text("settings.dimshots.note").font(.caption).foregroundStyle(.secondary)
                         toggleRow("settings.battleghost", "person.2.fill", $cosmetics.battleGhostOn)

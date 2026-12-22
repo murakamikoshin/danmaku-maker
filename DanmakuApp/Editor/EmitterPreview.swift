@@ -19,14 +19,18 @@ final class PreviewEngine {
     }
     private var fieldH = PreviewEngine.height
     private var t = 0.0
+    /// 見本が始まってからの秒数(絵だけの動きに使う)
+    var time: Double { t }
     private var next = 0.0
     private var shot = 0
     private var rng = Mulberry32(seed: 1)
     private var last: Date?
     private(set) var bullets: [Bullet] = []
     private(set) var player = Point(x: 180, y: PreviewEngine.height - 40)
-    /// いま流している発射台の設定(どれか1つでも変わったら、最初からやり直す)
-    private var current: Emitter?
+    /// いま流している発射台の設定(どれか1つでも変わったら、最初からやり直す)。弾に乗る発射台(1.7.0)は、乗せている発射台も
+    private var current: [Emitter] = []
+    /// 弾に乗る発射台が撃った回数
+    private var riderShot = 0
     /// ランダムの狙い方の乱数(ゲームと同じく、狙う場所をここから引く)
     private var aimRng = Mulberry32(seed: 7)
     /// 自機を追う発射台の横のずれ(ゲームの Simulation と同じ規則で、見本の自機を追う)
@@ -42,16 +46,19 @@ final class PreviewEngine {
     /// 映っていない間は止める(次に映ったとき、離れていた時間を一度に進めない)
     func pause() { last = nil }
 
-    func advance(to now: Date, emitter m: Emitter, boss: Bool, look: PreviewLook) {
+    /// carrier は、この発射台を弾に乗せている発射台(1.7.0)。あれば、carrier の弾を飛ばして、その弾から emitter を撃つ
+    func advance(to now: Date, emitter: Emitter, carrier: Emitter? = nil, boss: Bool, look: PreviewLook) {
+        let m = carrier ?? emitter
+        let rider = carrier == nil ? nil : emitter
         let character = BossCharacter.of(look: look.bossLook)
         // 設定(パターン・狙い方・数・速さ・向き・色・形など)を変えたら、前の弾と撃つ時刻を捨てて、すぐ新しい設定で撃ち始める。
         // 前は、パターンと狙い方を変えたときだけやり直していたので、数や速さを変えても、古い弾が飛び終わるまで見本が変わらなかった
         // 名前(nm)は動きに関係ないので比べない(名前を打つたびに見本が最初からになっていた)
-        var key = m
-        key.nm = nil
+        // ロック(lk)も同じ
+        let key = [m, rider].compactMap { $0 }.map { e in var k = e; k.nm = nil; k.lk = nil; return k }
         if current != key {
             current = key
-            t = 0; next = 0; shot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0; anchorPrev = nil
+            t = 0; next = 0; shot = 0; riderShot = 0; bullets = []; rng = Mulberry32(seed: 1); aimRng = Mulberry32(seed: 7); chaseDX = 0; anchorPrev = nil
             fieldH = PreviewEngine.height(for: m, boss: boss)
         }
         let dt = min(0.05, last.map { now.timeIntervalSince($0) } ?? 0)
@@ -91,15 +98,36 @@ final class PreviewEngine {
             Simulation.emitAimed(m, shot: shot, cx: cx, cy: cy, px: player.x, py: player.y, aimRng: &aimRng, rng: &rng, into: &bullets)
             if let sh = m.sh { for j in before..<bullets.count { bullets[j].look = UInt8(sh) } }
             if m.fo == 1 { for j in before..<bullets.count where bullets[j].script == Bullet.boomerangScript { bullets[j].anchor = 0 } }
+            if rider != nil { for j in before..<bullets.count where bullets[j].canCarryRider { bullets[j].carrier = 0 } }
             shot += 1
             next += max(0.05, m.i)
+        }
+        // 弾に乗る発射台(1.7.0): ゲーム(Simulation.fireRiders)と同じ決まりで、弾が出てからの時間で撃つ
+        if let r = rider {
+            let iv = max(0.05, r.i)
+            var used = 0
+            for i in bullets.indices where bullets[i].carrier >= 0 {
+                let before = bullets[i].rideAge, after = before + dt
+                bullets[i].rideAge = after
+                let x = bullets[i].x, y = bullets[i].y
+                if bullets[i].isDormant || x < 0 || x > DanmakuConfig.width || y < 0 || y > fieldH { continue }
+                used += 1
+                if used > Simulation.maxCarriers || (after / iv).rounded(.down) <= (before / iv).rounded(.down) { continue }
+                if Emitter.burstResume(r, at: t) != nil { continue }
+                let b0 = bullets.count
+                Simulation.emitAimed(r, shot: riderShot, cx: x, cy: y, px: player.x, py: player.y, aimRng: &aimRng, rng: &rng, into: &bullets)
+                if let sh = r.sh { for j in b0..<bullets.count { bullets[j].look = UInt8(sh) } }
+                riderShot += 1
+            }
         }
         var w = 0
         var born: [Bullet] = []
         for i in 0..<bullets.count {
             var b = bullets[i]
+            let from = Point(x: b.x, y: b.y)
             // ゲーム本体と同じ動き(止まる・分裂・追尾・加速・反射)
             let motion = b.advance(dt: dt, width: DanmakuConfig.width, playerX: player.x, playerY: player.y)
+            b.stepFx(dt: dt, from: from)
             if motion == .burst {
                 born.append(contentsOf: b.fragments())
                 continue
@@ -124,8 +152,12 @@ struct EmitterPreview: View {
         return b.insetBy(dx: 0, dy: -80)
     }
     let emitter: Emitter
+    /// この発射台を弾に乗せている発射台(1.7.0)。なければ nil
+    var carrier: Emitter? = nil
     let isBoss: Bool
     let look: PreviewLook
+    /// 場所を決めている発射台(弾に乗る発射台なら、乗せているほう)
+    private var source: Emitter { carrier ?? emitter }
     @State private var engine = PreviewEngine()
     @EnvironmentObject private var cosmetics: CosmeticsStore
 
@@ -150,9 +182,10 @@ struct EmitterPreview: View {
         let customShip = (own && look.customs.ship) ? CustomImageStore.load(.ship) : nil
         let shipImage = customShip ?? SpriteFactory.shipImage(look.ship)
         let bossImage = (own && look.customs.boss) ? CustomImageStore.load(.boss) : nil
+        let mookImage = (own && look.customs.mook) ? CustomImageStore.load(.mook) : nil
         // 画面に映っていない見本は、計算も描画もしない(連戦で発射台が多いと、画面の外の見本まで動いて重くなっていた)
         Color.clear
-        .aspectRatio(DanmakuConfig.width / PreviewEngine.height(for: emitter, boss: isBoss), contentMode: .fit)
+        .aspectRatio(DanmakuConfig.width / PreviewEngine.height(for: source, boss: isBoss), contentMode: .fit)
         .overlay(GeometryReader { geo in
         // 60 コマまで(120Hz の画面で倍の回数を描かない)。画面から外れたカードは止める
         VisibleTimeline(interval: 1.0 / 60) { timeline in
@@ -163,11 +196,11 @@ struct EmitterPreview: View {
                     engine.pause()
                     return
                 }
-                engine.advance(to: timeline.date, emitter: emitter, boss: isBoss, look: look)
+                engine.advance(to: timeline.date, emitter: emitter, carrier: carrier, boss: isBoss, look: look)
                 let s = size.width / DanmakuConfig.width
                 ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(bg.background)))
                 ctx.scaleBy(x: s, y: s)
-                drawSource(&ctx, skin: skin, bossImage: bossImage)
+                drawSource(&ctx, skin: skin, bossImage: bossImage, mookImage: mookImage)
                 // 自機(当たる場所の白い点つき)
                 let sw: CGFloat = 20, sh: CGFloat = 24
                 let pt = engine.player
@@ -178,7 +211,7 @@ struct EmitterPreview: View {
                 // 弾
                 for b in engine.bullets {
                     ctx.drawBullet(b, images: bulletImages, boomerangs: boomerangImages, colors: skin.bulletColors,
-                                   time: timeline.date.timeIntervalSinceReferenceDate, customs: customBullets, theme: look.bullets)
+                                   time: timeline.date.timeIntervalSinceReferenceDate, customs: customBullets, theme: look.bullets, total: engine.bullets.count)
                 }
             }
         }
@@ -187,35 +220,45 @@ struct EmitterPreview: View {
         .accessibilityHidden(true)
     }
 
-    private func drawSource(_ ctx: inout GraphicsContext, skin: Skin, bossImage: UIImage?) {
+    /// 絵だけの動き(1.7.0)をかけて、c を中心に絵を描く
+    private func drawPosed(_ ctx: GraphicsContext, _ motion: EnemyMotion?, at c: CGPoint, _ body: (GraphicsContext) -> Void) {
+        var g = ctx
+        let q = motion?.pose(at: engine.time) ?? (dx: 0, dy: 0, angle: 0, scale: 1)
+        g.translateBy(x: c.x + q.dx, y: c.y + q.dy)
+        g.rotate(by: .radians(q.angle))
+        g.scaleBy(x: q.scale, y: q.scale)
+        body(g)
+    }
+
+    private func drawSource(_ ctx: inout GraphicsContext, skin: Skin, bossImage: UIImage?, mookImage: UIImage?) {
         if isBoss {
-            // 専用の絵を持つボスは、実際のゲームと同じ位置・大きさで描く
-            if let c = BossCharacter.of(look: look.bossLook), let art = BossSprites.art(c, awakened: false) {
-                let p = engine.bossAt
-                let k = look.characterScale
-                ctx.draw(Image(uiImage: art.still).interpolation(.none),
-                         in: CGRect(x: p.x - art.size.width * k / 2, y: p.y - art.size.height * k / 2, width: art.size.width * k, height: art.size.height * k))
-            } else {
-                // ボスの大きさは、当たる範囲と同じ比率(小・中・大)
-                let side = EnemyArt.bossPoints(size: look.bossSize)
-                let p = engine.bossAt
-                let rect = CGRect(x: p.x - side / 2, y: p.y - side / 2, width: side, height: side)
-                if let bossImage { ctx.draw(Image(uiImage: bossImage), in: rect) }
-                else { ctx.draw(Image(uiImage: EnemyArt.bossImage(look: look.bossLook, size: look.bossSize, flash: false)), in: rect) }
+            let p = engine.bossAt
+            drawPosed(ctx, look.bossMotion, at: CGPoint(x: p.x, y: p.y)) { g in
+                // 専用の絵を持つボスは、実際のゲームと同じ位置・大きさで描く
+                if let c = BossCharacter.of(look: look.bossLook), let art = BossSprites.art(c, awakened: false) {
+                    let k = look.characterScale
+                    g.draw(Image(uiImage: art.still).interpolation(.none),
+                           in: CGRect(x: -art.size.width * k / 2, y: -art.size.height * k / 2, width: art.size.width * k, height: art.size.height * k))
+                } else {
+                    // ボスの大きさは、当たる範囲と同じ比率(小・中・大)
+                    let side = EnemyArt.bossPoints(size: look.bossSize)
+                    let img = bossImage ?? EnemyArt.bossImage(look: look.bossLook, size: look.bossSize, flash: false)
+                    g.draw(Image(uiImage: img), in: CGRect(x: -side / 2, y: -side / 2, width: side, height: side))
+                }
             }
         }
-        if let mooks = look.mooks, (!isBoss || emitter.firesFromPoint) && !emitter.isPositionless {
+        guard (!isBoss || source.firesFromPoint) && !source.isPositionless else { return }
+        let c = CGPoint(x: engine.emitterAt.x, y: engine.emitterAt.y)
+        if let mooks = look.mooks {
             let side = EnemyArt.mookPoints(size: mooks)
-            let c = CGPoint(x: engine.emitterAt.x, y: engine.emitterAt.y)
-            ctx.draw(Image(uiImage: EnemyArt.mookImage(look: look.mookLook, size: mooks)), in: CGRect(x: c.x - side / 2, y: c.y - side / 2, width: side, height: side))
+            drawPosed(ctx, look.mookMotion, at: c) { g in
+                g.draw(Image(uiImage: mookImage ?? EnemyArt.mookImage(look: look.mookLook, size: mooks)), in: CGRect(x: -side / 2, y: -side / 2, width: side, height: side))
+            }
         }
-        if (!isBoss || emitter.firesFromPoint) && !emitter.isPositionless {
-            let c = CGPoint(x: engine.emitterAt.x, y: engine.emitterAt.y)
-            var p = Path()
-            p.move(to: CGPoint(x: c.x, y: c.y - 8)); p.addLine(to: CGPoint(x: c.x + 8, y: c.y))
-            p.addLine(to: CGPoint(x: c.x, y: c.y + 8)); p.addLine(to: CGPoint(x: c.x - 8, y: c.y)); p.closeSubpath()
-            ctx.stroke(p, with: .color(Color(skin.bulletColors[min(max(emitter.k, 0), skin.bulletColors.count - 1)])), lineWidth: 2)
-        }
+        var p = Path()
+        p.move(to: CGPoint(x: c.x, y: c.y - 8)); p.addLine(to: CGPoint(x: c.x + 8, y: c.y))
+        p.addLine(to: CGPoint(x: c.x, y: c.y + 8)); p.addLine(to: CGPoint(x: c.x - 8, y: c.y)); p.closeSubpath()
+        ctx.stroke(p, with: .color(Color(skin.bulletColors[min(max(source.k, 0), skin.bulletColors.count - 1)])), lineWidth: 2)
     }
 
 }
@@ -257,7 +300,7 @@ private struct DragonMovePreview: View {
     /// ゲーム画面を丸ごと作り直し、iPhone X(iOS 16)で落ちていた(2026-12-03 の要望メール)
     private var spec: Spec {
         var e = emitter
-        e.nm = nil
+        e.nm = nil; e.lk = nil
         return Spec(emitter: e, look: look)
     }
 
@@ -359,12 +402,31 @@ extension GraphicsContext {
 extension GraphicsContext {
     /// 弾を1つ描く(エディタの見本・ショップの見本で同じ)。種類ごとに形を変える:
     /// ビームは光線、爆風は予告の円→衝撃、ブーメランは回る🪃、地雷は止まると点滅、巨大弾・膨らむ泡は当たる広さに合わせた大きさ
-    func drawBullet(_ b: Bullet, images: [UIImage], boomerangs: [UIImage], colors: [UIColor], scale s: CGFloat = 1, time: Double, customs: [(image: UIImage, scale: CGFloat)?] = [], sizeBoost: CGFloat = 1, theme: Theme = .classic) {
+    /// total は画面の弾の数(多いと、演出の尾を短くする)
+    @MainActor func drawBullet(_ b: Bullet, images: [UIImage], boomerangs: [UIImage], colors: [UIColor], scale s: CGFloat = 1, time: Double, customs: [(image: UIImage, scale: CGFloat)?] = [], sizeBoost: CGFloat = 1, theme: Theme = .classic, total: Int = 0) {
         let i = min(max(b.color, 0), colors.count - 1)
         let color = Color(colors[i])
         if b.isBeam { drawBeam(b, color: color, scale: s); return }
         if b.isBlast { drawBlast(b, color: color, scale: s, time: time); return }
         let c = CGPoint(x: b.x * s, y: b.y * s)
+        if b.fx != 0, !b.isMark, !b.isDormant, !b.blinkHidden {
+            // 弾の演出(1.7.0): 光・尾・輪を下に描いてから、回す・大きさを変える・色を回した向きで、ふつうの弾を描く
+            let fx = BulletFx(rawValue: Int(b.fx))
+            let size = (b.isGiant ? DanmakuConfig.giantDrawRadius * 2 : max(12, (b.radius + 4) * 2)) * b.scale * s * sizeBoost
+            let hued = fx.contains(.hue) && !b.heal ? BulletFxArt.hue(colors[i], age: b.fxAge) : b.heal ? .green : colors[i]
+            drawBulletFx(b, color: hued, size: size, scale: s, total: total)
+            var g = self
+            g.translateBy(x: c.x, y: c.y)
+            if fx.contains(.spin) { g.rotate(by: .radians(BulletFxArt.spin(b))) }
+            let k = fx.birthScale(age: b.fxAge)
+            g.scaleBy(x: k, y: k)
+            g.translateBy(x: -c.x, y: -c.y)
+            if fx.contains(.hue), !b.heal { g.addFilter(.hueRotation(.radians(b.fxAge / 2.4 * 2 * .pi))) }
+            var plain = b
+            plain.fx = 0
+            g.drawBullet(plain, images: images, boomerangs: boomerangs, colors: colors, scale: s, time: time, customs: customs, sizeBoost: sizeBoost, theme: theme)
+            return
+        }
         if b.isMark {
             // 予告の印(パック4): 縦の帯か円を、赤い点線で(ゲームと同じ形)
             let r = b.u1 * s

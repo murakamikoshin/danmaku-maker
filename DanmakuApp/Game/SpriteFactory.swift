@@ -225,6 +225,12 @@ enum SpriteFactory {
     /// 自機は、当たる場所が分かるように中心に白い点を重ねる。ボスは被弾したとき白くひらめく
     static func custom(_ slot: CustomSlot, flash: Bool = false) -> SKTexture? {
         guard let src = CustomImageStore.load(slot) else { return nil }
+        return custom(src, slot: slot, flash: flash)
+    }
+    /// 動く画像(1.7.0)の1コマ
+    static func customFrame(_ src: UIImage, slot: CustomSlot) -> SKTexture { custom(src, slot: slot, flash: false) }
+
+    private static func custom(_ src: UIImage, slot: CustomSlot, flash: Bool) -> SKTexture {
         let size = slot.pointSize
         let img = image(size: size) { c in
             let rect = CGRect(origin: .zero, size: size)

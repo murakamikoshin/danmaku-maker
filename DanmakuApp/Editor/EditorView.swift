@@ -94,6 +94,7 @@ struct EditorView: View {
                                               phaseCount: model.draft.phases ?? 3,
                                               forms: $model.draft.forms,
                                               dragonCutIn: Binding(get: { model.draft.noCutIn != true }, set: { model.draft.noCutIn = $0 ? nil : true }),
+                                              bossMotion: $model.draft.bmo, mookMotion: $model.draft.mmo,
                                               usesCharacterPatterns: model.draft.emitters.contains { $0.t.bossCharacter != nil },
                                               convertCharacterPatterns: { model.convertCharacterPatterns() })
                             }
@@ -104,7 +105,8 @@ struct EditorView: View {
                                                       showNames: advanced, onCountChange: { model.draft.setPhaseCount($0) },
                                                       moves: $model.draft.pm, baseMove: model.draft.bossMove, character: BossCharacter.of(look: model.draft.bossLook) != nil,
                                                       holds: model.draft.mode == .boss ? $model.draft.pd : nil,
-                                                      limit: model.draft.duration)
+                                                      limit: model.draft.duration,
+                                                      homes: PhaseHomes(x: $model.draft.hx, y: $model.draft.hy, baseX: model.draft.bossX, baseY: model.draft.bossY))
                                 }
                             }
                         }
@@ -133,14 +135,15 @@ struct EditorView: View {
                             Section {
                                 EmitterCard(index: i, emitter: safeEmitter(i), isBoss: model.draft.mode != .survive,
                                             phaseCount: model.draft.phases ?? 3,
-                                            look: PreviewLook(draft: model.draft), advanced: advanced,
+                                            look: PreviewLook(draft: model.draft), siblings: model.draft.emitters, advanced: advanced,
                                             duration: model.draft.duration == 0 ? 180 : model.draft.duration, canDelete: model.draft.emitters.count > 1,
                                             onDelete: { model.removeEmitter(at: i); collapsedCards = [] },
                                             externalCollapsed: collapsedBinding(i), showPreview: false)
                                     .id(EmitterListSheet.cardID(i))
                             } header: {
                                 if !collapsedCards.contains(i) {
-                                    EmitterPreview(emitter: safeEmitter(i).wrappedValue, isBoss: model.draft.mode != .survive, look: PreviewLook(draft: model.draft))
+                                    EmitterPreview(emitter: safeEmitter(i).wrappedValue, carrier: safeEmitter(i).wrappedValue.carrier(in: model.draft.emitters, index: i),
+                                                   isBoss: model.draft.mode != .survive, look: PreviewLook(draft: model.draft).inPhase(safeEmitter(i).wrappedValue.ph))
                                         .frame(maxHeight: 200)
                                         .frame(maxWidth: .infinity)
                                         .padding(6)
@@ -313,6 +316,18 @@ struct PreviewLook: Equatable {
     var bossY: Double?
     /// 竜王の段階ごとの姿(見本は段階1の姿で動かす)
     var forms: [Int]?
+    /// 段階ごとのボスの位置と、ボス・雑魚の絵だけの動き(1.7.0)
+    var hx: [Double]?
+    var hy: [Double]?
+    var bossMotion: EnemyMotion?
+    var mookMotion: EnemyMotion?
+    /// 撃つ段階を決めている発射台の見本は、その段階のボスの位置から撃つ
+    func inPhase(_ code: Int) -> PreviewLook {
+        guard let hx, let hy, code != 0, let p = Emitter.phases(of: code).min(), p > 1, p <= hx.count, p <= hy.count else { return self }
+        var l = self
+        l.bossX = hx[p - 1]; l.bossY = hy[p - 1]
+        return l
+    }
     /// キャラクターのボスの大きさの倍率(半径 ÷ 40。図形のボスは 1)
     var characterScale: Double {
         guard BossCharacter.of(look: bossLook) != nil, DanmakuConfig.characterRadiusRange.contains(bossSize) else { return 1 }
@@ -325,6 +340,8 @@ struct PreviewLook: Equatable {
         customs = draft.customImages
         bossSize = draft.bossSize; bossLook = draft.bossLook; mooks = draft.mooks; mookLook = draft.mookLook
         bossMove = draft.bossMove; bossX = draft.bossX; bossY = draft.bossY; forms = draft.forms
+        hx = draft.hx; hy = draft.hy
+        bossMotion = draft.bmo.flatMap(EnemyMotion.init(rawValue:)); mookMotion = draft.mmo.flatMap(EnemyMotion.init(rawValue:))
     }
 
     /// ボスの、場面が始まって t 秒後の位置(ゲームの Simulation.bossPosition と同じ式)
@@ -483,6 +500,9 @@ private struct EnemyControls: View {
     var forms: Binding<[Int]?>? = nil
     /// 竜王だけ: 姿が変わるときのカットインを出すか(オンが標準)。nil の欄は出さない
     var dragonCutIn: Binding<Bool>? = nil
+    /// ボス・雑魚の、絵だけの動き(1.7.0)。nil の欄は出さない
+    var bossMotion: Binding<Int?>? = nil
+    var mookMotion: Binding<Int?>? = nil
     /// 連戦の場面か(説明の文を「次の場面へ」にする)
     var inSequence = false
     @EnvironmentObject private var cosmetics: CosmeticsStore
@@ -557,6 +577,7 @@ private struct EnemyControls: View {
                 }
                 Text("editor.enemy.bosslook").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                 looks(selection: lookChoice, choices: lookChoices, idPrefix: "editor.boss.look", trial: isTrial, locked: isLocked) { EnemyArt.bossImage(look: $0, size: 1, flash: false) } name: { L("enemy.boss.\($0)") }
+                if let bossMotion { EnemyMotionPicker(title: "editor.motion.boss", motion: bossMotion, idPrefix: "editor.motion.boss") }
                 if let b = BossCharacter.of(look: bossLook), !cosmetics.ownership.has(b) {
                     // お試し中: テストプレイまでは使える。公開には購入かチケットが要る
                     VStack(alignment: .leading, spacing: 8) {
@@ -669,6 +690,7 @@ private struct EnemyControls: View {
                 if !cosmetics.ownership.has(mookLook: mookLook) {
                     Text("editor.mook.trial.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+                if let mookMotion { EnemyMotionPicker(title: "editor.motion.mook", motion: mookMotion, idPrefix: "editor.motion.mook") }
             }
         }
         .gameDialog("editor.boss.locked.title", isPresented: $lockedInfo, message: "editor.boss.locked.message") { [.ok()] }
@@ -1242,6 +1264,7 @@ private struct CustomLookPanel: View {
         case .boss: return Binding(get: { model.draft.customBoss }, set: { model.draft.customBoss = $0 })
         case .bullet: return Binding(get: { model.draft.customBullet }, set: { model.draft.customBullet = $0 })
         case .ship: return Binding(get: { model.draft.customShip }, set: { model.draft.customShip = $0 })
+        case .mook: return Binding(get: { model.draft.customMook }, set: { model.draft.customMook = $0 })
         }
     }
 
@@ -1471,6 +1494,8 @@ private struct WaveCard: View {
         var look = PreviewLook(draft: model.draft)
         look.bossSize = wave.bossSize ?? 1; look.bossLook = wave.bossLook ?? 0; look.mooks = wave.mooks; look.mookLook = wave.mookLook ?? 0
         look.bossMove = wave.bossMove; look.bossX = wave.bossX; look.bossY = wave.bossY; look.forms = wave.forms
+        look.hx = wave.hx; look.hy = wave.hy
+        look.bossMotion = wave.bmo.flatMap(EnemyMotion.init(rawValue:)); look.mookMotion = wave.mmo.flatMap(EnemyMotion.init(rawValue:))
         return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text(String(format: L("editor.wave.title"), i + 1)).font(.display(15)).foregroundStyle(GameStyle.yellow)
@@ -1490,7 +1515,7 @@ private struct WaveCard: View {
             if wave.kind == .boss { bossControls } else { mookControls }
             ForEach(Array(wave.emitters.indices), id: \.self) { e in
                 EmitterCard(index: e, emitter: safeWaveEmitter(e),
-                            isBoss: wave.kind == .boss, phaseCount: wave.phases ?? 3, look: look, advanced: advanced, duration: wave.duration,
+                            isBoss: wave.kind == .boss, phaseCount: wave.phases ?? 3, look: look, siblings: wave.emitters, advanced: advanced, duration: wave.duration,
                             canDelete: wave.emitters.count > 1, onDelete: { model.removeEmitter(e, fromWave: waveID) })
                     .id(EmitterListSheet.cardID("\(waveID)", e))
             }
@@ -1538,7 +1563,9 @@ private struct WaveCard: View {
                                   showNames: advanced, onCountChange: { model.draft.waves[i].setPhaseCount($0) },
                                   idPrefix: "editor.wave.phases.\(i)",
                                   moves: Binding(get: { wave.pm }, set: { model.draft.waves[i].pm = $0 }), baseMove: wave.bossMove, character: BossCharacter.of(look: wave.bossLook ?? 0) != nil,
-                                  holds: Binding(get: { wave.pd }, set: { model.draft.waves[i].pd = $0 }), limit: wave.duration)
+                                  holds: Binding(get: { wave.pd }, set: { model.draft.waves[i].pd = $0 }), limit: wave.duration,
+                                  homes: PhaseHomes(x: Binding(get: { wave.hx }, set: { model.draft.waves[i].hx = $0 }),
+                                                    y: Binding(get: { wave.hy }, set: { model.draft.waves[i].hy = $0 }), baseX: wave.bossX, baseY: wave.bossY))
                 OneUpPicker(oneUp: Binding(get: { wave.oneUp }, set: { model.draft.waves[i].oneUp = $0 }),
                             isLast: i == model.draft.waves.count - 1, idPrefix: "editor.wave.oneup.\(i)")
                 if advanced {
@@ -1554,6 +1581,8 @@ private struct WaveCard: View {
                                   phaseCount: wave.phases ?? 3,
                                   forms: Binding(get: { wave.forms }, set: { model.draft.waves[i].forms = $0 }),
                                   dragonCutIn: Binding(get: { wave.noCutIn != true }, set: { model.draft.waves[i].noCutIn = $0 ? nil : true }),
+                                  bossMotion: Binding(get: { wave.bmo }, set: { model.draft.waves[i].bmo = $0 }),
+                                  mookMotion: Binding(get: { wave.mmo }, set: { model.draft.waves[i].mmo = $0 }),
                                   usesCharacterPatterns: wave.emitters.contains { $0.t.bossCharacter != nil },
                                   convertCharacterPatterns: { model.convertCharacterPatterns(inWave: waveID) })
                     HStack {
@@ -1578,6 +1607,7 @@ private struct WaveCard: View {
                       mooksBreakable: Binding(get: { wave.mooksBreakable == true }, set: { model.draft.waves[i].mooksBreakable = $0 }),
                       mookHits: Binding(get: { wave.mookHits ?? DanmakuConfig.mookHp }, set: { model.draft.waves[i].mookHits = $0 }),
                       mooksClear: Binding(get: { wave.mooksClear == true }, set: { model.draft.waves[i].mooksClear = $0 }),
+                      mookMotion: Binding(get: { wave.mmo }, set: { model.draft.waves[i].mmo = $0 }),
                       inSequence: true)
     }
 

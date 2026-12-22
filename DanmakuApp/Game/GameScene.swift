@@ -103,6 +103,17 @@ final class GameScene: SKScene {
     /// 「雑魚を全部倒したら次へ」で場面を抜けた回数(画面に出したぶん)
     private var shownMookClears = 0
     private var bulletNodes: [SKSpriteNode] = []
+    /// 弾の演出(1.7.0)。演出つきの弾があるステージで、遊ぶ人がオフにしていないときだけ作る
+    private var bulletFxLayer: BulletFxLayer?
+    /// じぶんの画像の動き(1.7.0): ボス・自機・雑魚の GIF と、攻撃・移動のときの別の画像。なければ空
+    private var bossAnim = CustomAnimSet(), shipAnim = CustomAnimSet(), mookAnim = CustomAnimSet()
+    private var useCustomMook = false
+    /// 攻撃・移動の絵を選ぶための、前のコマの自機の位置と、最後に動いた時刻
+    private var animLastShip: CGPoint?, shipMovedAt = -10.0, bossMovedAt = -10.0
+    /// 横に動いたときの、ボスの傾き(絵だけの動きと足し合わせるので、別に持つ)
+    private var bossTilt: CGFloat = 0
+    /// 雑魚の、いまの本当の位置(絵だけの動きを足す前)
+    private var mookBase: [CGPoint] = []
     /// 深海の魔女「深淵」の暗転(提灯と自機のまわりだけ見える)。見た目だけで、計算には関わらない
     private let darkNode = SKShapeNode()
     /// ぷにまるの瞬間移動の行き先に出す予告の印(見た目だけ)
@@ -220,6 +231,10 @@ final class GameScene: SKScene {
             bossTexture = SpriteFactory.boss(flash: false); bossFlashTexture = SpriteFactory.boss(flash: true)
         }
         bossNode = SKSpriteNode(texture: bossTexture)
+        if loadout.customBoss { bossAnim = CustomAnimSet(slot: .boss) }
+        if loadout.customShip { shipAnim = CustomAnimSet(slot: .ship) }
+        useCustomMook = loadout.customMook && CustomImageStore.exists(.mook)
+        if useCustomMook { mookAnim = CustomAnimSet(slot: .mook) }
         if stage.usedBosses.contains(.dragon) {
             dragonLayer = DragonLayer()
             // 選ばれた姿(選んでいなければ、通常と覚醒の蒼炎)
@@ -238,6 +253,7 @@ final class GameScene: SKScene {
         scaleMode = .aspectFit
         backgroundColor = skin.background
         buildNodes()
+        if CosmeticsStore.shared.bulletFxOn, stage.usesBulletFx { bulletFxLayer = BulletFxLayer(parent: self) }
     }
 
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -358,6 +374,27 @@ final class GameScene: SKScene {
         darkNode.path = path
         darkNode.alpha = 0.93 * fade
         darkNode.isHidden = false
+    }
+
+    /// 弾の絵そのものに付ける演出(1.7.0)。演出のない弾に使い回すときは、元に戻す
+    private func applyFx(_ fx: BulletFx, _ b: Bullet, _ n: SKSpriteNode, total: Int, index: Int, time: TimeInterval) {
+        guard !fx.isEmpty else {
+            if !b.heal { n.colorBlendFactor = 0 }
+            n.userData = nil
+            return
+        }
+        if n.userData == nil { n.userData = [:] }   // 演出を付けた印(使い回すときに戻すため)
+        var color = skin.bulletColors[min(max(b.color, 0), skin.bulletColors.count - 1)]
+        if fx.contains(.spin) { n.zRotation -= BulletFxArt.spin(b) }
+        if fx.contains(.hue), !b.heal {
+            color = BulletFxArt.hue(color, age: b.fxAge)
+            n.color = color; n.colorBlendFactor = 0.75
+        } else if !b.heal { n.colorBlendFactor = 0 }
+        let full = min(n.size.width, n.size.height)
+        // 大きさは、使い回すたびに弾の本来の大きさへ直されるので、ここで掛けるだけでよい(拡大率を使うと size の値まで変わってしまう)
+        let k = CGFloat(fx.birthScale(age: b.fxAge))
+        if k != 1 { n.size = CGSize(width: n.size.width * k, height: n.size.height * k) }
+        bulletFxLayer?.draw(b, at: n.position, size: full, color: b.heal ? .green : color, total: total, time: time, index: index)
     }
 
     /// 瞬間移動する弾の行き先(移る 0.5 秒前から)に、点滅する輪を出す
@@ -622,7 +659,9 @@ final class GameScene: SKScene {
         mookNodes.removeAll(); mookEmitterIndex.removeAll(); mookGone.removeAll()
         guard let mookSize = sim.mookSizeIndex else { return }
         let W = GameScene.W, H = GameScene.H
-        let tex = SpriteFactory.mookTexture(look: sim.mookLookIndex, size: mookSize)
+        let own = useCustomMook ? SpriteFactory.custom(.mook) : nil
+        let tex = own ?? SpriteFactory.mookTexture(look: sim.mookLookIndex, size: mookSize)
+        mookBase.removeAll()
         let side = EnemyArt.mookPoints(size: mookSize)
         for (idx, m) in sim.currentEmitters.enumerated() where Simulation.hasMook(m, boss: sim.isBoss) {
             let n = SKSpriteNode(texture: tex, size: CGSize(width: side, height: side))
@@ -631,6 +670,7 @@ final class GameScene: SKScene {
             n.zPosition = 1.5
             addChild(n)
             mookNodes.append(n)
+            mookBase.append(n.position)
             mookEmitterIndex.append(idx)
         }
     }
@@ -639,10 +679,11 @@ final class GameScene: SKScene {
     /// ボスの動きの演出(見た目だけで、計算には関わらない): 横に動くと進む向きへ少し傾き、速く動くとき(ワープなど)は残像を残す
     private func animateBossMotion(to cur: CGPoint) {
         defer { lastBossPoint = cur }
-        guard effectsOn, let last = lastBossPoint else { bossNode.zRotation = 0; return }
+        guard effectsOn, let last = lastBossPoint else { bossTilt = 0; bossNode.zRotation = 0; return }
         let vx = (cur.x - last.x) / renderDt, vy = (cur.y - last.y) / renderDt   // 論理px/秒(120コマ/秒でも同じ)
         let target = dragonActive ? 0 : max(-0.22, min(0.22, -vx * 0.0018))     // 竜王は傾けない(試射場と同じ)
-        bossNode.zRotation += (target - bossNode.zRotation) * (1 - pow(0.8, renderDt * 60))
+        bossTilt += (target - bossTilt) * (1 - pow(0.8, renderDt * 60))
+        bossNode.zRotation = bossTilt
         let speed = (vx * vx + vy * vy).squareRoot()
         guard tick60 else { return }
         ghostTick += 1
@@ -656,6 +697,31 @@ final class GameScene: SKScene {
         ghost.color = Palette.pink
         addChild(ghost)
         ghost.run(.sequence([.group([.fadeOut(withDuration: 0.3), .scale(to: 1.08, duration: 0.3)]), .removeFromParent()]))
+    }
+
+    /// じぶんの画像のボスの、いまのコマ(1.7.0)。撃っている間は攻撃、動いている間は移動の絵。被弾して光る間は、これまでの光る絵
+    private func bossAnimTexture(_ bp: Point) -> SKTexture? {
+        guard !bossAnim.isEmpty, sim.flash <= 0 else { return nil }
+        let speed = abs(bossVelocity.dx) + abs(bossVelocity.dy)
+        if speed > 25 { bossMovedAt = sim.t }
+        let shooting = sim.lastShotWaveT >= 0 && sim.waveT - sim.lastShotWaveT < 0.3
+        return bossAnim.texture(state: shooting ? .attack : sim.t - bossMovedAt < 0.15 ? .move : .idle, time: sim.t)
+    }
+    /// ボスの速さ(px/秒。見た目だけ)
+    private var bossVelocity = CGVector.zero
+    private var bossVelocityLast: CGPoint?
+    private func trackBossVelocity(_ p: Point) {
+        let c = CGPoint(x: p.x, y: p.y)
+        if let l = bossVelocityLast { bossVelocity = CGVector(dx: (c.x - l.x) / renderDt, dy: (c.y - l.y) / renderDt) }
+        bossVelocityLast = c
+    }
+    /// じぶんの画像の自機の、いまのコマ(1.7.0)
+    private func renderShipAnim(now: Double) {
+        guard !shipAnim.isEmpty else { return }
+        let p = shipNode.position
+        if let l = animLastShip, abs(p.x - l.x) + abs(p.y - l.y) > 0.4 { shipMovedAt = now }
+        animLastShip = p
+        if let t = shipAnim.texture(state: now - shipMovedAt < 0.15 ? .move : .idle, time: now) { shipNode.texture = t }
     }
 
     private func updateAwaken(at bp: Point) {
@@ -733,7 +799,7 @@ final class GameScene: SKScene {
         markers.removeAll()
         if !sim.isBoss && sim.stage.showsMarkers {
             let W = GameScene.W, H = GameScene.H
-            for m in sim.currentEmitters where !m.isPositionless {
+            for m in sim.currentEmitters where !m.isPositionless && m.cr == nil {
                 let p = CGMutablePath()
                 p.move(to: CGPoint(x: 0, y: 7)); p.addLine(to: CGPoint(x: 7, y: 0))
                 p.addLine(to: CGPoint(x: 0, y: -7)); p.addLine(to: CGPoint(x: -7, y: 0)); p.closeSubpath()
@@ -979,6 +1045,7 @@ final class GameScene: SKScene {
             s.node.position = pos(Double(s.node.position.x), (s.y + now * s.v).truncatingRemainder(dividingBy: Double(H)))
         }
         shipNode.position = pos(sim.player.x, sim.player.y)
+        renderShipAnim(now: now)
         renderGhost()
         renderInvasion()
         renderMooks()
@@ -993,6 +1060,8 @@ final class GameScene: SKScene {
             addChild(n)
             bulletNodes.append(n)
         }
+        bulletFxLayer?.begin()
+        defer { bulletFxLayer?.end() }
         var beamCount = 0
         var blastCount = 0
         var markCount = 0
@@ -1032,6 +1101,9 @@ final class GameScene: SKScene {
                 }
                 n.isHidden = false
                 n.position = pos(b.x, b.y)
+                // 弾の演出(1.7.0): 回転・色の変化・出現の大きさは弾の絵に、光・尾・輪は弾の下の層に描く
+                let bfx = bulletFxLayer == nil ? BulletFx() : BulletFx(rawValue: Int(b.fx))
+                defer { if !bfx.isEmpty || n.userData != nil { applyFx(bfx, b, n, total: bs.count, index: i, time: now) } }
                 if let tex = BulletArt.texture(look: b.look) {
                     // ボス専用の弾: ドット絵を、進む向きへ回して描く(見た目だけ。当たる半径は BulletLook)
                     if n.texture !== tex { n.texture = tex }
@@ -1073,7 +1145,8 @@ final class GameScene: SKScene {
                     : b.scale == 1 ? bulletTextures[0].size() : CGSize(width: bulletTextures[0].size().width * b.scale, height: bulletTextures[0].size().height * b.scale)
                 let shown = own.map { CGSize(width: size.width * $0, height: size.height * $0) } ?? size   // じぶんの画像の大きさ(見た目だけ)
                 if n.size != shown { n.size = shown }
-                n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14 + CGFloat(i)
+                // 回る向きに弾の並び順(i)を使わない: 被弾などで弾が1つ消えると、うしろの弾の向きが全部いっぺんにずれて見えた(要望 2026-12-17)
+                n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14
                     : (own != nil && ci < customBulletRotate.count && customBulletRotate[ci]) ? -CGFloat(CustomImageStore.travelAngle(vx: b.vx, vy: b.vy)) : 0
                 // 回復の弾(1.6.0): 緑に光らせる(ゆっくり明滅)
                 let healBlend: CGFloat = b.heal ? 0.9 : 0
@@ -1140,6 +1213,7 @@ final class GameScene: SKScene {
             let bp = sim.bossPosition
             bossNode.position = pos(bp.x, bp.y)
             updateAwaken(at: bp)
+            trackBossVelocity(bp)
             animateBossMotion(to: CGPoint(x: bp.x, y: bp.y))
             if dragonActive, let d = dragonLayer {
                 // 竜王: 技ごとの動き(構え・技中・硬直・横向き)を、段階ごとの姿の色で
@@ -1174,6 +1248,17 @@ final class GameScene: SKScene {
             } else {
                 bossNode.texture = sim.flash > 0 ? bossFlashTexture : bossTexture
             }
+            // 絵だけの動き(1.7.0): 位置・傾き・大きさを、絵にだけ足す(当たり判定・撃つ場所は sim のまま)
+            if let m = sim.stage.motions(forWave: sim.waveIndex).boss, sim.waveT >= 0 {
+                let q = m.pose(at: sim.waveT)
+                bossNode.position = CGPoint(x: bossNode.position.x + q.dx, y: bossNode.position.y - q.dy)
+                bossNode.zRotation -= q.angle
+                // キャラクターのボス・竜王は、上で毎コマ大きさを入れ直している。図形のボスは、もとの大きさから掛ける
+                let base = characterNormal != nil || dragonActive ? bossNode.size
+                    : CGSize(width: EnemyArt.bossPoints(size: sim.bossSizeIndex), height: EnemyArt.bossPoints(size: sim.bossSizeIndex))
+                bossNode.size = CGSize(width: base.width * q.scale, height: base.height * q.scale)
+            }
+            if characterNormal == nil, !dragonActive, let t = bossAnimTexture(bp) { bossNode.texture = t }
             barFill.size.width = max(0.001, W * CGFloat(sim.bossBarRatio))
             // 耐久の段階: 残り秒数を、HP バーのすぐ下に出す(攻撃が効かないことが分かるように)
             if let left = sim.holdLeft, sim.waveT >= 0 {
@@ -1185,7 +1270,7 @@ final class GameScene: SKScene {
             if !holdLabel.isHidden { holdLabel.isHidden = true }
             // 発射台の印：撃ち始める0.6秒前から点滅し、撃ち終わったら消す
             var idx = 0
-            for (ei, m) in sim.currentEmitters.enumerated() where !m.isPositionless {
+            for (ei, m) in sim.currentEmitters.enumerated() where !m.isPositionless && m.cr == nil {
                 guard idx < markers.count else { break }
                 let n = markers[idx]; idx += 1
                 // 動く発射台(1.5.4)は、印も一緒に動かす
@@ -1401,6 +1486,7 @@ extension GameScene {
             }
             return
         }
+        let motion = sim.stage.motions(forWave: sim.waveIndex).mook
         for (k, n) in mookNodes.enumerated() where k < mookEmitterIndex.count {
             let idx = mookEmitterIndex[k]
             if sim.mookDestroyed(idx) {
@@ -1411,7 +1497,20 @@ extension GameScene {
             }
             let lit = idx < sim.mookFlash.count && sim.mookFlash[idx] > 0
             // 動く発射台(1.5.4)の雑魚は、発射台と一緒に動く(当たり判定も同じ位置。Simulation.emitterPoint)
-            if idx < sim.currentEmitters.count, sim.currentEmitters[idx].mv != nil { let q = sim.emitterPoint(idx); n.position = pos(q.x, q.y) }
+            if idx < sim.currentEmitters.count, sim.currentEmitters[idx].mv != nil { let q = sim.emitterPoint(idx); mookBase[k] = pos(q.x, q.y); n.position = mookBase[k] }
+            // 絵だけの動き・じぶんの画像の動き(1.7.0)
+            if let pose = motion.map({ $0.pose(at: max(0, sim.waveT) + Double(k) * 0.37) }) {
+                n.position = CGPoint(x: mookBase[k].x + pose.dx, y: mookBase[k].y - pose.dy)
+                n.zRotation = -CGFloat(pose.angle)
+                let side = EnemyArt.mookPoints(size: sim.mookSizeIndex ?? 1) * CGFloat(pose.scale)
+                n.size = CGSize(width: side, height: side)
+            }
+            if !mookAnim.isEmpty, idx < sim.currentEmitters.count {
+                let m = sim.currentEmitters[idx]
+                let phaseT = (max(0, sim.waveT) - m.s).truncatingRemainder(dividingBy: max(0.05, m.i))
+                let attack = sim.waveT >= m.s && phaseT >= 0 && phaseT < 0.25
+                if let t = mookAnim.texture(state: attack ? .attack : m.mv != nil ? .move : .idle, time: sim.t) { n.texture = t }
+            }
             n.color = .white
             n.colorBlendFactor = lit ? 0.85 : 0
         }

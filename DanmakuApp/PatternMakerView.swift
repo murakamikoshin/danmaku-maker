@@ -21,6 +21,16 @@ struct PatternMakerView: View {
     @State private var flipped = false
     /// 消す確認をしている、保存した弾幕
     @State private var deleting: CustomPattern?
+    /// 指の使いみち(1.7.0): 線を描く / 描いた線の点をつかんで直す / 発射台を動かす
+    private enum Tool: Hashable { case draw, bend, source }
+    @State private var tool: Tool = .draw
+    /// つかめる点(軌道の番号)と、選んでいる点
+    @State private var handles: [Int] = []
+    @State private var picked = 0
+    /// つかみ始めたときの線と、発射台の位置(指を動かすたびに、ここから計算し直す)
+    @State private var grabbed: (path: [Double], origin: CGPoint, at: CGPoint)?
+    /// 1つ前に戻すための控え
+    @State private var history: [(path: [Double], origin: CGPoint, handles: [Int])] = []
     @State private var engine = PatternDemoEngine(source: Point(x: 180, y: 60), player: Point(x: 180, y: 290), sweepPlayer: false)
 
     private let fieldW = PatternDemoEngine.fieldWidth, fieldH = PatternDemoEngine.fieldHeight
@@ -45,8 +55,10 @@ struct PatternMakerView: View {
             } trailing: { Color.clear.frame(width: 38, height: 38) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("maker.draw.hint").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                    GameTabs(items: [(Tool.draw, "maker.tool.draw"), (.bend, "maker.tool.bend"), (.source, "maker.tool.source")], selection: $tool, idPrefix: "maker.tool")
+                    Text(hint).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     canvas
+                    if !path.isEmpty { fixRow }
                     controls
                     savedList
                 }
@@ -56,6 +68,117 @@ struct PatternMakerView: View {
         .background(GameStyle.night.ignoresSafeArea())
         .preferredColorScheme(.dark)
     }
+
+    private var hint: LocalizedStringKey {
+        switch tool {
+        case .draw: return "maker.draw.hint"
+        case .bend: return path.isEmpty ? "maker.tool.needline" : "maker.bend.hint"
+        case .source: return path.isEmpty ? "maker.tool.needline" : "maker.source.hint"
+        }
+    }
+
+    // MARK: 描いたあとに直す(1.7.0)
+
+    /// 選んでいる点から次の点までの区間(最後の点なら、その手前の区間)
+    private var section: (from: Int, to: Int)? {
+        guard handles.count > 1 else { return nil }
+        let k = min(picked, handles.count - 2)
+        return (handles[k], handles[k + 1])
+    }
+
+    /// 1つ前に戻す・なめらかに・速さをそろえると、選んだ区間の速さ
+    private var fixRow: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                fixButton("maker.undo", enabled: !history.isEmpty) { undo() }
+                fixButton("maker.smooth", enabled: true) { change { PathEdit.smoothed($0) } }
+                fixButton("maker.even", enabled: true) { change { PathEdit.evened($0) } }
+            }
+            if tool == .bend, let sec = section {
+                stepRow(String(format: L("maker.section.speed"), Int(PathEdit.speed(path, from: sec.from, to: sec.to).rounded())),
+                        minus: { retime(sec, faster: false) }, plus: { retime(sec, faster: true) },
+                        canMinus: PathEdit.retimed(path, from: sec.from, to: sec.to, faster: false) != nil,
+                        canPlus: PathEdit.retimed(path, from: sec.from, to: sec.to, faster: true) != nil)
+                    .accessibilityIdentifier("maker.section.speed")
+            }
+        }
+    }
+
+    private func fixButton(_ key: String, enabled: Bool, _ run: @escaping () -> Void) -> some View {
+        Button { gameTap(); run() } label: { Chip(title: L(key), selected: false, fill: true) }
+            .buttonStyle(BounceButtonStyle()).disabled(!enabled).opacity(enabled ? 1 : 0.4)
+            .accessibilityIdentifier(key)
+    }
+
+    private func remember() {
+        history.append((path, origin, handles))
+        if history.count > 30 { history.removeFirst() }
+    }
+
+    private func undo() {
+        guard let h = history.popLast() else { return }
+        path = h.path; handles = h.handles
+        picked = min(picked, max(0, h.handles.count - 1))
+        moveOrigin(h.origin)
+        message = nil
+    }
+
+    private func change(_ edit: ([Double]) -> [Double]) {
+        guard !path.isEmpty, let q = PathData.sanitized(edit(path)), q != path else { return }
+        remember()
+        path = q
+        message = nil
+    }
+
+    private func retime(_ sec: (from: Int, to: Int), faster: Bool) {
+        guard let r = PathEdit.retimed(path, from: sec.from, to: sec.to, faster: faster), let q = PathData.sanitized(r.path) else { return }
+        remember()
+        let d = r.to - sec.to
+        path = q
+        handles = handles.map { $0 >= sec.to ? $0 + d : $0 }   // うしろの点の番号も、増えた・減ったぶんずらす
+        message = nil
+    }
+
+    private func moveOrigin(_ p: CGPoint) {
+        origin = p
+        engine.source = Point(x: Double(p.x), y: Double(p.y))
+    }
+
+    private func screenPoint(_ i: Int) -> CGPoint { CGPoint(x: origin.x + path[2 * i], y: origin.y + path[2 * i + 1]) }
+
+    /// 直す・発射台を動かすときの、指の動き(p は論理px)
+    private func dragEdit(_ p: CGPoint) {
+        guard !path.isEmpty else { return }
+        if grabbed == nil {
+            if tool == .bend {
+                // いちばん近い点をつかむ
+                guard let k = handles.indices.min(by: { dist(screenPoint(handles[$0]), p) < dist(screenPoint(handles[$1]), p) }) else { return }
+                picked = k
+            }
+            remember()
+            grabbed = (path, origin, p)
+        }
+        guard let g = grabbed else { return }
+        let dx = Double(p.x - g.at.x), dy = Double(p.y - g.at.y)
+        if tool == .bend {
+            guard handles.indices.contains(picked) else { return }
+            let reach = handles.count > 1 ? max(1, (g.path.count / 2 - 1) / (handles.count - 1)) : 1
+            path = PathData.sanitized(PathEdit.bend(g.path, at: handles[picked], dx: dx, dy: dy, reach: reach)) ?? path
+        } else {
+            let to = CGPoint(x: min(fieldW, max(0, g.origin.x + CGFloat(dx))), y: min(fieldH, max(0, g.origin.y + CGFloat(dy))))
+            path = PathData.sanitized(PathEdit.shift(g.path, dx: Double(to.x - g.origin.x), dy: Double(to.y - g.origin.y))) ?? path
+            moveOrigin(to)
+        }
+    }
+
+    private func endEdit() {
+        // 点を選んだだけ(動かしていない)なら、控えは要らない
+        if let g = grabbed, g.path == path, g.origin == origin { _ = history.popLast() }
+        grabbed = nil
+        flipped = false
+    }
+
+    private func dist(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
 
     // MARK: 描く場所(実際の画面と同じ比率。幅 360 を枠いっぱいに使う)
 
@@ -87,16 +210,26 @@ struct PatternMakerView: View {
                         ctx.fill(GameBossShape().path(in: CGRect(x: o.x - 14 * s * 1.6, y: o.y - 14 * s * 1.6, width: 28 * s * 1.6, height: 28 * s * 1.6)),
                                  with: .color(GameStyle.pinkColor.opacity(0.85)), style: FillStyle(eoFill: true))
                     }
+                    // つかめる点(選んでいる点は大きく)
+                    if tool == .bend && !path.isEmpty {
+                        for (k, i) in handles.enumerated() where 2 * i + 1 < path.count {
+                            let q = screenPoint(i), r: CGFloat = k == picked ? 10 : 7
+                            let dot = Path(ellipseIn: CGRect(x: q.x * s - r, y: q.y * s - r, width: r * 2, height: r * 2))
+                            ctx.fill(dot, with: .color(k == picked ? GameStyle.yellow : GameStyle.cyanColor))
+                            ctx.stroke(dot, with: .color(.white), lineWidth: 2)
+                        }
+                    }
                 }
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { v in
                     let p = CGPoint(x: min(fieldW, max(0, v.location.x / s)), y: min(fieldH, max(0, v.location.y / s)))
-                    if !drawing { drawing = true; raw = []; path = []; origin = p }
+                    if tool != .draw { dragEdit(p); return }
+                    if !drawing { if !path.isEmpty { remember() }; drawing = true; raw = []; path = []; origin = p }
                     raw.append((Date.timeIntervalSinceReferenceDate, p))
                 }
-                .onEnded { _ in finishDrawing() })
+                .onEnded { _ in if tool == .draw { finishDrawing() } else { endEdit() } })
         }
         .aspectRatio(fieldW / fieldH, contentMode: .fit)
         .background(GameStyle.night, in: PixelRect(cornerRadius: 14))
@@ -127,6 +260,7 @@ struct PatternMakerView: View {
             out.append(Double(a.p.y + (b.p.y - a.p.y) * u) - Double(first.p.y))
         }
         path = PathData.sanitized(out) ?? []
+        handles = PathEdit.handles(count: path.count / 2); picked = 0
         flipped = false
         origin = first.p
         engine.source = Point(x: Double(first.p.x), y: Double(first.p.y))
@@ -188,6 +322,7 @@ struct PatternMakerView: View {
     /// 描いた軌道を左右反転する(横の動きの向きを逆にし、発射位置も画面の左右で入れ替える)
     private func flip() {
         guard !path.isEmpty else { return }
+        remember()
         let mirrored = path.enumerated().map { i, v in i % 2 == 0 && v != 0 ? -v : v }
         path = PathData.sanitized(mirrored) ?? path
         origin.x = CGFloat(DanmakuConfig.width) - origin.x
@@ -198,6 +333,7 @@ struct PatternMakerView: View {
 
     private func clear() {
         raw = []; path = []; drawing = false; editingID = nil; name = ""; message = nil; flipped = false
+        history = []; handles = []; picked = 0; tool = .draw
     }
 
     private func save() {
@@ -238,6 +374,8 @@ struct PatternMakerView: View {
         origin = CGPoint(x: 180, y: 60)
         engine.source = Point(x: 180, y: 60)
         message = nil; flipped = false
+        // 前に作った弾幕は、描き直さずに直せる
+        history = []; handles = PathEdit.handles(count: path.count / 2); picked = 0; tool = .bend
     }
 }
 

@@ -147,4 +147,30 @@ final class Release170Tests: XCTestCase {
         XCTAssertFalse(Ownership(owned: [.imageMotion]).hasImageMotion, "じぶんの画像を持っていないと使えない")
         XCTAssertNil(Product(id: Product.idPrefix + "pattern.needleRing"), "パック5は、1つずつは売らない")
     }
+
+    /// 「被弾すると弾幕の軌道が変わる」という報告(2026-12-17)の確かめ: ボスが撃っている間に被弾しても、しなくても、
+    /// 残っている弾の数・位置・向きは、全部のパターンで同じ
+    func testBeingHitDoesNotChangeTrajectories() {
+        var hitsSeen = 0
+        for p in DanmakuCore.Pattern.allCases where p.dragonMove == nil && p != .custom {
+            var ems = [Emitter(t: p, i: 0.5, c: 10, v: 2.2, r: 20), Emitter(t: .aim, i: 0.7, c: 5, v: 3, r: 30)]
+            ems[0].fo = p == .orbit ? 1 : nil
+            var st = Stage(name: "h", mode: .damage, durationSec: 30, bossMove: 2, emitters: ems, lifeMode: .lives, lifeCount: 5)
+            if let c = p.bossCharacter { st.bossLook = c.rawValue }
+            st.kb = true
+            st = st.sanitized()
+            var a = Simulation(stage: st), b = Simulation(stage: st)
+            b.invincible = true
+            while a.outcome == .playing && a.t < 14 {
+                a.step(.zero); b.step(.zero)
+                guard a.outcome == .playing else { break }
+                // 光線・爆風は当たると「もう当たらない」印が付くだけなので、位置と向きを比べる
+                let same = a.bullets.count == b.bullets.count && zip(a.bullets, b.bullets).allSatisfy { $0.x == $1.x && $0.y == $1.y && $0.vx == $1.vx && $0.vy == $1.vy }
+                XCTAssertTrue(same, "\(p.rawValue) t=\(a.t)")
+                if !same { break }
+            }
+            hitsSeen += a.lifeMax - a.lifeLeft
+        }
+        XCTAssertGreaterThan(hitsSeen, 100)
+    }
 }

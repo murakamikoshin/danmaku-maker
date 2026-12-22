@@ -88,15 +88,46 @@ extension Emitter {
 
     /// 「初期値に戻す」: パターン・位置・タイミング・段階・撃つ場所は残して、弾の設定(間隔・数・速さ・角度・向き・色・形・狙い方・反転・高さ)を初期値に戻す
     mutating func resetSettings() {
+        let old = self
+        defer { keepLocked(old, samePattern: true) }
         let d = Emitter.make(t, end: e)
         i = d.i; c = d.c; v = d.v; r = d.r
         a = 0; k = 0; sh = nil; aim = nil; mir = nil; yr = nil
         sz = nil; om = nil; jr = nil; bc = nil; bf = nil; rv = nil
         bk = nil; cv = nil; ow = nil; fo = nil
+        ub = nil; bw = nil; fx = nil
+    }
+
+    // MARK: 編集のロック(1.7.0)
+    static let lockAll = "all"
+    var isLocked: Bool { lk?.contains(Emitter.lockAll) == true }
+    func isLocked(_ key: String) -> Bool { lk?.contains(key) == true }
+    mutating func toggleLock(_ key: String) {
+        var l = lk ?? []
+        if let i = l.firstIndex(of: key) { l.remove(at: i) } else { l.append(key) }
+        lk = l.isEmpty ? nil : l
+    }
+    /// ロックした項目は、パターンを変えても・初期値に戻しても、そのまま残す(新しいパターンで使わない項目は除く)
+    private mutating func keepLocked(_ old: Emitter, samePattern: Bool) {
+        if old.isLocked("i") { i = old.i }
+        if old.isLocked("c") { c = old.c }
+        if old.isLocked("v") { v = old.v }
+        if old.isLocked("a"), canRotate { a = old.a }
+        if old.isLocked("k") { k = old.k }
+        if old.isLocked("sh") { sh = old.sh }
+        if old.isLocked("sz"), t.dragonMove == nil { sz = old.sz }
+        if old.isLocked("fx") { fx = old.fx }
+        if samePattern {
+            if old.isLocked("aim") { aim = old.aim }
+            if old.isLocked("r") { r = old.r }
+            if old.isLocked("beam") { bc = old.bc; bf = old.bf; bw = old.bw }
+        }
     }
 
     /// パターンを変えたとき、位置・タイミング・色は残して、弾の設定だけ初期値に戻す
     mutating func changePattern(to p: Pattern) {
+        let old = self
+        defer { keepLocked(old, samePattern: false) }
         let d = Emitter.make(p, end: e)
         t = p; i = d.i; c = d.c; v = d.v; r = d.r
         if p != .custom { path = nil }
@@ -111,6 +142,11 @@ extension Emitter {
         if !Emitter.curvePatterns.contains(p) { cv = nil }
         if !Emitter.ringPatterns.contains(p) { ow = nil }
         if p != .orbit { fo = nil }
+        // 1.7.0: 上ではね返る・光線の太さ・弾に乗せるは、効くパターンでだけ残す
+        if !Emitter.bouncePatterns.contains(p) { bb = nil; ub = nil }
+        if !Emitter.beamPatterns.contains(p) { bw = nil }
+        if !Emitter.canRide(p) { cr = nil }
+        if p.dragonMove != nil { fx = nil }
         if mv == nil || mv == EmitterMove.chase.rawValue { mr = nil; ma = nil }
         // 狙い方が効かないパターンでは外す(雨のように、ランダムだけ効くものは固定を外す)
         switch aimSupport {
@@ -144,8 +180,8 @@ struct DraftWave: Codable, Equatable, Identifiable {
     /// ボスの体に触れるとダメージ(ボスの場面だけ。nil・false は当たらない)
     var bodyHit: Bool?
     /// ボスの位置(動きの中心。画面に対する割合。nil は標準)
-    var bossX: Double?
-    var bossY: Double?
+    var bossX: Double? { didSet { EditorPhaseHomes.followX(&hx, hy, old: oldValue, new: bossX, baseY: bossY) } }
+    var bossY: Double? { didSet { EditorPhaseHomes.followY(hx, &hy, old: oldValue, new: bossY, baseX: bossX) } }
     /// 覚醒する段階(2〜段階の数)。nil は覚醒しない
     var awaken: Int?
     /// ボスの段階の数(4・5。nil は3段階)と、段階ごとの名前・必殺技(見た目だけ)
@@ -167,6 +203,12 @@ struct DraftWave: Codable, Equatable, Identifiable {
     var talk: [TalkLine]?
     /// やられる直前のせりふ(1.6.0。ボスの場面だけ)
     var dtalk: [TalkLine]?
+    /// 段階ごとのボスの位置(1.7.0。段階1は bossX / bossY)。nil は全部同じ位置
+    var hx: [Double]?
+    var hy: [Double]?
+    /// ボス・雑魚の、絵だけの動き(1.7.0。EnemyMotion の番号。nil は動かない)
+    var bmo: Int?
+    var mmo: Int?
     var emitters: [Emitter]
 
     init(kind: WaveKind) {
@@ -178,7 +220,7 @@ struct DraftWave: Codable, Equatable, Identifiable {
 
     var wave: Wave {
         var w = Wave(kind: kind, durationSec: duration, bossHp: kind == .boss ? bossHp : nil, bossMove: kind == .boss ? bossMove : nil,
-             emitters: kind == .boss ? Emitter.withoutHiddenStart(emitters) : emitters, warning: kind == .boss && warning ? true : nil, defeat: kind == .boss ? defeat : nil,
+             emitters: kind == .boss ? Emitter.withoutLocks(Emitter.withoutHiddenStart(emitters)) : Emitter.withoutLocks(emitters), warning: kind == .boss && warning ? true : nil, defeat: kind == .boss ? defeat : nil,
              bossSize: bossSize, mooks: mooks, bossLook: bossLook, mookLook: mookLook, awaken: kind == .boss ? awaken : nil,
              bossX: kind == .boss ? bossX : nil, bossY: kind == .boss ? bossY : nil)
         w.mooksBreakable = mooksBreakable == true ? true : nil
@@ -195,6 +237,9 @@ struct DraftWave: Codable, Equatable, Identifiable {
         w.kb = kind == .boss && kb == true ? true : nil
         w.talk = kind == .boss ? talk : nil
         w.dtalk = kind == .boss ? dtalk : nil
+        if kind == .boss, let h = EditorPhaseHomes.fixed(hx, hy, baseX: bossX, baseY: bossY, count: phases ?? 3) { w.hx = h.x; w.hy = h.y }
+        w.bmo = kind == .boss ? bmo : nil
+        w.mmo = mooks != nil ? mmo : nil
         return w
     }
 
@@ -250,6 +295,7 @@ struct Draft: Codable, Equatable {
     var customBoss = false
     var customBullet = false
     var customShip = false
+    var customMook = false
     var emitters: [Emitter] = [Emitter.make(.swirl, end: 20)]
     /// 連戦の場面(モードが連戦のとき)
     var waves: [DraftWave] = [DraftWave(kind: .survive), DraftWave(kind: .boss)]
@@ -274,8 +320,8 @@ struct Draft: Codable, Equatable {
     /// 雑魚を全部倒したらクリア(耐久だけ)
     var mooksClear = false
     /// ボスの位置(動きの中心。画面に対する割合。nil は標準)
-    var bossX: Double?
-    var bossY: Double?
+    var bossX: Double? { didSet { EditorPhaseHomes.followX(&hx, hy, old: oldValue, new: bossX, baseY: bossY) } }
+    var bossY: Double? { didSet { EditorPhaseHomes.followY(hx, &hy, old: oldValue, new: bossY, baseX: bossX) } }
     /// 覚醒する段階(2〜段階の数)。nil は覚醒しない
     var awaken: Int?
     /// ボスの段階の数(4・5。nil は3段階)と、段階ごとの名前・必殺技(ボス戦・ダメージ勝負。見た目だけ)
@@ -295,12 +341,18 @@ struct Draft: Codable, Equatable {
     var talk: [TalkLine]?
     /// やられる直前のせりふ(1.6.0。ボス戦だけ)
     var dtalk: [TalkLine]?
+    /// 段階ごとのボスの位置(1.7.0。段階1は bossX / bossY)。nil は全部同じ位置
+    var hx: [Double]?
+    var hy: [Double]?
+    /// ボス・雑魚の、絵だけの動き(1.7.0。EnemyMotion の番号。nil は動かない)
+    var bmo: Int?
+    var mmo: Int?
 
     init() {}
 
     /// 前のバージョンで保存した下書き(耐久の項目がない)も読めるようにする
     init(from decoder: Decoder) throws {
-        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk, dtalk }
+        enum K: String, CodingKey { case name, authorName, mode, duration, bossHp, bossMove, lifeMode, lifeCount, bgm, emitters, themeBullets, themeBackground, themeShip, hideMarkers, customBoss, customBullet, customShip, customMook, waves, bossWarning, bossDefeat, shot, rewardFx, bossSize, bossLook, mooks, mookLook, awaken, previewStart, noPreview, bossX, bossY, mooksBreakable, mookHits, mooksClear, shipSkin, bodyHit, phases, phaseInfo, forms, noCutIn, pm, pd, kb, talk, dtalk, hx, hy, bmo, mmo }
         let c = try decoder.container(keyedBy: K.self)
         name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
         authorName = try c.decodeIfPresent(String.self, forKey: .authorName) ?? ""
@@ -321,6 +373,7 @@ struct Draft: Codable, Equatable {
         customBoss = try c.decodeIfPresent(Bool.self, forKey: .customBoss) ?? false
         customBullet = try c.decodeIfPresent(Bool.self, forKey: .customBullet) ?? false
         customShip = try c.decodeIfPresent(Bool.self, forKey: .customShip) ?? false
+        customMook = try c.decodeIfPresent(Bool.self, forKey: .customMook) ?? false
         waves = try c.decodeIfPresent([DraftWave].self, forKey: .waves) ?? [DraftWave(kind: .survive), DraftWave(kind: .boss)]
         bossWarning = try c.decodeIfPresent(Bool.self, forKey: .bossWarning) ?? false
         bodyHit = try c.decodeIfPresent(Bool.self, forKey: .bodyHit) ?? false
@@ -347,6 +400,10 @@ struct Draft: Codable, Equatable {
         kb = try? c.decodeIfPresent(Bool.self, forKey: .kb)
         talk = try? c.decodeIfPresent([TalkLine].self, forKey: .talk)
         dtalk = try? c.decodeIfPresent([TalkLine].self, forKey: .dtalk)
+        hx = try? c.decodeIfPresent([Double].self, forKey: .hx)
+        hy = try? c.decodeIfPresent([Double].self, forKey: .hy)
+        bmo = try? c.decodeIfPresent(Int.self, forKey: .bmo)
+        mmo = try? c.decodeIfPresent(Int.self, forKey: .mmo)
     }
 
     /// ボスの段階の数を変える。覚醒の段階と、発射台の撃つ段階も、新しい数に収める(段階を減らしたとき、気づかないうちに覚醒が消えないように)
@@ -363,7 +420,7 @@ struct Draft: Codable, Equatable {
         var st = Stage(name: name.trimmingCharacters(in: .whitespaces).isEmpty ? L("mystage.unnamed") : name, mode: mode, durationSec: isSeq ? 0 : duration,
               bossHp: mode == .boss ? bossHp : nil,
               bossMove: (mode == .boss || mode == .damage) ? bossMove : nil,
-              emitters: isSeq ? [] : (mode == .survive ? emitters : Emitter.withoutHiddenStart(emitters)),
+              emitters: isSeq ? [] : Emitter.withoutLocks(mode == .survive ? emitters : Emitter.withoutHiddenStart(emitters)),
               lifeMode: lifeMode, lifeCount: lifeCount, bgm: bgm,
               themeBullets: themeBullets, themeBackground: themeBackground, themeShip: themeShip,
               hideMarkers: hideMarkers ? true : nil,
@@ -388,11 +445,16 @@ struct Draft: Codable, Equatable {
         st.kb = ((mode == .boss || mode == .damage) && kb == true) ? true : nil
         st.talk = (mode == .boss || mode == .damage) ? talk : nil
         st.dtalk = mode == .boss ? dtalk : nil
+        if mode == .boss || mode == .damage {
+            if let h = EditorPhaseHomes.fixed(hx, hy, baseX: bossX, baseY: bossY, count: phases ?? 3) { st.hx = h.x; st.hy = h.y }
+            st.bmo = bmo
+        }
+        st.mmo = (!isSeq && mooks != nil) ? mmo : nil
         return st.sanitized()
     }
 
     /// このステージで使う、じぶんの画像の設定(この端末で遊ぶときだけ)
-    var customImages: CustomImageChoice { CustomImageChoice(boss: customBoss, bullet: customBullet, ship: customShip) }
+    var customImages: CustomImageChoice { CustomImageChoice(boss: customBoss, bullet: customBullet, ship: customShip, mook: customMook) }
 }
 
 /// じぶんの画像を、どこに使うか
@@ -400,6 +462,7 @@ struct CustomImageChoice: Equatable {
     var boss = false
     var bullet = false
     var ship = false
+    var mook = false
     static let none = CustomImageChoice()
 }
 
@@ -530,6 +593,7 @@ final class EditorModel: ObservableObject {
     func removeEmitter(_ index: Int, fromWave id: UUID) {
         guard let i = draft.waves.firstIndex(where: { $0.id == id }), draft.waves[i].emitters.count > 1, draft.waves[i].emitters.indices.contains(index) else { return }
         draft.waves[i].emitters.remove(at: index)
+        draft.waves[i].emitters = Emitter.ridersAfterRemoving(draft.waves[i].emitters, removed: index)
     }
 
     func addEmitter() {
@@ -540,6 +604,7 @@ final class EditorModel: ObservableObject {
     func removeEmitter(at index: Int) {
         guard draft.emitters.count > 1, draft.emitters.indices.contains(index) else { return }
         draft.emitters.remove(at: index)
+        draft.emitters = Emitter.ridersAfterRemoving(draft.emitters, removed: index)
     }
 
     /// 投稿には、ステージ名と作者名が必要
@@ -576,6 +641,11 @@ extension Emitter {
     static func withoutHiddenStart(_ list: [Emitter]) -> [Emitter] {
         list.map { var m = $0; m.s = 0; return m }
     }
+
+    /// 編集のロック(1.7.0)は作る人の手元だけのもの。遊ぶ・投稿するステージには入れない
+    static func withoutLocks(_ list: [Emitter]) -> [Emitter] {
+        list.map { var m = $0; m.lk = nil; return m }
+    }
 }
 
 
@@ -589,13 +659,41 @@ extension Emitter {
     /// 貼り付け先に合わせる。生き残りは段階・撃つ場所を使わない。時間は貼り付け先の長さに収める
     func fitted(boss: Bool, end: Double) -> Emitter {
         var m = self
-        if !boss { m.ph = 0; m.p = 0 }
+        if !boss { m.ph = 0; m.p = 0; m.bs = nil }
+        m.cr = nil   // 乗せている発射台の番号は、貼り付け先では別のものを指すので外す
+        m.lk = nil
         m.s = min(m.s, max(0, end - 0.5))
         m.e = min(max(m.e, m.s + 0.5), max(end, m.s + 0.5))
         return m
     }
 }
 
+
+/// 段階ごとのボスの位置(1.7.0)の編集の決まり: 段階1は、いつもボスの位置の欄の値。足りない段階は、段階1と同じ
+enum EditorPhaseHomes {
+    static let stdX = 0.5, stdY = 0.2
+
+    /// ボスの位置(段階1)を動かしたとき、別の位置にしていない段階も一緒に動かす
+    static func followX(_ xs: inout [Double]?, _ ys: [Double]?, old: Double?, new: Double?, baseY: Double?) {
+        guard var x = xs, let ys, x.count == ys.count else { return }
+        for i in x.indices where abs(x[i] - (old ?? stdX)) < 0.001 && abs(ys[i] - (baseY ?? stdY)) < 0.001 { x[i] = new ?? stdX }
+        xs = x
+    }
+    static func followY(_ xs: [Double]?, _ ys: inout [Double]?, old: Double?, new: Double?, baseX: Double?) {
+        guard let xs, var y = ys, xs.count == y.count else { return }
+        for i in y.indices where abs(y[i] - (old ?? stdY)) < 0.001 && abs(xs[i] - (baseX ?? stdX)) < 0.001 { y[i] = new ?? stdY }
+        ys = y
+    }
+
+    static func fixed(_ xs: [Double]?, _ ys: [Double]?, baseX: Double?, baseY: Double?, count: Int) -> (x: [Double], y: [Double])? {
+        guard let xs, let ys, xs.count == ys.count, xs.count > 1, count > 1 else { return nil }
+        let bx = baseX ?? stdX, by = baseY ?? stdY
+        var x = [bx], y = [by]
+        for i in 1..<count { x.append(i < xs.count ? xs[i] : bx); y.append(i < ys.count ? ys[i] : by) }
+        if zip(x, y).allSatisfy({ abs($0 - bx) < 0.001 && abs($1 - by) < 0.001 }) { return nil }
+        return (x, y)
+    }
+}
 
 /// 段階ごとの動き(1.5.1)の編集の決まり: 段階1は、いつもボスの動きの欄の値にそろえる(あとで動きの欄を変えても、ずれない)
 enum EditorPhaseMoves {

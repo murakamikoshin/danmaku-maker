@@ -441,13 +441,14 @@ public struct Loadout: Equatable, Codable, Sendable {
     public var customBoss = false
     public var customBullet = false
     public var customShip = false
+    public var customMook = false
     /// 招待のごほうびなどで手に入れた、ドット絵の自機(art/rewards の ID)。見た目だけで、当たり判定は変わらない
     public var shipSkin: String?
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case bullets, background, ship, shot, customBoss, customBullet, customShip, shipSkin
+        case bullets, background, ship, shot, customBoss, customBullet, customShip, customMook, shipSkin
     }
 
     /// 古い保存データ(自分の画像の項目がない)も読めるようにする
@@ -460,6 +461,7 @@ public struct Loadout: Equatable, Codable, Sendable {
         customBoss = try c.decodeIfPresent(Bool.self, forKey: .customBoss) ?? false
         customBullet = try c.decodeIfPresent(Bool.self, forKey: .customBullet) ?? false
         customShip = try c.decodeIfPresent(Bool.self, forKey: .customShip) ?? false
+        customMook = try c.decodeIfPresent(Bool.self, forKey: .customMook) ?? false
         shipSkin = try c.decodeIfPresent(String.self, forKey: .shipSkin)
     }
 
@@ -484,7 +486,7 @@ public struct Loadout: Equatable, Codable, Sendable {
         var l = self
         for p in ThemePart.allCases where !own.has(p, of: theme(for: p)) { l.set(.classic, for: p) }
         if !own.has(shot) { l.shot = .standard }
-        if !own.hasCustomImages { l.customBoss = false; l.customBullet = false; l.customShip = false }
+        if !own.hasCustomImages { l.customBoss = false; l.customBullet = false; l.customShip = false; l.customMook = false }
         return l
     }
 }

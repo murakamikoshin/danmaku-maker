@@ -502,6 +502,7 @@ struct PatternTiles: View {
         if DanmakuCore.Pattern.pack2.contains(p) { return "patterns2" }
         if DanmakuCore.Pattern.pack3.contains(p) { return "patterns3" }
         if DanmakuCore.Pattern.pack4.contains(p) { return "patterns4" }
+        if DanmakuCore.Pattern.pack5.contains(p) { return "patterns5" }
         if p == .custom { return "maker" }
         if let b = p.bossCharacter { return "boss.\(b.productKey)" }
         return "patterns"
@@ -529,6 +530,8 @@ struct PatternTiles: View {
             grid(DanmakuCore.Pattern.pack3)
             Text("editor.pattern.pack4section").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
             grid(DanmakuCore.Pattern.pack4)
+            Text("editor.pattern.pack5section").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).padding(.top, 4)
+            grid(DanmakuCore.Pattern.pack5)
             customSection
         }
     }
@@ -537,7 +540,7 @@ struct PatternTiles: View {
     /// (古いステージで旧渦巻きを選んでいるときだけ、そのまま見えるように残す)
     private var freePatterns: [DanmakuCore.Pattern] {
         var list: [DanmakuCore.Pattern] = []
-        for p in DanmakuCore.Pattern.allCases where !p.isAd && !p.isPack2 && !p.isPack3 && !p.isPack4 && p != .custom && p != .swirl && p.bossCharacter == nil {
+        for p in DanmakuCore.Pattern.allCases where !p.isAd && !p.isPack2 && !p.isPack3 && !p.isPack4 && !p.isPack5 && p != .custom && p != .swirl && p.bossCharacter == nil {
             if p == .spiral {
                 list.append(.swirl)
                 if selection == .spiral { list.append(.spiral) }
