@@ -1,0 +1,22 @@
+# 買い切り商品の登録(App Store Connect API)。ci/asc_iaps_request.json を変えてプッシュすると動く(tools/asc_api_iaps.mjs)
+name: ASC IAPs
+on:
+  push:
+    paths: [ci/asc_iaps_request.json]
+jobs:
+  iaps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Register products
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          echo "$KEY" | base64 --decode > "$RUNNER_TEMP/key.p8"
+          export ASC_KEY_PATH="$RUNNER_TEMP/key.p8"
+          node tools/asc_api_iaps.mjs ci/asc_iaps_request.json

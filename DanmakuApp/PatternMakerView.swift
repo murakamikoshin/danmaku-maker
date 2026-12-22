@@ -42,6 +42,16 @@ struct PatternMakerView: View {
 
     var body: some View {
         screenContent.hidesBannerWhileShown()
+            #if DEBUG
+            .onAppear {
+                // 画面確認用: 線を1本入れて、直すところを開く
+                if ProcessInfo.processInfo.arguments.contains("-maker-demo"), path.isEmpty {
+                    path = (0..<40).flatMap { [Double($0) * 5 - 100, 60 * sin(Double($0) / 6) + Double($0) * 3] }
+                    handles = PathEdit.handles(count: 40); picked = 3; tool = .bend
+                    path = PathEdit.shift(path, dx: 0, dy: -20)
+                }
+            }
+            #endif
             .gameDialog("maker.delete.confirm", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 guard let item = deleting else { return [.cancel()] }
                 return [GameDialogAction(title: "editor.delete", role: .destructive) { library.delete(id: item.id) }, .cancel()]

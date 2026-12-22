@@ -65,6 +65,11 @@ final class CosmeticsStore: ObservableObject {
         // 画面確認用: 起動引数 -unlock-all で全部持っている状態にする（製品ビルドには入らない）
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-unlock-all") { ownership = Ownership(owned: Set(Product.all), posts: 99) }
+        // -own customimages,… で、その商品だけ持っている状態にする(審査用の画像で、値段のボタンを写すため)
+        if let i = args.firstIndex(of: "-own"), args.indices.contains(i + 1) {
+            let ids = Set(args[i + 1].split(separator: ",").map { Product.idPrefix + $0 })
+            ownership = Ownership(owned: Set(Product.all.filter { ids.contains($0.id) }))
+        }
         func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { args.indices.contains($0 + 1) ? args[$0 + 1] : nil } }
         if let v = value("-equip-shot").flatMap(ShotType.init(rawValue:)) { loadout.shot = v }
         if let t = value("-equip-theme").flatMap(Theme.init(rawValue:)) { for p in ThemePart.allCases { loadout.set(t, for: p) } }
@@ -167,7 +172,7 @@ final class CosmeticsStore: ObservableObject {
 
     func updateOwnership(productIDs: Set<String>) {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-unlock-all") { return }
+        if ProcessInfo.processInfo.arguments.contains("-unlock-all") || ProcessInfo.processInfo.arguments.contains("-own") { return }
         #endif
         var next = Ownership(productIDs: productIDs, posts: postedCount)
         next.adPatterns = ownership.adPatterns
@@ -272,7 +277,7 @@ final class CosmeticsStore: ObservableObject {
 
     func setPostedCount(_ n: Int) {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-unlock-all") { return }
+        if ProcessInfo.processInfo.arguments.contains("-unlock-all") || ProcessInfo.processInfo.arguments.contains("-own") { return }
         #endif
         guard n > postedCount else { return }
         // 新しく条件に届いた見た目は、その場で「ごほうびが届きました」に出す(1.5.6。それまでは何も出ず、気づけなかった)

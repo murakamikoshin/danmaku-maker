@@ -511,6 +511,14 @@ struct HomeView: View {
                 saved.update(e)
                 editingEntry = e
             }
+            // 画面確認用(1.7.0): 新しい機能を使ったステージで遊ぶ(-demo170 <番号>)・編集する(-demo170-edit <番号>)
+            for (flag, edit) in [("-demo170", false), ("-demo170-edit", true)] {
+                if let i = args.firstIndex(of: flag), args.indices.contains(i + 1), let n = Int(args[i + 1]), playingMine == nil, editingEntry == nil, var e = saved.create() {
+                    e.draft = Demo170.draft(n)
+                    saved.update(e)
+                    if edit { editingEntry = e } else { playingMine = e }
+                }
+            }
             // 画面確認用: 保存した最初のステージで遊ぶ
             if args.contains("-play-first-mine"), playingMine == nil, let first = saved.stages.first { playingMine = first }
             if args.contains("-open-store"), !showStoreDebug { showStoreDebug = true }

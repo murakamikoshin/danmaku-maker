@@ -1705,3 +1705,46 @@ describe("1.6.3: 発射台を増やす", () => {
     expect(sixteen.ok && sixteen.stage.needs).not.toBe(15);
   });
 });
+
+describe("1.7.0: 撃ち始め・上の端の反射・光線の太さ・弾に乗る発射台・弾の演出・段階ごとの位置・パック5", () => {
+  const boss = (o: object = {}) => good({ mode: "boss", durationSec: 60, bossHp: 400, bossMove: 1, ...o });
+  it("撃ち始めはボスだけ。needs 16", () => {
+    const r = validatePublish(boss({ emitters: [em({ bs: 2.5 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.bs, r.stage.needs]).toEqual([2.5, 16]);
+    expect(validatePublish(good({ emitters: [em({ bs: 2.5 })] }))).toEqual({ ok: false, error: "emitter-range" });
+    for (const bs of [0.3, 60.5, -1]) expect(validatePublish(boss({ emitters: [em({ bs })] })).ok).toBe(false);
+  });
+  it("光線の太さは、光線のパターンだけ", () => {
+    const r = validatePublish(good({ emitters: [em({ t: "chargeBeam", bw: 200 }), em({ t: "wideBeam" })] }));
+    expect(r.ok && [r.stage.emitters[0]!.bw, r.stage.needs]).toEqual([200, 16]);
+    for (const bad of [{ bw: 200 }, { t: "chargeBeam", bw: 20 }, { t: "chargeBeam", bw: 405 }]) expect(validatePublish(good({ emitters: [em(bad)] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("弾に乗せられるのは、ほかの発射台の、飛んでいく弾だけ(1段まで)", () => {
+    const r = validatePublish(good({ emitters: [em(), em({ cr: 1 })] }));
+    expect(r.ok && [r.stage.emitters[1]!.cr, r.stage.needs]).toEqual([1, 16]);
+    for (const list of [[em({ cr: 1 })], [em({ t: "chargeBeam" }), em({ cr: 1 })], [em(), em({ cr: 1 }), em({ cr: 2 })]])
+      expect(validatePublish(good({ emitters: list }))).toEqual({ ok: false, error: "emitter-carrier" });
+    expect(validatePublish(good({ emitters: [em(), em({ cr: 3 })] }))).toEqual({ ok: false, error: "emitter-range" });
+    expect(validatePublish(good({ emitters: [em(), em({ cr: 1, mv: 1 })] }))).toEqual({ ok: false, error: "emitter-range" });
+  });
+  it("弾の演出・絵だけの動きは見た目だけなので、needs を上げない。尾は短め・長めのどちらか", () => {
+    const r = validatePublish(good({ emitters: [em({ fx: 57 })] }));
+    expect(r.ok && [r.stage.emitters[0]!.fx, r.stage.needs === 16]).toEqual([57, false]);
+    for (const fx of [6, 64, 0]) expect(validatePublish(good({ emitters: [em({ fx })] })).ok).toBe(false);
+    const b = validatePublish(boss({ bmo: 1 }));
+    expect(b.ok && [b.stage.bmo, b.stage.needs === 16]).toEqual([1, false]);
+    expect(validatePublish(boss({ bmo: 7 })).ok).toBe(false);
+  });
+  it("段階ごとのボスの位置は、段階の数と同じ長さ。全部同じなら入れない", () => {
+    const r = validatePublish(boss({ hx: [0.5, 0.3, 0.7], hy: [0.2, 0.2, 0.25] }));
+    expect(r.ok && [r.stage.hx, r.stage.hy, r.stage.needs]).toEqual([[0.5, 0.3, 0.7], [0.2, 0.2, 0.25], 16]);
+    const same = validatePublish(boss({ hx: [0.5, 0.5, 0.5], hy: [0.2, 0.2, 0.2] }));
+    expect(same.ok && same.stage.hx).toBe(undefined);
+    expect(validatePublish(boss({ hx: [0.5, 0.3], hy: [0.2, 0.2] })).ok).toBe(false);
+    expect(validatePublish(boss({ hx: [0.5, 0.9, 0.5], hy: [0.2, 0.2, 0.2] })).ok).toBe(false);
+  });
+  it("自分用のロック(lk)は、付いていても公開の内容には入らない", () => {
+    const r = validatePublish(good({ emitters: [em({ lk: ["all"] })] }));
+    expect(r.ok && "lk" in r.stage.emitters[0]!).toBe(false);
+  });
+});

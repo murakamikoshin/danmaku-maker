@@ -174,3 +174,14 @@ final class Release170Tests: XCTestCase {
         XCTAssertGreaterThan(hitsSeen, 100)
     }
 }
+
+/// 光線のパターンの表は、アプリとサーバーの2か所にある。どちらかだけに足すと、投稿が拒否される
+final class ServerTableTests: XCTestCase {
+    func testBeamPatternsMatchTheServer() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let src = try String(contentsOf: root.appendingPathComponent("firebase/functions/src/validate.ts"), encoding: .utf8)
+        let line = try XCTUnwrap(src.split(separator: "\n").first { $0.contains("export const BEAM_PATTERNS") })
+        let server = Set(line.split(separator: "\"").enumerated().filter { $0.offset % 2 == 1 }.map { String($0.element) })
+        XCTAssertEqual(server, Set(Emitter.beamPatterns.map(\.rawValue)))
+    }
+}

@@ -805,6 +805,9 @@ private struct MakerCard: View {
             }
         }
         .fullScreenCover(isPresented: $showMaker) { PatternMakerView() }
+        #if DEBUG
+        .onAppear { if ProcessInfo.processInfo.arguments.contains("-maker-demo") { showMaker = true } }
+        #endif
     }
 }
 

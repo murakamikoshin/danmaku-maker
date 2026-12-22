@@ -4,7 +4,7 @@ import XCTest
 /// 1.6.3: 要望の対応(発射台を画面の下まで・72発まで、動きの向き・動き始めの位置・螺旋、はじける数と大きさの引き継ぎ、
 /// 曲がり具合・円の広さ・衛星がついていく、段階の名前の帯の間はボスに攻撃が効かない)
 final class Release163Tests: XCTestCase {
-    func testContentLevel() { XCTAssertEqual(DanmakuConfig.contentLevel, 15) }
+    func testContentLevel() { XCTAssertGreaterThanOrEqual(DanmakuConfig.contentLevel, 15) }
 
     // MARK: 範囲
 

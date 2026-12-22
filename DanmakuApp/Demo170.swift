@@ -1,0 +1,37 @@
+#if DEBUG
+import DanmakuCore
+
+/// 画面確認用(製品ビルドには入らない): 1.7.0 の新しい機能を使ったステージ
+enum Demo170 {
+    static func draft(_ n: Int) -> Draft {
+        var d = Draft()
+        d.name = "demo170-\(n)"; d.authorName = "demo"
+        func em(_ t: Pattern, _ x: Double, _ y: Double, _ i: Double, _ c: Int, _ v: Double, _ r: Double, _ k: Int, _ edit: (inout Emitter) -> Void = { _ in }) -> Emitter {
+            var m = Emitter(t: t, x: x, y: y, e: 60, i: i, c: c, v: v, r: r, k: k)
+            edit(&m)
+            return m
+        }
+        d.duration = 60
+        switch n {
+        case 0:   // 弾の演出
+            d.emitters = [
+                em(.ring, 0.2, 0.2, 1.2, 10, 1.6, 9, 1) { $0.fx = BulletFx([.longTail, .birth]).rawValue },
+                em(.ring, 0.5, 0.35, 1.4, 8, 1.4, 9, 2) { $0.fx = BulletFx.spin.rawValue; $0.sh = 3 },
+                em(.ring, 0.8, 0.2, 1.2, 10, 1.6, 9, 0) { $0.fx = BulletFx([.hue, .shortTail]).rawValue },
+                em(.ring, 0.5, 0.6, 1.6, 8, 1.2, 9, 3) { $0.fx = BulletFx.pulse.rawValue },
+            ]
+            d.mooks = 1; d.mmo = EnemyMotion.spin.rawValue
+        case 1:   // 発射台から発射台
+            d.emitters = [em(.ring, 0.5, 0.25, 2.6, 5, 0.9, 20, 1), em(.ring, 0.5, 0.25, 0.7, 6, 1.4, 12, 2) { $0.cr = 1 }]
+        case 2:   // パック5と、ボスの絵の動き・段階ごとの位置
+            d.mode = .boss; d.bossHp = 400; d.bossMove = 0; d.bmo = EnemyMotion.tilt.rawValue
+            d.hx = [0.5, 0.25, 0.75]; d.hy = [0.2, 0.2, 0.2]
+            d.emitters = [em(.wideBeam, 0.5, 0.2, 3, 1, 2, 60, 4), em(.needleRing, 0.5, 0.2, 1, 12, 2.6, 8, 1), em(.spinBeam, 0.5, 0.2, 4.2, 3, 2, 40, 2) { $0.bs = 2; $0.bw = 60 }]
+        default:   // 編集: ロック・弾に乗せる
+            d.emitters = [em(.ring, 0.5, 0.25, 1.6, 6, 1.2, 20, 1) { $0.lk = ["i", "c"]; $0.fx = BulletFx([.shortTail, .hue]).rawValue },
+                          em(.ring, 0.5, 0.25, 0.7, 6, 1.4, 12, 2) { $0.cr = 1 }]
+        }
+        return d
+    }
+}
+#endif

@@ -769,6 +769,13 @@ final class FixtureExportTests: XCTestCase {
             let w2 = Wave(kind: .survive, durationSec: 10, emitters: [Emitter(t: .aim, x: 0.4, y: 0.3, e: 10, i: 1.5, c: 3, v: 1.2, r: 60), Emitter(t: .ring, e: 10, i: 0.7, c: 5, v: 1.5, r: 9, k: 1, cr: 1)])
             stages.append(("seq-170", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 14, waves: [w1, w2, w1]).sanitized()))
         }
+        // 発射台から離れた場所で始まる軌道(1.7.0 の弾幕作成モード)
+        for (n, rv) in [nil, 1].enumerated() {
+            let away = PathEdit.shift(FixtureExportTests.samplePath, dx: 60, dy: -45)
+            var m = Emitter(t: .custom, x: 0.4, y: 0.35, e: 20, i: 1.3, c: 5, v: 2.4, r: 12, k: 2, a: 30, path: away)
+            m.rv = rv
+            stages.append(("survive-pathaway170-\(n)", Stage(name: "p", mode: .survive, durationSec: 20, emitters: [m], lifeMode: .hp, lifeCount: 15).sanitized()))
+        }
         stages.append(("survive-ceil-sweep170", Stage(name: "u", mode: .survive, durationSec: 20, emitters: [
             Emitter(t: .bounceRing, x: 0.3, y: 0.4, e: 20, i: 0.9, c: 12, v: 2.4, r: 7, ub: 1), Emitter(t: .giantOrb, x: 0.7, y: 0.3, e: 20, i: 1.4, c: 2, v: 2, r: 20, a: 170, bb: 1, ub: 1),
             Emitter(t: .swayFan, x: 0.5, y: 0.6, e: 20, i: 0.4, c: 4, v: 2, r: 30, a: 180, ub: 1), Emitter(t: .sweep, x: 0.5, y: 0.5, e: 20, i: 0.15, c: 5, v: 2.5, r: 60, a: -120, mir: 1),

@@ -721,7 +721,8 @@ public enum Emit {
             for j in 0..<n {
                 let a = Double(j) * 2 * Double.pi / Double(n) + Double(k) * m.r * deg + off
                 if out.count < DanmakuConfig.maxBullets {
-                    out.append(Bullet(x: cx, y: cy, vx: 0, vy: 0, color: m.k,
+                    // 軌道の始まりが発射台から離れていれば(1.7.0)、最初からそこに出す(発射台の上に一瞬出ないように)
+                    out.append(Bullet(x: cx + pts[0] * cos(a) - pts[1] * sin(a), y: cy + pts[0] * sin(a) + pts[1] * cos(a), vx: 0, vy: 0, color: m.k,
                                       follow: PathFollow(ref: ref, ox: cx, oy: cy, cosR: cos(a), sinR: sin(a), scale: m.v / 2)))
                 }
             }

@@ -616,7 +616,7 @@ function emitCore(m: Emitter, k: number, cx: number, cy: number, px: number, py:
       if (!pts) break;
       for (let j = 0; j < n; j++) {
         const a = (j * 2 * Math.PI) / n + k * m.r * deg + off;
-        if (out.length < MAX_BULLETS) out.push({ x: cx, y: cy, vx: 0, vy: 0, color: m.k, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 0, script: 0, age: 0, follow: { pts, ox: cx, oy: cy, cs: Math.cos(a), sn: Math.sin(a), scale: m.v / 2 } });
+        if (out.length < MAX_BULLETS) out.push({ x: cx + pts[0]! * Math.cos(a) - pts[1]! * Math.sin(a), y: cy + pts[0]! * Math.sin(a) + pts[1]! * Math.cos(a), vx: 0, vy: 0, color: m.k, turn: 0, homeLeft: 0, accel: 0, maxSpeed: 0, bounces: 0, script: 0, age: 0, follow: { pts, ox: cx, oy: cy, cs: Math.cos(a), sn: Math.sin(a), scale: m.v / 2 } });
       }
       break;
     }
