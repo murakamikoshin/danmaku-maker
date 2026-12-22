@@ -98,6 +98,7 @@ struct EditorView: View {
                                               usesCharacterPatterns: model.draft.emitters.contains { $0.t.bossCharacter != nil },
                                               convertCharacterPatterns: { model.convertCharacterPatterns() })
                             }
+                            .id("editor.section.enemy")
                             // ボスの段階の数と、段階の名前・必殺技(1.3.0)
                             if model.draft.mode != .survive {
                                 GamePanel(title: "editor.section.phases", tint: GameStyle.pinkColor) {
@@ -108,6 +109,7 @@ struct EditorView: View {
                                                       limit: model.draft.duration,
                                                       homes: PhaseHomes(x: $model.draft.hx, y: $model.draft.hy, baseX: model.draft.bossX, baseY: model.draft.bossY))
                                 }
+                                .id("editor.section.phases")
                             }
                         }
                         if advanced { EffectsPanel(model: model) }
@@ -207,6 +209,14 @@ struct EditorView: View {
                     .accessibilityIdentifier("editor.emitters.list")
                 }
             }
+            #if DEBUG
+            .onAppear {
+                // 画面確認用: -editor-scroll <目印> <0〜1>。その目印の、上からの割合の場所を画面の同じ割合に合わせる
+                let args = ProcessInfo.processInfo.arguments
+                guard let n = args.firstIndex(of: "-editor-scroll"), args.indices.contains(n + 2), let y = Double(args[n + 2]) else { return }
+                for t in [1.0, 2.0, 3.0] { DispatchQueue.main.asyncAfter(deadline: .now() + t) { scroller.scrollTo(args[n + 1], anchor: UnitPoint(x: 0.5, y: y)) } }
+            }
+            #endif
             .sheet(isPresented: $showEmitterList) {
                 EmitterListSheet(draft: model.draft, foldAll: { on in
                     withAnimation(.easeInOut(duration: 0.2)) {

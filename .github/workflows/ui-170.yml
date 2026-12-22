@@ -53,22 +53,17 @@ jobs:
             sleep "$wait"
             xcrun simctl io "$UDID" screenshot "shots/${DEVICE:-iphone}_${lang}_${name}.png"
           }
-          shot shop_patternpack5 en 20 -open-shop -shop-focus patterns5
-          shot shop_bulletfx en 20 -open-shop -shop-focus bulletfx
-          shot shop_imagemotion en 20 -own customimages -open-shop -shop-focus customimages
-          shot shop_patternpack5 ja 20 -open-shop -shop-focus patterns5
-          shot shop_bulletfx ja 20 -open-shop -shop-focus bulletfx
-          shot shop_packs ja 20 -open-shop -shop-focus packs
-          shot shop_customimages ja 20 -unlock-all -open-shop -shop-focus customimages
-          shot maker ja 20 -unlock-all -maker-demo -open-shop -shop-focus maker
-          shot play_fx ja 14 -unlock-all -demo170 0
-          xcrun simctl io "$UDID" screenshot shots/play_fx_2.png
-          shot play_carrier ja 14 -unlock-all -demo170 1
-          shot play_boss ja 16 -unlock-all -demo170 2
-          sleep 2; xcrun simctl io "$UDID" screenshot shots/play_boss_2.png
-          shot editor ja 14 -unlock-all -demo170-edit 3
-          shot editor_boss ja 14 -unlock-all -demo170-edit 2
-          shot settings ja 14 -open-settings
+          ADV="-editor.advanced.v1 YES"
+          shot card_simple0 ja 16 -unlock-all -demo170-edit 3 -editor-scroll emitter.card.0 0.3
+          shot card_simple1 ja 16 -unlock-all -demo170-edit 3 -editor-scroll emitter.card.1 0.4
+          for y in 0.0 0.35 0.7 1.0; do shot card_adv0_$y ja 16 -unlock-all $ADV -demo170-edit 3 -editor-scroll emitter.card.0 $y; done
+          shot card_locked_shop ja 16 $ADV -demo170-edit 3 -editor-scroll emitter.card.1 0.35
+          for y in 0.35 0.7; do shot card_boss_$y ja 16 -unlock-all $ADV -demo170-edit 2 -editor-scroll emitter.card.0 $y; done
+          for y in 0.0 1.0; do shot enemy_$y ja 16 -unlock-all $ADV -demo170-edit 2 -editor-scroll editor.section.enemy $y; done
+          for y in 0.0 0.5; do shot phases_$y ja 16 -unlock-all $ADV -demo170-edit 2 -editor-scroll editor.section.phases $y; done
+          shot card_de de 16 -unlock-all $ADV -demo170-edit 3 -editor-scroll emitter.card.1 0.4
+          shot home_mine ja 16 -unlock-all
+          shot shop_fx2 en 20 -open-shop -shop-focus emitters
           xcrun simctl shutdown "$UDID" || true
       - uses: actions/upload-artifact@v4
         if: always()
