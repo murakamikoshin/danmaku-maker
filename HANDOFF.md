@@ -1,3 +1,10 @@
+# 1.7.0 の状態(2026-12-23。ブランチ requests-170)
+
+- 審査へ提出済み: ビルド130、配信は手動(MANUAL)。商品4つ(patternpack5 ¥600・bulletfx ¥500・carrier ¥500・imagemotion ¥500)も審査待ち。
+- **配信の前に必ず**: ① Firebase functions のデプロイ(未。needs 16・パック5・弾に乗る発射台の検証が入っている) ② RevenueCat に商品4つを登録(未) ③ 「段階ごとのボスの位置」の画面を実機で見る(画面撮影で写せていない)。
+- 商品の登録は、ブラウザなしでできる: `ci/asc_iaps_request.json` を変えて push(`tools/asc_api_iaps.mjs`)。
+- 絵だけの動き(bmo・mmo)は「弾の演出セット」に入れた。単独の商品はない。
+
 # 引き継ぎメモ(弾幕メーカー)
 
 次に作業する人(Claude Code・Koshin)向けの、コードを読んでもわかりにくい覚え書き。
