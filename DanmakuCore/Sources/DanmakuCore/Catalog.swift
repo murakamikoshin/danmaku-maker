@@ -72,6 +72,14 @@ public enum Product: Hashable, Sendable {
     case patternPack3
     /// 弾幕パック4の全部入り(警報の豪雨・包囲網・スライドレーザーなど11個。1.6.0)
     case patternPack4
+    /// 弾幕パック5(針と光線の8個。1.7.0)。パックだけで売る
+    case patternPack5
+    /// 弾の演出セット(1.7.0): 回転・光の尾・色の変化・脈打つ光・出現。ステージ作りで使える(見るのは誰でも)
+    case bulletFx
+    /// 発射台から発射台(1.7.0): 弾にほかの発射台を載せて撃たせる。ステージ作りで使える(遊ぶのは誰でもできる)
+    case carrier
+    /// じぶんの画像を動かす(1.7.0): GIF と、攻撃・移動のときの別の画像。じぶんの画像を持っている人向けの追加
+    case imageMotion
     /// ボスの動き「自機を追う」(1.6.0)。ステージ作りで使える(遊ぶのは誰でもできる)
     case bossChase
     /// 回復の弾(1.6.0)。ステージ作りで使える(遊ぶのは誰でもできる)
@@ -116,6 +124,10 @@ public enum Product: Hashable, Sendable {
         case .patternPack2: return Product.idPrefix + "patternpack2"
         case .patternPack3: return Product.idPrefix + "patternpack3"
         case .patternPack4: return Product.idPrefix + "patternpack4"
+        case .patternPack5: return Product.idPrefix + "patternpack5"
+        case .bulletFx: return Product.idPrefix + "bulletfx"
+        case .carrier: return Product.idPrefix + "carrier"
+        case .imageMotion: return Product.idPrefix + "imagemotion"
         case .bossChase: return Product.idPrefix + "bossmove.chase"
         case .healShot: return Product.idPrefix + "healshot"
         case .bossTalk: return Product.idPrefix + "bosstalk"
@@ -141,6 +153,10 @@ public enum Product: Hashable, Sendable {
         if id == Product.idPrefix + "patternpack2" { self = .patternPack2; return }
         if id == Product.idPrefix + "patternpack3" { self = .patternPack3; return }
         if id == Product.idPrefix + "patternpack4" { self = .patternPack4; return }
+        if id == Product.idPrefix + "patternpack5" { self = .patternPack5; return }
+        if id == Product.idPrefix + "bulletfx" { self = .bulletFx; return }
+        if id == Product.idPrefix + "carrier" { self = .carrier; return }
+        if id == Product.idPrefix + "imagemotion" { self = .imageMotion; return }
         if id == Product.idPrefix + "bossmove.chase" { self = .bossChase; return }
         if id == Product.idPrefix + "healshot" { self = .healShot; return }
         if id == Product.idPrefix + "bosstalk" { self = .bossTalk; return }
@@ -167,7 +183,7 @@ public enum Product: Hashable, Sendable {
         if id.hasPrefix(Product.idPrefix + "pack."), let s = SaleSeason(rawValue: String(id.dropFirst((Product.idPrefix + "pack.").count))) {
             self = .seasonPack(s); return
         }
-        if id.hasPrefix(Product.idPrefix + "pattern."), let p = Pattern(rawValue: String(id.dropFirst((Product.idPrefix + "pattern.").count))), p.isPaid, p != .homing {
+        if id.hasPrefix(Product.idPrefix + "pattern."), let p = Pattern(rawValue: String(id.dropFirst((Product.idPrefix + "pattern.").count))), p.isPaid, !p.isPack5, p != .homing {
             self = .pattern(p); return
         }
         let rest = id.dropFirst(Product.idPrefix.count).split(separator: ".").map(String.init)
@@ -192,6 +208,10 @@ public enum Product: Hashable, Sendable {
         case .patternPack2: return 600
         case .patternPack3: return 600
         case .patternPack4: return 600
+        case .patternPack5: return 600
+        case .bulletFx: return 500
+        case .carrier: return 500
+        case .imageMotion: return 500
         case .bossChase: return 100
         case .healShot: return 100
         case .bossTalk: return 500
@@ -226,6 +246,10 @@ public enum Product: Hashable, Sendable {
         list.append(.patternPack3)
         for p in Pattern.pack4 { list.append(.pattern(p)) }
         list.append(.patternPack4)
+        list.append(.patternPack5)
+        list.append(.bulletFx)
+        list.append(.carrier)
+        list.append(.imageMotion)
         list.append(.bossChase)
         list.append(.healShot)
         list.append(.bossTalk)
@@ -291,6 +315,7 @@ public struct Ownership: Equatable, Sendable {
         if pattern.isPack2 { return hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack2) }
         if pattern.isPack3 { return hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack3) }
         if pattern.isPack4 { return hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack4) }
+        if pattern.isPack5 { return hasLifetime || owned.contains(.patternPack5) }
         return !pattern.isPaid || hasLifetime || owned.contains(.pattern(pattern)) || owned.contains(.patternPack)
     }
 
@@ -365,6 +390,13 @@ public struct Ownership: Equatable, Sendable {
     /// 自分の画像を使う権利があるか
     public var hasCustomImages: Bool { hasLifetime || owned.contains(.customImages) }
 
+    /// 弾の演出(1.7.0)を、ステージ作りで選べるか
+    public var hasBulletFx: Bool { hasLifetime || owned.contains(.bulletFx) }
+    /// 発射台を弾に載せる設定(1.7.0)を、ステージ作りで使えるか
+    public var hasCarrier: Bool { hasLifetime || owned.contains(.carrier) }
+    /// じぶんの画像を動かせるか(1.7.0)。じぶんの画像そのものを持っていないと使い道がないので、両方要る
+    public var hasImageMotion: Bool { hasLifetime || (owned.contains(.imageMotion) && hasCustomImages) }
+
     /// その商品を買う意味があるか（すでに全部使えるなら false）
     public func canBuy(_ product: Product) -> Bool {
         switch product {
@@ -377,6 +409,10 @@ public struct Ownership: Equatable, Sendable {
         case .patternPack2: return !Pattern.pack2.allSatisfy { has($0) }
         case .patternPack3: return !Pattern.pack3.allSatisfy { has($0) }
         case .patternPack4: return !Pattern.pack4.allSatisfy { has($0) }
+        case .patternPack5: return !Pattern.pack5.allSatisfy { has($0) }
+        case .bulletFx: return !hasBulletFx
+        case .carrier: return !hasCarrier
+        case .imageMotion: return !hasImageMotion
         case .bossChase: return !hasBossChase
         case .healShot: return !hasHealShot
         case .bossTalk: return !hasBossTalk

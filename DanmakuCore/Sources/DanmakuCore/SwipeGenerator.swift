@@ -42,7 +42,7 @@ public enum SwipeGenerator {
             let aimed: [Pattern] = [.aim, .corner]
             let r = aimed.contains(pattern) ? spread : spin
             var e = Emitter(t: pattern, x: x, y: y, s: s, e: Double(duration), i: Double(interval) / 100, c: c, v: v, r: r, k: color)
-            if e.canRotate { e.a = turn }
+            if e.canRotate && e.t != .sweep { e.a = turn }   // 首ふり扇は 1.7.0 から回せるが、作る並びは変えない
             emitters.append(e)
         }
         return Stage(name: "random", mode: .survive, durationSec: duration, emitters: emitters)

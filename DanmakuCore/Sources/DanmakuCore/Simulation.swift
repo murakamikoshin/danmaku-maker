@@ -47,6 +47,14 @@ public struct Bullet: Equatable, Sendable {
     public var revLeft: Double = 0
     /// 画面の下の端でもはね返る(発射台の bb。1.6.0)
     public var floorBounce = false
+    /// 画面の上の端でもはね返る(発射台の ub。1.7.0)
+    public var ceilBounce = false
+    /// ほかの発射台を載せた弾(1.7.0): 撃った発射台の番号(-1 は載せていない)と、載せて飛んでいる秒数
+    public var carrier: Int = -1
+    public var rideAge: Double = 0
+    /// 弾の演出(発射台の fx。1.7.0。見た目だけ。BulletFx)と、出てからの秒数(見た目だけ)
+    public var fx: UInt8 = 0
+    public var fxAge: Double = 0
     /// 回復の弾(発射台の hl。1.6.0): 触れると消えて、ライフ・HP が1回復する。当たってもやられない
     public var heal = false
     /// だんだん大きく・小さく(発射台の gz。1.6.0): 1秒あたりの大きさの倍率の変化と、行き着く倍率(0 は消える)
@@ -62,6 +70,7 @@ public struct Bullet: Equatable, Sendable {
         c.scale = scale; c.scaleRate = scaleRate; c.scaleTo = scaleTo
         c.wideCull = wideCull
         if look < BulletLook.firstSpecial { c.look = look }
+        c.fx = fx
     }
     /// だんだん大きく・小さく(1.6.0)の1ステップ。0 まで小さくなって消えたら false(ゲーム・見本・サーバーで同じ)
     public mutating func stepScale(dt: Double) -> Bool {
@@ -98,6 +107,9 @@ public struct Bullet: Equatable, Sendable {
     /// 回復の弾にできる、ふつうの弾か(光線・爆風・地雷・閉じる輪・竜王の弾などは除く)
     var canHeal: Bool { !isBeam && !isBlast && !isMine && !isRing && script < Bullet.dragonPlainScript && script != Bullet.featherScript && script != Bullet.shardScript }
 
+    /// ほかの発射台を載せられる弾か(1.7.0): ふつうに飛ぶ弾だけ(光線・爆風・予告の印などは除く)
+    var canCarryRider: Bool { !isBeam && !isBlast && !isMine && !isRing && !isMark && !(30..<40).contains(script) }
+
     /// 左右の壁(と、floorBounce なら下の端)ではね返る。はね返る回数は共通
     mutating func wallBounce(width W: Double) {
         guard bounces > 0 else { return }
@@ -106,6 +118,7 @@ public struct Bullet: Equatable, Sendable {
         if floorBounce && bounces > 0 && y > DanmakuConfig.height && vy > 0 {
             y = 2 * DanmakuConfig.height - y; vy = -vy; bounces -= 1
         }
+        if ceilBounce && bounces > 0 && y < 0 && vy < 0 { y = -y; vy = -vy; bounces -= 1 }
     }
 
     /// 逆再生できる弾の印(ふつうの弾・止まる・分裂・時差・ブーメラン・巨大・蛇行・ジグザグ)。光線・爆風・地雷・ボスの技の弾は、そのまま撃つ
@@ -688,7 +701,7 @@ public enum Emit {
                 }
             }
         case .sweep:
-            let b = Double.pi / 2 + sin(Double(k) * 0.25) * m.r * deg
+            let b = Double.pi / 2 + sin(Double(k) * 0.25) * m.r * deg + off   // 向き(off)は 1.7.0 から
             for j in 0..<n {
                 add(cx, cy, b + (n > 1 ? (Double(j) / Double(n - 1) - 0.5) * 0.5 : 0))
             }
@@ -728,6 +741,8 @@ public enum Emit {
             emitPack3(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out)
         case .zoneRain, .encircle, .slideLaser, .uprising, .pinball, .wrapShot, .trailDrop, .stepShot, .pendulum, .constellation, .proximity:
             emitPack4(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out)
+        case .needleRing, .needleRain, .needleChase, .needleSpiral, .wideBeam, .twinBeam, .spinBeam, .fanBeam:
+            emitPack5(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out)
         case .angelTwin, .angelFeather, .angelHalo, .angelCross, .angelParadise:
             emitFallenAngel(m, shot: k, cx: cx, cy: cy, px: px, py: py, rng: &rng, into: &out, awakened: awakened, salt: salt)
         default:
@@ -924,7 +939,39 @@ public struct Simulation {
                        into: &bullets, awakened: awakened, salt: salt)
         aimRng[idx] = r
         // 衛星がついていく(1.6.3): まわっている弾に、発射台の番号を付ける
+        // ほかの発射台を載せる(1.7.0): 飛んでいく弾にだけ、発射台の番号を付ける
+        if m.cr == nil, spec.emitters.contains(where: { $0.cr == idx + 1 }) { for j in before..<bullets.count where bullets[j].canCarryRider { bullets[j].carrier = idx } }
         if m.fo == 1 { for j in before..<bullets.count where bullets[j].script == Bullet.boomerangScript { bullets[j].anchor = idx } }
+    }
+
+    /// 同時に発射台を載せて撃てる弾の数の上限(1.7.0。古い機種でも重くならないように)
+    public static let maxCarriers = 60
+    /// 弾に載った発射台(1.7.0)を撃つ: 載せている弾の一つひとつから、間隔ごとに。サーバーの fireRiders と同じ順
+    private mutating func fireRiders(_ dt: Double) {
+        let ems = spec.emitters
+        guard ems.contains(where: { $0.cr != nil }) else { return }
+        let n = bullets.count
+        var used = 0
+        for i in 0..<n where bullets[i].carrier >= 0 {
+            let before = bullets[i].rideAge
+            let now = before + dt
+            bullets[i].rideAge = now
+            let x = bullets[i].x, y = bullets[i].y, parent = bullets[i].carrier
+            if bullets[i].isDormant || x < 0 || x > DanmakuConfig.width || y < 0 || y > DanmakuConfig.height { continue }
+            used += 1
+            if used > Simulation.maxCarriers { continue }
+            for (idx, m) in ems.enumerated() where m.cr == parent + 1 {
+                if isBoss { if !m.fires(inPhase: phase) || banner > 0 || waitsForStart(m) { continue } }
+                else if waveT < m.s || waveT >= min(m.e, spec.limit) { continue }
+                let iv = max(0.05, m.i)
+                if (now / iv).rounded(.down) <= (before / iv).rounded(.down) { continue }
+                if Emitter.burstResume(m, at: waveT) != nil { continue }
+                let b0 = bullets.count
+                fire(m, idx: idx, cx: x, cy: y, awakened: isBoss && isAwakened, salt: isBoss ? salt : 0)
+                if let sh = m.sh { for j in b0..<bullets.count { bullets[j].look = UInt8(sh) } }
+                shotCount[idx] += 1
+            }
+        }
     }
 
     /// 狙い方に合わせて 1 回撃つ(ゲームと、エディタの発射台の見本が同じ計算を使う)。
@@ -970,6 +1017,11 @@ public struct Simulation {
                     if let f = m.bf { out[j].homeLeft = f }
                 }
             }
+            // 光線の太さ(1.7.0)。当たる広さ(中心からの距離)に掛ける
+            if let bw = m.bw {
+                let k = Double(bw) / 100
+                for j in before..<out.count where out[j].isBeam { out[j].radius = (out[j].radius > 0 ? out[j].radius : DanmakuConfig.beamHitRadiusSquared.squareRoot()) * k }
+            }
             // 弾の大きさ・画面の外でも消さない(1.5.1)。撃った弾にだけ付ける(サーバーの fire と同じ)
             if m.sz != nil || m.om == 1 {
                 let sc = m.bulletScale, wide = m.om == 1
@@ -977,6 +1029,8 @@ public struct Simulation {
             }
             // 下の端でもはね返る・回復の弾・だんだん大きく/小さく(1.6.0。サーバーの fire と同じ)
             if m.bb == 1 { for j in before..<out.count where out[j].bounces > 0 { out[j].floorBounce = true } }
+            if m.ub == 1 { for j in before..<out.count where out[j].bounces > 0 { out[j].ceilBounce = true } }
+            if let fx = m.fx { for j in before..<out.count { out[j].fx = UInt8(fx) } }
             if m.hl == 1 { for j in before..<out.count where out[j].canHeal { out[j].heal = true } }
             if let gz = m.gz {
                 let to = Double(gz) / 100, secs = m.growSeconds
@@ -1011,7 +1065,7 @@ public struct Simulation {
 
     /// 雑魚が出る発射台か(画面の端から撃つ種類と、ボス戦でボスから撃つ発射台には、雑魚は出ない)。ゲームの絵も、この判定を使う
     public static func hasMook(_ m: Emitter, boss: Bool) -> Bool {
-        !m.isPositionless && (!boss || m.firesFromPoint)
+        !m.isPositionless && m.cr == nil && (!boss || m.firesFromPoint)
     }
     /// 雑魚が当たる半径(論理px)。大きさ(小・中・大)ごと。絵の大きさの半分
     public static func mookRadius(size: Int) -> Double { [9.0, 13, 18][min(max(size, 0), 2)] }
@@ -1146,6 +1200,8 @@ public struct Simulation {
         holdUntil = Double(spec.hold(inPhase: 1))
         phaseTimeOffset = 0
         moveFrom = nil
+        moveFromPhase = 1
+        phaseReadyT = 0
         bossChaseDX = 0
         banner = 0
         flash = 0
@@ -1205,6 +1261,12 @@ public struct Simulation {
     public static let moveBlendSeconds = 1.2
     /// 動きが変わったときの、前の動きと、変わった時刻(場面の経過秒)。nil は移っている途中でない
     private var moveFrom: Int?
+    /// 移る前の段階(段階ごとの位置。1.7.0)
+    private var moveFromPhase = 1
+    /// いまの段階で撃ってよくなった時刻(場面の経過秒。名前の帯が消えた時)。ボス戦の撃ち始め(bs。1.7.0)を、ここから数える
+    private var phaseReadyT = 0.0
+    /// ボス戦の撃ち始めを待っているか
+    private func waitsForStart(_ m: Emitter) -> Bool { m.bs.map { waveT < phaseReadyT + $0 } ?? false }
     private var moveChangeT = 0.0
 
     public var bossPosition: Point {
@@ -1215,12 +1277,12 @@ public struct Simulation {
 
     /// 本体のずれ(竜王)を足す前の、ボスの位置。段階ごとの動きの切り替えは、なめらかに移る
     var bossBase: Point {
-        var p = Simulation.bossPosition(character: spec.character, move: spec.move(inPhase: phase), homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT, chaseDX: bossChaseDX)
+        var p = Simulation.bossPosition(character: spec.character, move: spec.move(inPhase: phase), homeDX: spec.home(inPhase: phase).x, homeDY: spec.home(inPhase: phase).y, t: waveT, chaseDX: bossChaseDX)
         if let from = moveFrom {
             // サーバーの fullsim.ts と同じ式(なめらかな補間)
             let u = (waveT - moveChangeT) / Simulation.moveBlendSeconds
             if u < 1 {
-                let q = Simulation.bossPosition(character: spec.character, move: from, homeDX: spec.homeDX, homeDY: spec.homeDY, t: waveT, chaseDX: bossChaseDX)
+                let q = Simulation.bossPosition(character: spec.character, move: from, homeDX: spec.home(inPhase: moveFromPhase).x, homeDY: spec.home(inPhase: moveFromPhase).y, t: waveT, chaseDX: bossChaseDX)
                 let k = u <= 0 ? 0 : u * u * (3 - 2 * u)
                 p = Point(x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k)
             }
@@ -1346,7 +1408,7 @@ public struct Simulation {
         if waveT >= 0 { updateChase(dt) }
         // 自機を追うボス(1.6.0): いまの動き(移っている途中なら前の動きも)が「自機を追う」なら、自機の真上へ近づける(サーバーと同じ)
         if isBoss && waveT >= 0 && (spec.move(inPhase: phase) == Simulation.chaseMove || moveFrom == Simulation.chaseMove) {
-            let home = DanmakuConfig.width * 0.5 + spec.homeDX
+            let home = DanmakuConfig.width * 0.5 + spec.home(inPhase: phase).x
             let want = min(Simulation.bossChaseRange, max(-Simulation.bossChaseRange, player.x - home))
             let lim = Simulation.bossChaseSpeed * dt
             bossChaseDX += min(lim, max(-lim, want - bossChaseDX))
@@ -1358,7 +1420,7 @@ public struct Simulation {
             if ph != phase {
                 // 段階ごとの動き: 動きが変わるなら、前の動きから移り始める
                 let oldMove = spec.move(inPhase: phase), newMove = spec.move(inPhase: ph)
-                if oldMove != newMove { moveFrom = oldMove; moveChangeT = waveT }
+                if oldMove != newMove || spec.home(inPhase: phase) != spec.home(inPhase: ph) { moveFrom = oldMove; moveFromPhase = phase; moveChangeT = waveT }
                 phase = ph
                 // 耐久の段階: 名前の帯(1.2 秒。撃たない)のあとから数える
                 holdUntil = max(0, waveT) + (ph > 1 ? Simulation.phaseBannerSeconds : 0) + Double(spec.hold(inPhase: ph))
@@ -1463,16 +1525,18 @@ public struct Simulation {
             defer { if isBoss { Emit.anchorScale = 1 }; if dragonBoss { Emit.dragonLv = 0 } }
             // 竜王の技は 1 つずつ。時間が来ている技のうち、いちばん長く待っているもの(next が小さい。同じなら前のもの)を出す
             // (並びの先頭が毎回勝つと、後ろの技が一度も出ないため。サーバーの fullsim.ts と同じ)
+            if isBoss && banner > 0 { phaseReadyT = waveT }
             var dragonPick = -1
             if isBoss && banner <= 0 && dragonReady {
-                for (idx, m) in spec.emitters.enumerated() where m.t.dragonMove != nil && !mookDestroyed(idx) && m.fires(inPhase: phase) && waveT >= next[idx] {
+                for (idx, m) in spec.emitters.enumerated() where m.t.dragonMove != nil && !mookDestroyed(idx) && m.fires(inPhase: phase) && !waitsForStart(m) && waveT >= next[idx] {
                     if dragonPick < 0 || next[idx] < next[dragonPick] { dragonPick = idx }
                 }
             }
             for (idx, m) in spec.emitters.enumerated() {
                 if mookDestroyed(idx) { continue }
+                if m.cr != nil { continue }   // 弾に載った発射台(1.7.0)は、下の fireRiders で撃つ
                 if isBoss {
-                    if !m.fires(inPhase: phase) || banner > 0 { next[idx] = waveT; continue }
+                    if !m.fires(inPhase: phase) || banner > 0 || waitsForStart(m) { next[idx] = waveT; continue }
                     if let dm = m.t.dragonMove {
                         // 竜王の技: 本体が動くので 1 つずつ。ほかの技の途中なら、終わるまで待つ(間隔は「最短の間隔」)
                         if idx == dragonPick {
@@ -1509,6 +1573,7 @@ public struct Simulation {
                     }
                 }
             }
+            fireRiders(dt)
         }
 
         if spec.character == .dragon && isBoss && waveT >= 0 {
@@ -1524,6 +1589,7 @@ public struct Simulation {
         var born: [Bullet] = []
         for i in 0..<bullets.count {
             var b = bullets[i]
+            if b.fx != 0 { b.fxAge += dt }
             let motion = b.advance(dt: dt, width: W, playerX: player.x, playerY: player.y)
             if motion == .burst {
                 let room = max(0, DanmakuConfig.maxBullets - (w + born.count + (bullets.count - i - 1)))

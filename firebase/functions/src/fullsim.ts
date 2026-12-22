@@ -15,6 +15,7 @@ import { FOLD_SCRIPT, SWAY_SCRIPT, emitKitsune, isKitsunePattern } from "./kitsu
 import { DRAGON_BODY, DRAGON_CURVE, DRAGON_INV, DRAGON_WAIT, DRAGON_LOOK, DRAGON_RADIUS, DRAGON_TORNADO, Stage as DStage, abortDragon, cloneDragon, dragonAbsorb, dragonFrame, dragonMoveIndex, dragonPushPlayer, dragonStart, isDragonPersistent, newDragon, stepDragonBullet, zoneHits, type DragonEnv } from "./dragon.js";
 import { IMPLODE_RADIUS, IMPLODE_SCRIPT, WHIRL_SCRIPT, emitPack3, isPack3Pattern, stepPack3 } from "./pack3.js";
 import { PENDULUM_SCRIPT, PROXIMITY_SCRIPT, emitPack4, isPack4Pattern, proximityChildren, stepPack4 } from "./pack4.js";
+import { emitPack5, isPack5Pattern } from "./pack5.js";
 import { BOSS_MOVE_COUNT, MOVE_PERIOD_DEFAULT, MOVE_WIDTH_DEFAULT, PATTERNS, firesInPhase, timeLimitSec, type Emitter, type LifeMode, type Mode, type Wave } from "./validate.js";
 
 /**
@@ -119,7 +120,7 @@ const bossRadiusOf = (size: number): number => (size >= 10 && size <= 44 ? size 
 const FALLEN_ANGEL_LOOK = 5, KITSUNE_LOOK = 6, ICE_QUEEN_LOOK = 7, REAPER_LOOK = 8, WITCH_LOOK = 9, MECH_LOOK = 10, PUNI_LOOK = 11, HIRE_LOOK = 12, SANTA_LOOK = 14;
 const FALLEN_ANGEL_RADIUS = 40;
 /** 発射台の位置を使わないパターン(アプリの Emitter.positionless と同じ) */
-const POSITIONLESS: readonly string[] = ["rain", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "encircle", "slideLaser", "uprising", "constellation"];
+const POSITIONLESS: readonly string[] = ["rain", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "encircle", "slideLaser", "uprising", "constellation", "needleRain"];
 /** 撃つたびの発射位置のずれ(-radius〜radius の四角の中)。アプリの Emitter.jitterOffset と同じ */
 export function jitterOffset(m: Emitter, shot: number, radius: number): { dx: number; dy: number } {
   let seed = Math.imul(shot >>> 0, 0x9e3779b1) >>> 0;
@@ -275,12 +276,22 @@ export interface SimStage {
   pm?: number[] | null;
   /** 耐久の段階の秒数(0 はふつう)。1.5.2 から */
   pd?: number[] | null;
+  /** 段階ごとのボスの位置。1.7.0 から */
+  hx?: number[] | null;
+  hy?: number[] | null;
   /** 段階が変わっても弾を消さない。1.6.0 から */
   kb?: boolean | null;
 }
 
 /** 1つの場面。連戦以外は、ステージ全体が「場面1つ」 */
-interface Spec { boss: boolean; damage: boolean; limit: number; hp: number; move: number; emitters: Emitter[]; size: number; look: number; awaken?: number; forms?: number[]; homeDX: number; homeDY: number; mooks?: number; breakable: boolean; mookHits: number; mooksClear: boolean; bodyHit: boolean; phases: number; oneUp: number; moves?: number[]; holds?: number[]; keepBullets: boolean }
+interface Spec { boss: boolean; damage: boolean; limit: number; hp: number; move: number; emitters: Emitter[]; size: number; look: number; awaken?: number; forms?: number[]; homeDX: number; homeDY: number; mooks?: number; breakable: boolean; mookHits: number; mooksClear: boolean; bodyHit: boolean; phases: number; oneUp: number; moves?: number[]; holds?: number[]; keepBullets: boolean; homes?: { x: number; y: number }[] }
+/** 段階ごとのボスの位置のずらし量(1.7.0。アプリの WaveSpec.homes / home(inPhase:) と同じ) */
+const homesOf = (xs?: number[] | null, ys?: number[] | null): { x: number; y: number }[] | undefined =>
+  xs && ys && xs.length === ys.length && xs.length > 0 ? xs.map((v, i) => ({ x: (v - 0.5) * W, y: (ys[i]! - 0.2) * H })) : undefined;
+const homeInPhase = (sp: Spec, phase: number): { x: number; y: number } => {
+  const hs = sp.homes;
+  return hs ? hs[Math.min(Math.max(phase, 1), hs.length) - 1]! : { x: sp.homeDX, y: sp.homeDY };
+};
 /** 段階 phase(1〜)のボスの動き(アプリの WaveSpec.move(inPhase:) と同じ) */
 const moveInPhase = (sp: Spec, phase: number): number => {
   const ms = sp.moves;
@@ -308,16 +319,16 @@ const MOOK_HP = 20;
 const mookHitsOf = (v: number | null | undefined): number => (typeof v === "number" && Number.isFinite(v) ? Math.min(Math.max(Math.trunc(v), 1), 50) : MOOK_HP);
 const MOOK_RADII = [9, 13, 18];
 /** 雑魚が出る発射台か(アプリの Simulation.hasMook と同じ) */
-const hasMook = (m: Emitter, boss: boolean): boolean => !["rain", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "encircle", "slideLaser", "uprising", "constellation"].includes(m.t) && (!boss || m.p === 1);
+const hasMook = (m: Emitter, boss: boolean): boolean => !["rain", "sideL", "sideR", "corner", "lightning", "pincer", "zoneRain", "encircle", "slideLaser", "uprising", "constellation", "needleRain"].includes(m.t) && m.cr === undefined && (!boss || m.p === 1);
 const INTERMISSION = 1.5;
 /** 1UP(アプリの Simulation.oneUpHeal / oneUpFallSpeed / oneUpPickRadius と同じ) */
 const ONE_UP_HEAL = 3, ONE_UP_FALL = 90, ONE_UP_RADIUS = 18;
 
 function specsOf(st: SimStage): Spec[] {
   if (st.mode === "sequence" && st.waves && st.waves.length > 0) {
-    return st.waves.map((w) => ({ boss: w.kind === "boss", damage: false, limit: w.durationSec, hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, size: w.bossSize ?? 1, look: w.bossLook ?? 0, awaken: w.awaken, forms: w.kind === "boss" ? (w.forms ?? undefined) : undefined, homeDX: ((w.bossX ?? 0.5) - 0.5) * W, homeDY: ((w.bossY ?? 0.2) - 0.2) * H, mooks: w.mooks ?? undefined, breakable: w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true, mookHits: mookHitsOf(w.mookHits), mooksClear: w.kind === "survive" && w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true && w.mooksClear === true, bodyHit: w.kind === "boss" && w.bodyHit === true, phases: w.kind === "boss" ? (w.phases ?? 3) : 3, oneUp: w.kind === "boss" ? (w.oneUp ?? 0) : 0, moves: w.kind === "boss" ? (w.pm ?? undefined) : undefined, holds: w.kind === "boss" ? (w.pd ?? undefined) : undefined, keepBullets: w.kind === "boss" && w.kb === true }));
+    return st.waves.map((w) => ({ boss: w.kind === "boss", damage: false, limit: w.durationSec, hp: w.bossHp ?? 0, move: w.bossMove ?? 0, emitters: w.emitters, size: w.bossSize ?? 1, look: w.bossLook ?? 0, awaken: w.awaken, forms: w.kind === "boss" ? (w.forms ?? undefined) : undefined, homeDX: ((w.bossX ?? 0.5) - 0.5) * W, homeDY: ((w.bossY ?? 0.2) - 0.2) * H, mooks: w.mooks ?? undefined, breakable: w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true, mookHits: mookHitsOf(w.mookHits), mooksClear: w.kind === "survive" && w.mooks !== undefined && w.mooks !== null && w.mooksBreakable === true && w.mooksClear === true, bodyHit: w.kind === "boss" && w.bodyHit === true, phases: w.kind === "boss" ? (w.phases ?? 3) : 3, oneUp: w.kind === "boss" ? (w.oneUp ?? 0) : 0, moves: w.kind === "boss" ? (w.pm ?? undefined) : undefined, holds: w.kind === "boss" ? (w.pd ?? undefined) : undefined, keepBullets: w.kind === "boss" && w.kb === true, homes: w.kind === "boss" ? homesOf(w.hx, w.hy) : undefined }));
   }
-  return [{ boss: st.mode !== "survive", damage: st.mode === "damage", limit: timeLimitSec(st.mode, st.durationSec), hp: st.bossHp ?? 0, move: st.bossMove ?? 0, emitters: st.emitters, size: st.bossSize ?? 1, look: st.bossLook ?? 0, awaken: st.awaken ?? undefined, forms: st.mode !== "survive" ? (st.forms ?? undefined) : undefined, homeDX: ((st.bossX ?? 0.5) - 0.5) * W, homeDY: ((st.bossY ?? 0.2) - 0.2) * H, mooks: st.mooks ?? undefined, breakable: st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true, mookHits: mookHitsOf(st.mookHits), mooksClear: st.mode === "survive" && st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true && st.mooksClear === true, bodyHit: st.mode !== "survive" && st.bodyHit === true, phases: st.mode !== "survive" ? (st.phases ?? 3) : 3, oneUp: 0, moves: st.mode !== "survive" ? (st.pm ?? undefined) : undefined, holds: st.mode === "boss" ? (st.pd ?? undefined) : undefined, keepBullets: st.mode !== "survive" && st.kb === true }];
+  return [{ boss: st.mode !== "survive", damage: st.mode === "damage", limit: timeLimitSec(st.mode, st.durationSec), hp: st.bossHp ?? 0, move: st.bossMove ?? 0, emitters: st.emitters, size: st.bossSize ?? 1, look: st.bossLook ?? 0, awaken: st.awaken ?? undefined, forms: st.mode !== "survive" ? (st.forms ?? undefined) : undefined, homeDX: ((st.bossX ?? 0.5) - 0.5) * W, homeDY: ((st.bossY ?? 0.2) - 0.2) * H, mooks: st.mooks ?? undefined, breakable: st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true, mookHits: mookHitsOf(st.mookHits), mooksClear: st.mode === "survive" && st.mooks !== undefined && st.mooks !== null && st.mooksBreakable === true && st.mooksClear === true, bodyHit: st.mode !== "survive" && st.bodyHit === true, phases: st.mode !== "survive" ? (st.phases ?? 3) : 3, oneUp: 0, moves: st.mode !== "survive" ? (st.pm ?? undefined) : undefined, holds: st.mode === "boss" ? (st.pd ?? undefined) : undefined, keepBullets: st.mode !== "survive" && st.kb === true, homes: st.mode !== "survive" ? homesOf(st.hx, st.hy) : undefined }];
 }
 
 export type Outcome = "playing" | "cleared" | "hit" | "timeUp";
@@ -398,6 +409,8 @@ interface Bullet {
   sr?: number; st?: number;
   /** はじける数(発射台の bk。1.6.3。無ければパターンの標準)と、ついていく発射台の番号(発射台の fo。1.6.3)。アプリの Bullet.burstN / anchor と同じ */
   bk?: number; an?: number;
+  /** 上の端でもはね返る(発射台の ub。1.7.0)。ほかの発射台を載せた弾(1.7.0): 撃った発射台の番号と、載せて飛んでいる秒数(アプリの ceilBounce / carrier / rideAge と同じ) */
+  cb?: boolean; ca?: number; ra?: number;
 }
 /** はじけて生まれた弾に、親の弾の大きさ(変化の途中も)・画面の外でも消さない・形を引き継ぐ(1.6.3。アプリの Bullet.inherit と同じ)。legacy は 1.6.2 までの計算(引き継がない) */
 function inherit(p: Bullet, c: Bullet, legacy: boolean): Bullet {
@@ -415,7 +428,12 @@ function wallBounce(b: Bullet) {
   if (b.x < 0) { b.x = -b.x; b.vx = -b.vx; b.bounces -= 1; }
   else if (b.x > W) { b.x = 2 * W - b.x; b.vx = -b.vx; b.bounces -= 1; }
   if (b.fb && b.bounces > 0 && b.y > H && b.vy > 0) { b.y = 2 * H - b.y; b.vy = -b.vy; b.bounces -= 1; }
+  if (b.cb && b.bounces > 0 && b.y < 0 && b.vy < 0) { b.y = -b.y; b.vy = -b.vy; b.bounces -= 1; }
 }
+/** ほかの発射台を載せられる弾か(アプリの Bullet.canCarryRider と同じ) */
+const canCarryRider = (b: Bullet): boolean => b.script !== BEAM_SCRIPT && b.script !== BLAST_SCRIPT && b.script !== MINE_SCRIPT && b.script !== RING_SCRIPT && b.script !== 50 && !(b.script >= 30 && b.script < 40);
+/** 同時に発射台を載せて撃てる弾の数の上限(アプリの Simulation.maxCarriers と同じ) */
+const MAX_CARRIERS = 60;
 /** だんだん大きく・小さく(1.6.0): 行き着く大きさまで変える。0 まで小さくなったら true(消える)。アプリと同じ */
 function growScale(b: Bullet, dt: number): boolean {
   if (!b.sr) return false;
@@ -588,7 +606,7 @@ function emitCore(m: Emitter, k: number, cx: number, cy: number, px: number, py:
       break;
     }
     case "sweep": {
-      const b = Math.PI / 2 + Math.sin(k * 0.25) * m.r * deg;
+      const b = Math.PI / 2 + Math.sin(k * 0.25) * m.r * deg + off;
       for (let j = 0; j < n; j++) add(cx, cy, b + (n > 1 ? (j / (n - 1) - 0.5) * 0.5 : 0));
       break;
     }
@@ -607,6 +625,7 @@ function emitCore(m: Emitter, k: number, cx: number, cy: number, px: number, py:
       if (dragonMoveIndex(m.t) >= 0) break;
       if (isPack3Pattern(m.t)) { emitPack3(m, k, cx, cy, px, py, rng, out, MAX_BULLETS); break; }
       if (isPack4Pattern(m.t)) { emitPack4(m, k, cx, cy, px, py, rng, out, MAX_BULLETS); break; }
+      if (isPack5Pattern(m.t)) { emitPack5(m, k, cx, cy, px, py, rng, out, MAX_BULLETS); break; }
       if (isDragonFreePattern(m.t)) { emitDragonFree(m, k, cx, cy, px, py, rng, out, MAX_BULLETS); break; }
       if (isSantaPattern(m.t)) { emitSanta(m, k, cx, cy, px, py, rng, out, awakened, salt, MAX_BULLETS); break; }
       if (isHirePattern(m.t)) { emitHire(m, k, cx, cy, px, py, rng, out, awakened, salt, MAX_BULLETS); break; }
@@ -717,33 +736,35 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   let dragon = newDragon();
   const isDragon = () => spec().boss && spec().look === DRAGON_LOOK;
   /** 段階ごとの動き(1.5.1): 動きが変わったときの、前の動きと、変わった時刻(場面の経過秒)。null は移っている途中でない(アプリと同じ) */
-  let moveFrom: number | null = null, moveChangeT = 0;
+  let moveFrom: number | null = null, moveChangeT = 0, moveFromPhase = 1;
+  /** いまの段階で撃ってよくなった時刻(1.7.0。アプリの phaseReadyT と同じ) */
+  let phaseReadyT = 0;
   /** 自機を追うボス(1.6.0)の、中心からの横のずれ(px。アプリの Simulation.bossChaseDX と同じ)。場面の始めに 0 */
   let bossChaseDX = 0;
   /** 動き move のボスの位置(アプリの Simulation.bossPosition(character:move:...) と同じ) */
-  const posFor = (sp: Spec, move: number, wt: number): { x: number; y: number } => {
+  const posFor = (sp: Spec, move: number, wt: number, home: { x: number; y: number }): { x: number; y: number } => {
     const cdx = move === BOSS_MOVE_CHASE ? bossChaseDX : 0;
     if (!isCharacterLook(sp.look)) {
       const p0 = bossPoint(move, wt);
       const p = { x: p0.x + cdx, y: p0.y };
-      if (sp.homeDX === 0 && sp.homeDY === 0) return p;
-      return { x: Math.min(Math.max(p.x + sp.homeDX, 24), W - 24), y: Math.min(Math.max(p.y + sp.homeDY, 24), H * 0.5) };
+      if (home.x === 0 && home.y === 0) return p;
+      return { x: Math.min(Math.max(p.x + home.x, 24), W - 24), y: Math.min(Math.max(p.y + home.y, 24), H * 0.5) };
     }
     // キャラクターのボス: 動きの指定がなければ定位置のゆれ。指定があれば、図形のボスと同じ動きを、キャラクターの高さで
     let base: { x: number; y: number };
     if (move === 0) base = { x: W / 2 + Math.sin(wt * 60 * 0.012) * (sp.look === DRAGON_LOOK ? 12 : 30), y: 128 + Math.sin(wt * 60 * 0.02) * 5 };
     else { const q = bossPoint(move, wt); base = { x: q.x + cdx, y: q.y + CHARACTER_MOVE_Y_OFFSET }; }
-    return move === 0 && sp.homeDX === 0 && sp.homeDY === 0 ? base
-      : { x: Math.min(Math.max(base.x + sp.homeDX, 40), W - 40), y: Math.min(Math.max(base.y + sp.homeDY, 60), H * 0.5) };
+    return move === 0 && home.x === 0 && home.y === 0 ? base
+      : { x: Math.min(Math.max(base.x + home.x, 40), W - 40), y: Math.min(Math.max(base.y + home.y, 60), H * 0.5) };
   };
   /** 本体のずれを足す前の、ボスの位置。段階ごとの動きの切り替えは、なめらかに移る(アプリの Simulation.bossBase と同じ) */
   const bossBaseOf = (sp: Spec): { x: number; y: number } => {
     const waveT = t - waveStart, wt = Math.max(0, waveT);
-    let p = posFor(sp, moveInPhase(sp, phase), wt);
+    let p = posFor(sp, moveInPhase(sp, phase), wt, homeInPhase(sp, phase));
     if (moveFrom !== null) {
       const u = (waveT - moveChangeT) / MOVE_BLEND_SECONDS;
       if (u < 1) {
-        const q = posFor(sp, moveFrom, wt);
+        const q = posFor(sp, moveFrom, wt, homeInPhase(sp, moveFromPhase));
         const k = u <= 0 ? 0 : u * u * (3 - 2 * u);
         p = { x: q.x + (p.x - q.x) * k, y: q.y + (p.y - q.y) * k };
       }
@@ -833,7 +854,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     anchorPrev = spec().emitters.map(() => null);
     aimRng = aimRngOf();
     hp = spec().hp;
-    phase = 1; banner = 0; flash = 0; cooldown = 0; moveFrom = null; bossChaseDX = 0;
+    phase = 1; banner = 0; flash = 0; cooldown = 0; moveFrom = null; moveFromPhase = 1; phaseReadyT = 0; bossChaseDX = 0;
     holdUntil = holdInPhase(spec(), 1);
     shieldUntil = Math.max(shieldUntil, tick + Math.round(INTERMISSION / dt));
   };
@@ -878,6 +899,11 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         if (m.bf !== undefined) b.homeLeft = m.bf;
       }
     }
+    // 光線の太さ(1.7.0。アプリと同じ)
+    if (m.bw !== undefined) {
+      const k = m.bw / 100;
+      for (let j = before; j < bullets.length; j++) { const b = bullets[j]!; if (b.script === BEAM_SCRIPT) b.radius = ((b.radius ?? 0) > 0 ? b.radius! : Math.sqrt(BEAM_HIT_R2)) * k; }
+    }
     // 弾の大きさ・画面の外でも消さない(1.5.1)。撃った弾にだけ付ける(アプリと同じ)
     if (m.sz !== undefined || m.om === 1) {
       const sc = (m.sz ?? 100) / 100, wide = m.om === 1;
@@ -885,6 +911,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     }
     // 下の端でもはね返る・回復の弾・だんだん大きく/小さく(1.6.0。アプリと同じ)
     if (m.bb === 1) for (let j = before; j < bullets.length; j++) { if (bullets[j]!.bounces > 0) bullets[j]!.fb = true; }
+    if (m.ub === 1) for (let j = before; j < bullets.length; j++) { if (bullets[j]!.bounces > 0) bullets[j]!.cb = true; }
     if (m.hl === 1) for (let j = before; j < bullets.length; j++) { if (canHeal(bullets[j]!)) bullets[j]!.hl = true; }
     if (m.gz !== undefined) {
       const to = m.gz / 100, secs = m.gt ?? GROW_TIME_DEFAULT;
@@ -899,6 +926,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       const rev = (pts: readonly number[]) => { let c = cache.get(pts); if (!c) { c = reversedPath(pts); cache.set(pts, c); } return c; };
       for (let j = before; j < bullets.length; j++) reverseFlight(bullets[j]!, rev);
     }
+    // ほかの発射台を載せる(1.7.0): 飛んでいく弾にだけ、発射台の番号を付ける
+    if (m.cr === undefined && spec().emitters.some((e) => e.cr === idx + 1)) for (let j = before; j < bullets.length; j++) { if (canCarryRider(bullets[j]!)) bullets[j]!.ca = idx; }
     // 衛星がついていく(1.6.3): まわっている弾に、発射台の番号を付ける(アプリの Simulation.fire と同じ)
     if (m.fo === 1) for (let j = before; j < bullets.length; j++) { if (bullets[j]!.script === BOOMERANG_SCRIPT) bullets[j]!.an = idx; }
   };
@@ -913,6 +942,38 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       emit(m, shotCount[idx]!, cx, cy, px, py, rng, bullets, awakened, s);
     }
   };
+
+  /** 弾に載った発射台(1.7.0)を撃つ(アプリの Simulation.fireRiders と同じ順) */
+  const fireRiders = (sp: Spec, waveT: number, dt: number): void => {
+    if (!sp.emitters.some((m) => m.cr !== undefined)) return;
+    const n = bullets.length;
+    let used = 0;
+    for (let i = 0; i < n; i++) {
+      const b = bullets[i]!;
+      if (b.ca === undefined) continue;
+      const before = b.ra ?? 0, now = before + dt;
+      b.ra = now;
+      const x = b.x, y = b.y;
+      if (isDormant(b) || x < 0 || x > W || y < 0 || y > H) continue;
+      used += 1;
+      if (used > MAX_CARRIERS) continue;
+      for (let idx = 0; idx < sp.emitters.length; idx++) {
+        const m = sp.emitters[idx]!;
+        if (m.cr !== b.ca + 1) continue;
+        if (sp.boss) { if (!firesInPhase(m.ph, phase) || banner > 0 || waitsForStart(m, waveT)) continue; }
+        else if (waveT < m.s || waveT >= Math.min(m.e, sp.limit)) continue;
+        const iv = Math.max(0.05, m.i);
+        if (Math.floor(now / iv) <= Math.floor(before / iv)) continue;
+        if (burstResume(m, waveT) !== null) continue;
+        const b0 = bullets.length;
+        fire(m, idx, x, y, sp.boss && sp.awaken !== undefined && phase >= sp.awaken, sp.boss ? salt : 0);
+        if (m.sh) for (let j = b0; j < bullets.length; j++) bullets[j]!.look = m.sh;
+        shotCount[idx]!++;
+      }
+    }
+  };
+  /** ボス戦の撃ち始め(bs。1.7.0)を待っているか */
+  const waitsForStart = (m: Emitter, waveT: number): boolean => m.bs !== undefined && waveT < phaseReadyT + m.bs;
 
   /** 1 ステップ(1/120 秒)進める。dx0, dy0 は 0.25 論理px 単位。終了後は何もしない */
   const step = (dx0: number, dy0: number): void => {
@@ -950,7 +1011,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     }
     // 自機を追うボス(1.6.0): いまの動き(移っている途中なら前の動きも)が「自機を追う」なら、自機の真上へ近づける(アプリと同じ)
     if (sp.boss && waveT >= 0 && (moveInPhase(sp, phase) === BOSS_MOVE_CHASE || moveFrom === BOSS_MOVE_CHASE)) {
-      const home = W * 0.5 + sp.homeDX;
+      const home = W * 0.5 + homeInPhase(sp, phase).x;
       const want = Math.min(BOSS_CHASE_RANGE, Math.max(-BOSS_CHASE_RANGE, px - home));
       const lim = BOSS_CHASE_SPEED * dt;
       bossChaseDX += Math.min(lim, Math.max(-lim, want - bossChaseDX));
@@ -992,7 +1053,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       if (ph !== phase) {
         // 段階ごとの動き: 動きが変わるなら、前の動きから移り始める(アプリと同じ)
         const oldMove = moveInPhase(sp, phase), newMove = moveInPhase(sp, ph);
-        if (oldMove !== newMove) { moveFrom = oldMove; moveChangeT = waveT; }
+        const h0 = homeInPhase(sp, phase), h1 = homeInPhase(sp, ph);
+        if (oldMove !== newMove || h0.x !== h1.x || h0.y !== h1.y) { moveFrom = oldMove; moveFromPhase = phase; moveChangeT = waveT; }
         phase = ph;
         // 耐久の段階: 名前の帯のあとから数える(アプリと同じ)
         holdUntil = Math.max(0, waveT) + (ph > 1 ? PHASE_BANNER_SECONDS : 0) + holdInPhase(sp, ph);
@@ -1085,17 +1147,19 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         // 竜王の自由な技は、いまの段階の姿で強さが変わる(アプリと同じ)
         if (sp.boss && sp.look === DRAGON_LOOK) setDragonLv(dragonForm());
         // 竜王の技は 1 つずつ。時間が来ている技のうち、いちばん長く待っているもの(next が小さい。同じなら前のもの)を出す(アプリと同じ)
+        if (sp.boss && banner > 0) phaseReadyT = waveT;
         let dragonPick = -1;
         if (sp.boss && banner <= 0 && sp.look === DRAGON_LOOK && dragon.stage === DStage.Idle) {
           sp.emitters.forEach((m, idx) => {
-            if (dragonMoveIndex(m.t) < 0 || mookDestroyed(idx) || !firesInPhase(m.ph, phase) || !(waveT >= next[idx]!)) return;
+            if (dragonMoveIndex(m.t) < 0 || mookDestroyed(idx) || !firesInPhase(m.ph, phase) || waitsForStart(m, waveT) || !(waveT >= next[idx]!)) return;
             if (dragonPick < 0 || next[idx]! < next[dragonPick]!) dragonPick = idx;
           });
         }
         sp.emitters.forEach((m, idx) => {
           if (mookDestroyed(idx)) return;
+          if (m.cr !== undefined) return;   // 弾に載った発射台(1.7.0)は、下の fireRiders で撃つ
           if (sp.boss) {
-            if (!firesInPhase(m.ph, phase) || banner > 0) { next[idx] = waveT; return; }
+            if (!firesInPhase(m.ph, phase) || banner > 0 || waitsForStart(m, waveT)) { next[idx] = waveT; return; }
             const dm = dragonMoveIndex(m.t);
             if (dm >= 0) {
               // 竜王の技: 本体が動くので 1 つずつ。ほかの技の途中なら、終わるまで待つ(アプリと同じ)
@@ -1133,6 +1197,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
             }
           }
         });
+        fireRiders(sp, waveT, dt);
       } finally {
         // 途中で例外が出ても、次の計算に持ち越さない
         setAnchorScale(1);
@@ -1468,13 +1533,13 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
   };
 
   /** 状態を丸ごと控える/戻す(ボットが先読みするため)。控えは入れ替わらない値のコピー */
-  type Snap = { wi: number; lifeLeft: number; hp: number; damage: number; defeats: number; next: number[]; shotCount: number[]; mookHP: number[]; bullets: Bullet[]; shots: Shot[]; tick: number; t: number; waveStart: number; px: number; py: number; phase: number; banner: number; flash: number; cooldown: number; shieldUntil: number; outcome: Outcome; grazeCount: number; rng: number; dragon: ReturnType<typeof newDragon>; moveFrom: number | null; moveChangeT: number; holdUntil: number; bossChaseDX: number };
-  const snapshot = (): Snap => ({ wi, lifeLeft, hp, damage, defeats, next: [...next], shotCount: [...shotCount], mookHP: [...mookHP], bullets: bullets.map((b) => ({ ...b })), shots: shots.map((x) => ({ ...x })), tick, t, waveStart, px, py, phase, banner, flash, cooldown, shieldUntil, outcome, grazeCount, rng: rng.state, dragon: cloneDragon(dragon), moveFrom, moveChangeT, holdUntil, bossChaseDX });
+  type Snap = { wi: number; lifeLeft: number; hp: number; damage: number; defeats: number; next: number[]; shotCount: number[]; mookHP: number[]; bullets: Bullet[]; shots: Shot[]; tick: number; t: number; waveStart: number; px: number; py: number; phase: number; banner: number; flash: number; cooldown: number; shieldUntil: number; outcome: Outcome; grazeCount: number; rng: number; dragon: ReturnType<typeof newDragon>; moveFrom: number | null; moveChangeT: number; holdUntil: number; bossChaseDX: number; moveFromPhase: number; phaseReadyT: number };
+  const snapshot = (): Snap => ({ wi, lifeLeft, hp, damage, defeats, next: [...next], shotCount: [...shotCount], mookHP: [...mookHP], bullets: bullets.map((b) => ({ ...b })), shots: shots.map((x) => ({ ...x })), tick, t, waveStart, px, py, phase, banner, flash, cooldown, shieldUntil, outcome, grazeCount, rng: rng.state, dragon: cloneDragon(dragon), moveFrom, moveChangeT, holdUntil, bossChaseDX, moveFromPhase, phaseReadyT });
   const restore = (c: Snap) => {
     wi = c.wi; lifeLeft = c.lifeLeft; hp = c.hp; damage = c.damage; defeats = c.defeats; next = [...c.next]; shotCount = [...c.shotCount]; mookHP = [...c.mookHP];
     bullets = c.bullets.map((b) => ({ ...b })); shots = c.shots.map((x) => ({ ...x }));
     tick = c.tick; t = c.t; waveStart = c.waveStart; px = c.px; py = c.py; phase = c.phase; banner = c.banner; flash = c.flash; cooldown = c.cooldown;
-    shieldUntil = c.shieldUntil; outcome = c.outcome; grazeCount = c.grazeCount; rng.state = c.rng; grazedThisStep = []; dragon = cloneDragon(c.dragon); moveFrom = c.moveFrom; moveChangeT = c.moveChangeT; holdUntil = c.holdUntil; bossChaseDX = c.bossChaseDX;
+    shieldUntil = c.shieldUntil; outcome = c.outcome; grazeCount = c.grazeCount; rng.state = c.rng; grazedThisStep = []; dragon = cloneDragon(c.dragon); moveFrom = c.moveFrom; moveChangeT = c.moveChangeT; holdUntil = c.holdUntil; bossChaseDX = c.bossChaseDX; moveFromPhase = c.moveFromPhase; phaseReadyT = c.phaseReadyT;
   };
 
   return {

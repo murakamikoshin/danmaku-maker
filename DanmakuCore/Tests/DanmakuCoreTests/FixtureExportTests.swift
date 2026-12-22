@@ -744,6 +744,59 @@ final class FixtureExportTests: XCTestCase {
             stages.append(("boss-phase-banner163", st.sanitized()))
         }
 
+        // 1.7.0: 段階ごとのボスの位置・ボス戦の撃ち始め・首ふり扇の向き・上の端の反射・光線の太さ・弾に載る発射台・弾幕パック5
+        for (i, p) in DanmakuCore.Pattern.pack5.enumerated() {
+            let d = p.pack5Defaults!
+            let e = Emitter(t: p, x: 0.3 + 0.05 * Double(i), y: 0.2, s: 0, e: 30, i: d.i, c: d.c, v: d.v, r: d.r, k: i % 5)
+            stages.append(("survive-p5-\(p.rawValue)", Stage(name: "p", mode: .survive, durationSec: 20, emitters: [e, Emitter(t: .ring, x: 0.5, y: 0.15, s: 0, e: 20, i: 1.2, c: 12, v: 2, r: 5, k: 2)], lifeMode: .hp, lifeCount: 12).sanitized()))
+            var m = e; m.mir = 1; m.p = 1; m.aim = i % 3 == 0 ? 2 : (i % 3 == 1 ? 1 : nil); m.a = p == .needleRain ? 0 : 25
+            var g = e; g.sz = 150; g.bw = Emitter.beamPatterns.contains(p) ? 250 : nil
+            stages.append(("boss-p5-\(p.rawValue)", Stage(name: "p", mode: .boss, durationSec: 60, bossHp: 260, bossMove: 4, emitters: [m, g], lifeMode: .hp, lifeCount: 12).sanitized()))
+        }
+        do {
+            var home = Stage(name: "h", mode: .boss, durationSec: 90, bossHp: 400, bossMove: 1, emitters: emitters([.ring, .aim, .orbit], boss: true), lifeMode: .hp, lifeCount: 16)
+            home.hx = [0.5, 0.2, 0.8]; home.hy = [0.2, 0.3, 0.1]
+            home.emitters[0].bs = 1.5; home.emitters[1].bs = 3; home.emitters[2].fo = 1
+            stages.append(("boss-home170", home.sanitized()))
+            var chase = home; chase.pm = [Simulation.chaseMove, Simulation.chaseMove, 4]; chase.bossLook = 6
+            stages.append(("boss-home170-chase", chase.sanitized()))
+            var dmg = home; dmg.mode = .damage; dmg.durationSec = 30; dmg.bossHp = nil; dmg.phases = 2; dmg.hx = [0.3, 0.7]; dmg.hy = [0.2, 0.2]
+            stages.append(("damage-home170", dmg.sanitized()))
+            var dragon = home; dragon.bossLook = 13; dragon.emitters = [Emitter(t: .dragonBreath, i: 3, bs: 2), Emitter(t: .dragonWings, i: 1.6, c: 6, v: 2.2, bs: 1)]
+            stages.append(("dragon-home170", dragon.sanitized()))
+            var w1 = Wave(kind: .boss, durationSec: 60, bossHp: 150, bossMove: 2, emitters: emitters([.ring, .bounce], boss: true))
+            w1.hx = [0.2, 0.5, 0.8]; w1.hy = [0.1, 0.2, 0.3]; w1.emitters[0].bs = 2.5; w1.emitters[1].ub = 1; w1.emitters[1].bb = 1
+            let w2 = Wave(kind: .survive, durationSec: 10, emitters: [Emitter(t: .aim, x: 0.4, y: 0.3, e: 10, i: 1.5, c: 3, v: 1.2, r: 60), Emitter(t: .ring, e: 10, i: 0.7, c: 5, v: 1.5, r: 9, k: 1, cr: 1)])
+            stages.append(("seq-170", Stage(name: "q", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 14, waves: [w1, w2, w1]).sanitized()))
+        }
+        stages.append(("survive-ceil-sweep170", Stage(name: "u", mode: .survive, durationSec: 20, emitters: [
+            Emitter(t: .bounceRing, x: 0.3, y: 0.4, e: 20, i: 0.9, c: 12, v: 2.4, r: 7, ub: 1), Emitter(t: .giantOrb, x: 0.7, y: 0.3, e: 20, i: 1.4, c: 2, v: 2, r: 20, a: 170, bb: 1, ub: 1),
+            Emitter(t: .swayFan, x: 0.5, y: 0.6, e: 20, i: 0.4, c: 4, v: 2, r: 30, a: 180, ub: 1), Emitter(t: .sweep, x: 0.5, y: 0.5, e: 20, i: 0.15, c: 5, v: 2.5, r: 60, a: -120, mir: 1),
+        ], lifeMode: .hp, lifeCount: 16).sanitized()))
+        stages.append(("boss-beamwidth170", Stage(name: "w", mode: .boss, durationSec: 60, bossHp: 300, bossMove: 3,
+            emitters: [Emitter(t: .chargeBeam, i: 2, c: 2, r: 40, bw: 350), Emitter(t: .gridLaser, i: 3, c: 5, bw: 40), Emitter(t: .sweepLaser, i: 3, c: 1, r: 50, sz: 60, bw: 180)], lifeMode: .hp, lifeCount: 16).sanitized()))
+        // 弾に載る発射台: 狙い方・分裂・逆再生・大きさの変化・撃つ止める・段階つき。1つの弾に2つ載せるもの、たくさんの弾に載せるもの(上限)も
+        stages.append(("survive-carrier170", Stage(name: "r", mode: .survive, durationSec: 20, emitters: [
+            Emitter(t: .aim, x: 0.5, y: 0.15, e: 20, i: 2, c: 3, v: 0.9, r: 70), Emitter(t: .ring, e: 20, i: 0.6, c: 6, v: 1.4, r: 11, k: 1, cr: 1),
+            Emitter(t: .needle, s: 3, e: 15, i: 1.1, c: 1, v: 3, k: 2, aim: 2, jr: 20, bn: 1.5, bo: 1, cr: 1), Emitter(t: .chargeBeam, e: 20, i: 1.7, c: 1, v: 2, k: 3, bw: 60, cr: 1),
+        ], lifeMode: .hp, lifeCount: 18).sanitized()))
+        stages.append(("survive-carrier170-many", Stage(name: "r", mode: .survive, durationSec: 20, emitters: [
+            Emitter(t: .split, x: 0.5, y: 0.4, e: 20, i: 0.8, c: 30, v: 0.8, r: 90, om: 1), Emitter(t: .spiral, e: 20, i: 0.3, c: 3, v: 1.8, r: 13, k: 4, cr: 1),
+            Emitter(t: .stepShot, x: 0.2, y: 0.2, e: 20, i: 2, c: 8, v: 1, r: 15, rv: 1), Emitter(t: .mine, e: 20, i: 1.3, c: 2, v: 2, r: 0, k: 2, cr: 3),
+        ], lifeMode: .hp, lifeCount: 20).sanitized()))
+        // 弾の位置まで最後に比べられるよう、最後まで進むやさしいもの
+        for (n, child) in [Emitter(t: .ring, e: 10, i: 1.2, c: 3, v: 1.2, r: 17, k: 1, cr: 1), Emitter(t: .needleRing, e: 10, i: 1.5, c: 2, v: 2, r: 30, k: 2, aim: 2, jr: 30, cr: 1),
+                           Emitter(t: .orbit, e: 10, i: 1.6, c: 3, v: 1.5, k: 3, ow: 60, cr: 1), Emitter(t: .homing, e: 10, i: 2, c: 1, v: 1, r: 20, k: 4, mir: 1, bn: 2, bo: 2, cr: 1)].enumerated() {
+            stages.append(("survive-carrier170-mild\(n)", Stage(name: "r", mode: .survive, durationSec: 10, emitters: [
+                Emitter(t: n == 1 ? .bounce : n == 3 ? .stepShot : .timed, x: 0.3 + 0.1 * Double(n), y: 0.2, e: 10, i: 3.5, c: 3, v: 0.9, r: 50, ub: 1), child], lifeMode: .hp, lifeCount: 20).sanitized()))
+            var d = Stage(name: "r", mode: .damage, durationSec: 30, bossMove: 5, emitters: [Emitter(t: .cross, i: 4, c: 4, v: 0.8, r: 20, bs: 1), child], lifeMode: .hp, lifeCount: 20)
+            d.hx = [0.3, 0.5, 0.7]; d.hy = [0.1, 0.2, 0.3]
+            stages.append(("damage-carrier170-mild\(n)", d.sanitized()))
+        }
+        stages.append(("boss-carrier170", Stage(name: "r", mode: .boss, durationSec: 60, bossHp: 420, bossMove: 2, emitters: [
+            Emitter(t: .homing, i: 2.5, c: 3, v: 1, r: 40), Emitter(t: .ring, i: 0.8, c: 5, v: 1.6, r: 17, ph: 12, gz: 150, cr: 1, fx: 45), Emitter(t: .aim, i: 0.9, c: 2, v: 2, r: 20, k: 3, ph: 3, bs: 2, cr: 1),
+        ], lifeMode: .hp, lifeCount: 18, bossLook: 6, awaken: 2).sanitized()))
+
         var cases: [Case] = []
         var seed: UInt64 = 1
         let exportStart = Date()
