@@ -41,10 +41,8 @@ import SwiftUI
         let k = (Double(h) + age / 2.4).truncatingRemainder(dividingBy: 1)
         return UIColor(hue: CGFloat(k), saturation: max(0.55, s), brightness: max(0.9, b), alpha: 1)
     }
-    /// 回る角度(ラジアン)。1.1秒で1回転。左へ飛ぶ弾は反対まわり
-    static func spin(_ b: Bullet) -> CGFloat {
-        CGFloat(b.fxAge * 2 * Double.pi / 1.1) * (b.fxVX < 0 ? -1 : 1)
-    }
+    /// 回る角度(ラジアン)。1.1秒で1回転。飛ぶ向きで回り方を変えない(はね返る・曲がる弾の向きが、途中で飛んで見えるため)
+    static func spin(_ b: Bullet) -> CGFloat { CGFloat(b.fxAge * 2 * Double.pi / 1.1) }
 }
 
 /// ゲーム画面の、弾の演出の層(光・尾・出現の輪)。絵は使い回す

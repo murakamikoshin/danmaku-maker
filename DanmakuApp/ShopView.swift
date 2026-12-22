@@ -621,6 +621,7 @@ private struct CustomAnimRows: View {
             if !frames.isEmpty {
                 Button(role: .destructive) { cosmetics.removeCustomAnim(slot, state: state) } label: { Image(systemName: "trash").frame(width: 36, height: 36) }
                     .buttonStyle(.borderless)
+                    .accessibilityIdentifier("shop.custom.anim.delete.\(slot.rawValue).\(state.rawValue)")
                     .accessibilityLabel(Text("editor.delete"))
             }
             Button { picking = state } label: {

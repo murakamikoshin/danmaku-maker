@@ -185,3 +185,21 @@ final class ServerTableTests: XCTestCase {
         XCTAssertEqual(server, Set(Emitter.beamPatterns.map(\.rawValue)))
     }
 }
+
+/// 弾の演出(見た目だけ)の計算
+final class BulletFxTests: XCTestCase {
+    /// 瞬間移動・端から端への移動で、尾が画面を横切らない
+    func testTeleportDoesNotStretchTheTail() {
+        for t in Pattern.allCases where t.dragonMove == nil && t != .custom && !Emitter.beamPatterns.contains(t) {
+            var m = Emitter(t: t, x: 0.5, y: 0.3, e: 12, i: 1, c: 6, v: 2, r: 20, k: 0)
+            m.fx = BulletFx([.longTail]).rawValue
+            var sim = Simulation(stage: Stage(name: "t", mode: .survive, durationSec: 15, emitters: [m], lifeMode: .hp, lifeCount: 15), seed: 3)
+            for _ in 0..<(12 * 120) {
+                sim.step(.zero)
+                for b in sim.bullets where b.fx != 0 {
+                    XCTAssertLessThan((b.fxVX * b.fxVX + b.fxVY * b.fxVY).squareRoot() * 0.22, 460, "\(t)")
+                }
+            }
+        }
+    }
+}

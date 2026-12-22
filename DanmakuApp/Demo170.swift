@@ -1,8 +1,36 @@
 #if DEBUG
 import DanmakuCore
+import ImageIO
+import UIKit
+import UniformTypeIdentifiers
 
 /// 画面確認用(製品ビルドには入らない): 1.7.0 の新しい機能を使ったステージ
 enum Demo170 {
+    /// 色のちがう3コマの GIF を作って、写真を選んだときと同じ道すじで登録する(ふだん・攻撃・移動)
+    @MainActor static func installGifs() -> Bool {
+        func gif(_ colors: [UIColor]) -> Data {
+            let out = NSMutableData()
+            guard let dst = CGImageDestinationCreateWithData(out, UTType.gif.identifier as CFString, colors.count, nil) else { return Data() }
+            for c in colors {
+                let img = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 160)).image { x in
+                    c.setFill(); x.fill(CGRect(x: 0, y: 0, width: 200, height: 160))
+                    UIColor.white.setFill(); x.fill(CGRect(x: 80, y: 40, width: 40, height: 80))
+                }
+                CGImageDestinationAddImage(dst, img.cgImage!, [kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFDelayTime: 0.3]] as CFDictionary)
+            }
+            CGImageDestinationFinalize(dst)
+            return out as Data
+        }
+        let sets: [(CustomAnimState, [UIColor])] = [(.idle, [.systemBlue, .systemTeal, .systemIndigo]), (.attack, [.systemRed, .systemOrange]), (.move, [.systemGreen, .systemYellow])]
+        var ok = true
+        for slot in CustomSlot.allCases {
+            for (state, colors) in sets where slot.animStates.contains(state) {
+                ok = CosmeticsStore.shared.setCustomAnim(gif(colors), for: slot, state: state) && CustomAnimStore.frames(slot, state: state).count == colors.count && ok
+            }
+        }
+        return ok
+    }
+
     static func draft(_ n: Int) -> Draft {
         var d = Draft()
         d.name = "demo170-\(n)"; d.authorName = "demo"
@@ -27,6 +55,12 @@ enum Demo170 {
             d.mode = .boss; d.bossHp = 400; d.bossMove = 0; d.bmo = EnemyMotion.tilt.rawValue
             d.hx = [0.5, 0.25, 0.75]; d.hy = [0.2, 0.2, 0.2]
             d.emitters = [em(.wideBeam, 0.5, 0.2, 3, 1, 2, 60, 4), em(.needleRing, 0.5, 0.2, 1, 12, 2.6, 8, 1), em(.spinBeam, 0.5, 0.2, 4.2, 3, 2, 40, 2) { $0.bs = 2; $0.bw = 60 }]
+        case 4:   // 動くじぶんの画像: 雑魚と自機
+            d.emitters = [em(.ring, 0.3, 0.2, 1.4, 6, 1.2, 9, 1), em(.ring, 0.7, 0.2, 1.4, 6, 1.2, 9, 2) { $0.mv = 1 }]
+            d.mooks = 2; d.customMook = true; d.customShip = true
+        case 5:   // 動くじぶんの画像: ボス
+            d.mode = .boss; d.bossHp = 400; d.customBoss = true; d.bossSize = 2
+            d.emitters = [em(.ring, 0.5, 0.2, 1.6, 10, 1.6, 9, 1)]
         default:   // 編集: ロック・弾に乗せる
             d.emitters = [em(.ring, 0.5, 0.25, 1.6, 6, 1.2, 20, 1) { $0.lk = ["i", "c"]; $0.fx = BulletFx([.shortTail, .hue]).rawValue },
                           em(.ring, 0.5, 0.25, 0.7, 6, 1.4, 12, 2) { $0.cr = 1 }]

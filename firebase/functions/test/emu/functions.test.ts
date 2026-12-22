@@ -729,3 +729,25 @@ describe("不正対策(出し直し・限定公開の本数・利用停止・急
     expect(await callErr("rankedJoinQueue", { sv: 4 })).toMatch(/banned/);   // 版を送らないと、利用停止より先に「アップデートが必要」になる
   });
 });
+
+describe("1.7.0 の新しい機能を使ったステージ", () => {
+  it("弾に乗る発射台・弾の演出・針を使った生き残りを、リプレイの検証つきで公開できる", async () => {
+    const { id } = (await publish({ name: "乗る発射台", emitters: [{ ...emitter, fx: 57 }, { ...emitter, cr: 1, i: 0.7 }, { ...emitter, t: "needleRing", ub: 1 }] })) as { id: string };
+    const s = (await db.doc(`stages/${id}`).get()).data()!;
+    expect(s.needs).toBe(16);
+    expect(s.emitters[0].fx).toBe(57);
+    expect(s.emitters[1].cr).toBe(1);
+    expect(s.emitters[2]).toMatchObject({ t: "needleRing", ub: 1 });
+  }, 30000);
+  it("段階ごとの位置・撃ち始め・絵だけの動きを使ったダメージ勝負を公開できる", async () => {
+    await signUp();
+    const { id } = (await call("publishStage", { ...damageStage, name: "動くボス", emitters: [{ ...emitter, bs: 2.5 }], hx: [0.5, 0.3, 0.7], hy: [0.2, 0.2, 0.25], bmo: 5 })) as { id: string };
+    const s = (await db.doc(`stages/${id}`).get()).data()!;
+    expect(s).toMatchObject({ needs: 16, hx: [0.5, 0.3, 0.7], hy: [0.2, 0.2, 0.25], bmo: 5 });
+    expect(s.emitters[0].bs).toBe(2.5);
+  }, 30000);
+  it("乗せられない組み合わせは断る", async () => {
+    await signUp();
+    expect(await callErr("publishStage", { ...stage, emitters: [{ ...emitter, cr: 1 }] })).toMatch(/emitter-carrier/);
+  });
+});

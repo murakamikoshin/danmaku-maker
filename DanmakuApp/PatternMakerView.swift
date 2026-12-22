@@ -30,6 +30,8 @@ struct PatternMakerView: View {
     /// つかみ始めたときの線と、発射台の位置(指を動かすたびに、ここから計算し直す)
     @State private var grabbed: (path: [Double], origin: CGPoint, at: CGPoint)?
     /// 1つ前に戻すための控え
+    /// 描き始める前に線があったか(押しただけなら、その線に戻す)
+    @State private var hadLine = false
     @State private var history: [(path: [Double], origin: CGPoint, handles: [Int])] = []
     @State private var engine = PatternDemoEngine(source: Point(x: 180, y: 60), player: Point(x: 180, y: 290), sweepPlayer: false)
 
@@ -71,7 +73,7 @@ struct PatternMakerView: View {
                     GameTabs(items: [(Tool.draw, "maker.tool.draw"), (.bend, "maker.tool.bend"), (.source, "maker.tool.source")], selection: $tool, idPrefix: "maker.tool")
                     Text(hint).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     canvas
-                    if !path.isEmpty { fixRow }
+                    if !path.isEmpty || !history.isEmpty { fixRow }
                     controls
                     savedList
                 }
@@ -239,7 +241,7 @@ struct PatternMakerView: View {
                 .onChanged { v in
                     let p = CGPoint(x: min(fieldW, max(0, v.location.x / s)), y: min(fieldH, max(0, v.location.y / s)))
                     if tool != .draw { dragEdit(p); return }
-                    if !drawing { if !path.isEmpty { remember() }; drawing = true; raw = []; path = []; origin = p }
+                    if !drawing { hadLine = !path.isEmpty; if hadLine { remember() }; drawing = true; raw = []; path = []; origin = p }
                     raw.append((Date.timeIntervalSinceReferenceDate, p))
                 }
                 .onEnded { _ in if tool == .draw { finishDrawing() } else { endEdit() } })
@@ -259,7 +261,13 @@ struct PatternMakerView: View {
     /// 描き終わり: 描いた時間の流れ(速さ)のまま、PathData.step ごとの点に並べ直す
     private func finishDrawing() {
         drawing = false
-        guard let first = raw.first, let last = raw.last, last.t - first.t >= PathData.step * 2 else { raw = []; message = "maker.tooshort"; return }
+        guard let first = raw.first, let last = raw.last, last.t - first.t >= PathData.step * 2 else {
+            // 線のある所をうっかり押しただけで、前の線が消えないように戻す
+            raw = []
+            if hadLine { undo() }
+            message = "maker.tooshort"
+            return
+        }
         let duration = min(last.t - first.t, PathData.step * Double(PathData.pointRange.upperBound - 1))
         let n = Int(duration / PathData.step) + 1
         var out: [Double] = []
@@ -369,7 +377,7 @@ struct PatternMakerView: View {
                         Text(String(format: L("maker.item.detail"), item.copies, Double(item.path.count / 2 - 1) * PathData.step)).font(.caption2).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button { gameTap(); load(item) } label: { Chip(title: L("maker.edit"), selected: false) }.buttonStyle(BounceButtonStyle())
+                    Button { gameTap(); load(item) } label: { Chip(title: L("maker.edit"), selected: false) }.buttonStyle(BounceButtonStyle()).accessibilityIdentifier("maker.saved.edit")
                     // 消す前に確かめる。押せる範囲は 44pt、読み上げの名前つき
                     Button { gameTap(); deleting = item } label: {
                         Image(systemName: "trash").foregroundStyle(GameStyle.pinkColor).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -384,8 +392,13 @@ struct PatternMakerView: View {
 
     private func load(_ item: CustomPattern) {
         path = item.path; copies = item.copies; speed = item.speed; name = item.name; editingID = item.id
-        origin = CGPoint(x: 180, y: 60)
-        engine.source = Point(x: 180, y: 60)
+        // 線が枠の中に収まる場所に発射台を置く(はみ出した点は、つかんで直せない)
+        func place(_ v: [Double], _ size: CGFloat, _ std: Double) -> Double {
+            let lo = min(0, v.min() ?? 0), hi = max(0, v.max() ?? 0), a = 14 - lo, b = Double(size) - 14 - hi
+            return min(Double(size), max(0, a <= b ? min(b, max(a, std)) : (a + b) / 2))
+        }
+        moveOrigin(CGPoint(x: place(stride(from: 0, to: path.count, by: 2).map { path[$0] }, fieldW, 180),
+                           y: place(stride(from: 1, to: path.count, by: 2).map { path[$0] }, fieldH, 60)))
         message = nil; flipped = false
         // 前に作った弾幕は、描き直さずに直せる
         history = []; handles = PathEdit.handles(count: path.count / 2); picked = 0; tool = .bend

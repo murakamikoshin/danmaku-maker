@@ -219,7 +219,8 @@ final class Release160Tests: XCTestCase {
         XCTAssertTrue(Pattern.pack4.allSatisfy { $0.isPaid && $0.isPack4 && !$0.isPack3 })
         // 並びの番号が種に入るので、必ずいちばん後ろに足している
         let all = Pattern.allCases
-        XCTAssertEqual(Array(all.suffix(11)), Pattern.pack4)
+        XCTAssertEqual(Array(all.filter { !$0.isPack5 }.suffix(11)), Pattern.pack4)   // そのうしろは、1.7.0 のパック5だけ
+        XCTAssertEqual(Array(all.suffix(8)), Pattern.pack5)
         XCTAssertEqual(Product.patternPack4.yen, 600)
         XCTAssertEqual(Product.pattern(.zoneRain).yen, 300)
         XCTAssertEqual(Product.pattern(.pinball).yen, 100)

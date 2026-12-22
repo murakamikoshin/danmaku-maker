@@ -511,6 +511,7 @@ struct HomeView: View {
                 saved.update(e)
                 editingEntry = e
             }
+            if args.contains("-demo-gif") { precondition(Demo170.installGifs(), "GIF を登録できない") }
             // 画面確認用(1.7.0): 新しい機能を使ったステージで遊ぶ(-demo170 <番号>)・編集する(-demo170-edit <番号>)
             for (flag, edit) in [("-demo170", false), ("-demo170-edit", true)] {
                 if let i = args.firstIndex(of: flag), args.indices.contains(i + 1), let n = Int(args[i + 1]), playingMine == nil, editingEntry == nil, var e = saved.create() {

@@ -58,11 +58,16 @@ public struct Bullet: Equatable, Sendable {
     /// 直前に動いた速さ(px/秒。演出の尾の向きと長さに使う。見た目だけ)。描いた軌道や円を描く弾は vx, vy が動きと合わないので、位置の差から出す
     public var fxVX: Double = 0
     public var fxVY: Double = 0
+    /// これより速い動き(px/秒)は、瞬間移動とみなす
+    static let fxJumpSpeed = 2000.0
     /// 演出つきの弾の、見た目だけの時間と速さを進める(ゲーム・見本で同じ)。from は動く前の位置
     public mutating func stepFx(dt: Double, from: Point) {
         guard fx != 0, dt > 0 else { return }
         fxAge += dt
-        fxVX = (x - from.x) / dt; fxVY = (y - from.y) / dt
+        // 瞬間移動・反対の端への移動は、速さに数えない(尾が一瞬だけ画面を横切るのを防ぐ)。直前の速さのままにする
+        let dx = x - from.x, dy = y - from.y
+        guard (dx * dx + dy * dy).squareRoot() / dt < Bullet.fxJumpSpeed else { return }
+        fxVX = dx / dt; fxVY = dy / dt
     }
     /// 回復の弾(発射台の hl。1.6.0): 触れると消えて、ライフ・HP が1回復する。当たってもやられない
     public var heal = false

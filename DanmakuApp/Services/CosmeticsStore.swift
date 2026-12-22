@@ -92,7 +92,8 @@ final class CosmeticsStore: ObservableObject {
     @discardableResult
     func setCustomAnim(_ data: Data, for slot: CustomSlot, state: CustomAnimState) -> Bool {
         guard ownership.hasImageMotion, let frames = CustomAnimStore.decode(data), let first = frames.first else { return false }
-        if state == .idle, !CustomImageStore.save(first.image, for: slot) { return false }
+        // ふだんの画像がまだないのに、攻撃・移動の画像だけ選んだときも、使えるように1コマ目をふだんの画像にする
+        if state == .idle || !CustomImageStore.exists(slot), !CustomImageStore.save(first.image, for: slot) { return false }
         guard CustomAnimStore.save(frames, slot: slot, state: state) else { return false }
         customImageRevision += 1
         return true
