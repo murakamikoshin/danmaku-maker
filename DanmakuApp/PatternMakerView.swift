@@ -46,7 +46,10 @@ struct PatternMakerView: View {
             .onAppear {
                 // 画面確認用: 線を1本入れて、直すところを開く
                 if ProcessInfo.processInfo.arguments.contains("-maker-demo"), path.isEmpty {
-                    path = (0..<40).flatMap { [Double($0) * 5 - 100, 60 * sin(Double($0) / 6) + Double($0) * 3] }
+                    path = (0..<40).flatMap { (n: Int) -> [Double] in
+                        let u = Double(n), y: Double = 60 * sin(u / 6)
+                        return [u * 5 - 100, y + u * 3]
+                    }
                     handles = PathEdit.handles(count: 40); picked = 3; tool = .bend
                     path = PathEdit.shift(path, dx: 0, dy: -20)
                 }
