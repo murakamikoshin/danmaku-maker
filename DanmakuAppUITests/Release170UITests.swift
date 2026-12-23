@@ -307,4 +307,24 @@ final class Release170UITests: XCTestCase {
         XCTAssertTrue(find("editor.wave.add.boss").exists)
         snap("sequence")
     }
+
+    /// 連戦: いちばん下の「場面を足す」まで送れて、足せる(送るたびの画面も残す)
+    func testSequenceReachesBottom() {
+        launch(["-demo170-edit", "3"])
+        XCTAssertTrue(exists("editor.close", timeout: 20))
+        tap("editor.mode.sequence")
+        sleep(1)
+        let add = el("editor.wave.add.boss")
+        for n in 1...40 {
+            if hittable(add) { break }
+            swipe(up: true)
+            if n % 3 == 0 { snap("seq-\(n)") }
+        }
+        snap("seq-end")
+        XCTAssertTrue(hittable(add), "場面を足すボタンまで送れない")
+        add.tap()
+        sleep(1); snap("seq-added")
+        XCTAssertTrue(find("editor.wave.delete.2").exists, "場面が増えていない")
+        snap("seq-third")
+    }
 }
