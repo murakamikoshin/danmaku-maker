@@ -23,6 +23,8 @@ for (const [id, name] of [['move.circle', 'Emitter Move Circle'], ['move.eight',
 for (const [id, name] of [['pattern.zoneRain', 'Alert Downpour Pattern'], ['pattern.encircle', 'Encirclement Pattern'], ['pattern.slideLaser', 'Sliding Laser Pattern'], ['pattern.uprising', 'Uprising Pattern'], ['pattern.pinball', 'Pinball Pattern'], ['pattern.wrapShot', 'Loop Shot Pattern'], ['pattern.trailDrop', 'Parting Gift Pattern'], ['pattern.stepShot', 'Step Shot Pattern'], ['pattern.pendulum', 'Pendulum Pattern'], ['pattern.constellation', 'Constellation Pattern'], ['pattern.proximity', 'Proximity Fuse Pattern'], ['patternpack4', 'Pattern Pack 4'], ['bossmove.chase', 'Boss Move Chase'], ['healshot', 'Healing Bullets'], ['bosstalk', 'Boss Talk'], ['bosslastwords', 'Boss Last Words']]) items.push([id, name]);
 // 発射台を増やす(2026-12-18 追加。1.6.3)
 for (const [id, name] of [['emitters.1', 'More Emitters 1'], ['emitters.2', 'More Emitters 2'], ['emitters.3', 'More Emitters 3'], ['emitterpack', 'Emitters Up To 40']]) items.push([id, name]);
+// 弾幕パック5・弾の演出・発射台から発射台・動く自作画像(2026-12-23 追加。1.7.0)
+for (const [id, name] of [['patternpack5', 'Pattern Pack 5'], ['bulletfx', 'Bullet Effects Set'], ['carrier', 'Emitter From Emitter'], ['imagemotion', 'Animated Custom Images']]) items.push([id, name]);
 const only = process.argv[2];
 
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');
