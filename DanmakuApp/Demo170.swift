@@ -61,6 +61,12 @@ enum Demo170 {
         case 5:   // 動くじぶんの画像: ボス
             d.mode = .boss; d.bossHp = 400; d.customBoss = true; d.bossSize = 2
             d.emitters = [em(.ring, 0.5, 0.2, 1.6, 10, 1.6, 9, 1)]
+        case 10..<18:   // パック5を1つずつ(ボス戦)
+            let p = Pattern.pack5[n - 10]
+            var m = Emitter(t: .ring, x: 0.5, y: 0.2, e: 60)
+            m.changePattern(to: p)
+            m.fx = Emitter.beamPatterns.contains(p) ? nil : BulletFx([.shortTail]).rawValue
+            d.mode = .boss; d.bossHp = 400; d.emitters = [m]
         default:   // 編集: ロック・弾に乗せる
             d.emitters = [em(.ring, 0.5, 0.25, 1.6, 6, 1.2, 20, 1) { $0.lk = ["i", "c"]; $0.fx = BulletFx([.shortTail, .hue]).rawValue },
                           em(.ring, 0.5, 0.25, 0.7, 6, 1.4, 12, 2) { $0.cr = 1 }]

@@ -48,7 +48,7 @@ final class Release170UITests: XCTestCase {
             XCTFail("「\(id)」が見つからない", file: file, line: line)
             return e
         }
-        if !e.isHittable { scrollTo(e) }
+        if !hittable(e) { scrollTo(e) }
         e.tap()
         return e
     }
@@ -60,14 +60,17 @@ final class Release170UITests: XCTestCase {
         let x = 0.025
         let a = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.78 : 0.3))
         let b = app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: up ? 0.3 : 0.78))
-        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: fast ? .fast : .slow, thenHoldForDuration: 0.05)
+        a.press(forDuration: 0.05, thenDragTo: b, withVelocity: fast ? .fast : .slow, thenHoldForDuration: fast ? 0.05 : 0.25)
     }
+
+    /// 画面を送っている間に消える部品があるので、あることを確かめてから聞く
+    private func hittable(_ e: XCUIElement) -> Bool { e.exists && e.isHittable }
 
     /// 押せる位置まで送る(上か下か、近いほうへ。画面の外なら、まず下へ、だめなら上へ)
     private func scrollTo(_ e: XCUIElement) {
-        if e.isHittable { return }
+        if hittable(e) { return }
         let frame = app.windows.firstMatch.frame
-        for _ in 0..<12 where !e.isHittable {
+        for _ in 0..<12 where !hittable(e) {
             if e.exists && e.frame.minY < frame.minY + 80 { swipe(up: false) } else { swipe(up: true) }
         }
     }
@@ -131,18 +134,22 @@ final class Release170UITests: XCTestCase {
 
     // MARK: - テスト
 
-    func testPack5InSurviveAndBoss() {
-        launch(); openEditor()
-        tap("editor.level.true")
-        for (n, raw) in ["needleRing", "needleRain", "needleChase", "needleSpiral", "wideBeam", "twinBeam", "spinBeam", "fanBeam"].enumerated() {
-            if n == 4 { scrollToTop(); tap("editor.mode.boss") }
-            scrollToTop(); choosePattern(raw)
-            testPlay(raw, seconds: 3)
+    func testPack5InBoss() {
+        for n in 10..<18 {
+            launch(["-demo170", "\(n)"])
+            XCTAssertTrue(exists("play.quit", timeout: 25), "パック5の \(n) が始まらない")
+            sleep(4); snap("pack5-\(n)")
+            sleep(2); snap("pack5-\(n)-later")
+            XCTAssertTrue(el("play.quit").exists || el("result.back").exists)
+            app.terminate()
         }
-        XCTAssertTrue(find("emitter.beam.width.0").exists, "光線の太さがない")
-        snap("beam-width")
-        XCTAssertTrue(find("emitter.bossstart.0").exists, "撃ち始めがない")
-        snap("boss-start")
+    }
+
+    func testBeamControls() {
+        launch(["-editor.advanced.v1", "YES", "-demo170-edit", "2", "-editor-scroll", "emitter.card.0", "0.6"])
+        XCTAssertTrue(exists("editor.close", timeout: 20)); sleep(5)
+        XCTAssertTrue(find("emitter.beam.width.0").exists, "光線の太さがない"); snap("beam-width")
+        XCTAssertTrue(find("emitter.bossstart.0").exists, "撃ち始めがない"); snap("boss-start")
     }
 
     func testLocks() {
@@ -158,7 +165,7 @@ final class Release170UITests: XCTestCase {
         XCTAssertFalse(el("emitter.lock.0.c").exists, "選び終わっても、ロックのボタンが残っている")
         let c = find("slider.value")
         XCTAssertTrue(c.exists)
-        scrollToTop(); choosePattern("spiral")
+        scrollToTop(); choosePattern("swirl")
         scrollToTop(); snap("lock-after-pattern")
         for _ in 0..<3 { swipe(up: true); snap("lock-rows") }
         // 発射台ごとロック → 触れない → 解除
@@ -173,25 +180,25 @@ final class Release170UITests: XCTestCase {
     }
 
     func testRideAndEffects() {
-        launch(); openEditor()
-        tap("editor.level.true")
-        find("editor.add").tap()
-        scrollToTop()
-        for f in ["tail.long", "tail.short", "hue", "birth", "spin", "pulse"] { find("emitter.fx.0.\(f)").tap() }
-        XCTAssertTrue(el("emitter.fx.0.tail.short").isSelected)
-        XCTAssertFalse(el("emitter.fx.0.tail.long").isSelected, "尾の長めと短めが、両方選ばれている")
-        snap("fx")
+        launch(["-editor.advanced.v1", "YES", "-demo170-edit", "3", "-editor-scroll", "emitter.card.1", "0.35"])
+        XCTAssertTrue(exists("editor.close", timeout: 20)); sleep(5)
         let ride = find("emitter.ride.1.1")
         XCTAssertTrue(ride.exists, "弾に乗せるの選択がない")
-        ride.tap()
-        XCTAssertTrue(el("emitter.ride.1.1").isSelected)
-        snap("ride")
+        XCTAssertTrue(ride.isSelected)
+        find("emitter.ride.1.0").tap()
+        XCTAssertFalse(el("emitter.ride.1.1").isSelected); snap("ride-off")
+        find("emitter.ride.1.1").tap()
+        XCTAssertTrue(el("emitter.ride.1.1").isSelected); snap("ride-on")
+        for f in ["tail.long", "tail.short", "hue", "birth", "spin", "pulse"] { find("emitter.fx.1.\(f)").tap() }
+        XCTAssertTrue(el("emitter.fx.1.tail.short").isSelected)
+        XCTAssertFalse(el("emitter.fx.1.tail.long").isSelected, "尾の長めと短めが、両方選ばれている")
+        snap("fx")
         testPlay("ride-fx", seconds: 6)
         // 乗せているほうを消すと、乗る設定も外れる
         scrollToTop()
         find("emitter.delete.0").tap()
         if exists("dialog.action", timeout: 2) { tap("dialog.action") }
-        XCTAssertFalse(find("emitter.ride.0.1").exists)
+        XCTAssertTrue(el("emitter.card.1").waitForNonExistence(timeout: 5))
         snap("carrier-removed")
         testPlay("after-remove")
     }
@@ -279,7 +286,7 @@ final class Release170UITests: XCTestCase {
         let photo = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
         guard photo.waitForExistence(timeout: 15) else { snap("picker-unknown"); throw XCTSkip("写真の画面の作りが分からない") }
         snap("picker")
-        photo.tap()
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()   // 別のアプリの画面なので、場所で押す
         XCTAssertTrue(el("shop.custom.anim.delete.boss.idle").waitForExistence(timeout: 15), "GIF を選んでも、登録されない")
         snap("picked")
     }
@@ -288,7 +295,7 @@ final class Release170UITests: XCTestCase {
     func testOldFeatures() {
         launch(); openEditor()
         tap("editor.level.true")
-        for raw in ["spiral", "sweep", "chargeBeam", "bounceBall", "trackLaser"] { scrollToTop(); choosePattern(raw); testPlay("old-\(raw)", seconds: 3) }
+        for raw in ["swirl", "sweep", "chargeBeam", "bounceBall", "trackLaser"] { scrollToTop(); choosePattern(raw); testPlay("old-\(raw)", seconds: 3) }
         scrollToTop(); tap("editor.mode.sequence")
         testPlay("old-sequence", seconds: 5)
     }

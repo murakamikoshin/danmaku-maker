@@ -188,7 +188,8 @@ struct PatternMakerView: View {
 
     private func endEdit() {
         // 点を選んだだけ(動かしていない)なら、控えは要らない
-        if let g = grabbed, g.path == path, g.origin == origin { _ = history.popLast() }
+        guard let g = grabbed else { return }
+        if g.path == path, g.origin == origin { _ = history.popLast() }
         grabbed = nil
         flipped = false
     }
@@ -239,12 +240,14 @@ struct PatternMakerView: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { v in
+                    // 枠のすぐ外(画面の端)から始めた指は、画面を送るためのもの。線を描いたり曲げたりしない
+                    guard CGRect(origin: .zero, size: geo.size).contains(v.startLocation) else { return }
                     let p = CGPoint(x: min(fieldW, max(0, v.location.x / s)), y: min(fieldH, max(0, v.location.y / s)))
                     if tool != .draw { dragEdit(p); return }
                     if !drawing { hadLine = !path.isEmpty; if hadLine { remember() }; drawing = true; raw = []; path = []; origin = p }
                     raw.append((Date.timeIntervalSinceReferenceDate, p))
                 }
-                .onEnded { _ in if tool == .draw { finishDrawing() } else { endEdit() } })
+                .onEnded { _ in if tool == .draw { if drawing { finishDrawing() } } else { endEdit() } })
         }
         .aspectRatio(fieldW / fieldH, contentMode: .fit)
         .background(GameStyle.night, in: PixelRect(cornerRadius: 14))
