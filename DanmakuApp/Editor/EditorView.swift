@@ -1430,8 +1430,19 @@ private struct WavesSection: View {
     let onTestFrom: (Int) -> Void
 
     var body: some View {
-        // VStack でまとめず、外の LazyVStack に1枚ずつ並べる(画面から遠い場面のカードは作らない。連戦で下へ行くほど重くなっていた)
-        Group {
+        // 発射台が多い連戦は、VStack でまとめず、外の LazyVStack に1枚ずつ並べる(画面から遠い場面のカードは作らない。連戦で下へ行くほど重くなっていた)。
+        // 少ない連戦は、まとめて置く(1.7.0)。場面のカードは縦にとても長く、作ったり捨てたりするたびに高さが測り直されて、下へ送っている途中で上へ戻されていた
+        if model.draft.waves.reduce(0, { $0 + $1.emitters.count }) <= Self.keepAllLimit {
+            VStack(alignment: .leading, spacing: 14) { cards }
+        } else {
+            cards
+        }
+    }
+
+    /// 発射台の合計がここまでなら、場面のカードを全部置いたままにする
+    private static let keepAllLimit = 8
+
+    @ViewBuilder private var cards: some View {
             GamePanel(title: "editor.waves", tint: GameStyle.violet) {
                 HStack {
                     Text(String(format: L("editor.waves.count"), model.draft.waves.count)).font(.system(size: 14, weight: .heavy))
@@ -1463,7 +1474,6 @@ private struct WavesSection: View {
                 AddButton(enabled: model.canAddWave, title: "editor.wave.add.boss") { model.addWave(.boss) }
                     .accessibilityIdentifier("editor.wave.add.boss")
             }
-        }
     }
 }
 

@@ -315,9 +315,18 @@ final class Release170UITests: XCTestCase {
         tap("editor.mode.sequence")
         sleep(1)
         let add = el("editor.wave.add.boss")
+        // 下へ送っているのに上へ戻されないこと: 場面2の見出し(消すボタン)の位置が、送るたびに上がり続ける
+        let second = el("editor.wave.delete.1")
+        var last = CGFloat.infinity
         for n in 1...40 {
             if hittable(add) { break }
             swipe(up: true)
+            let y = second.exists ? second.frame.minY : -.infinity
+            if y != -.infinity {
+                XCTAssertLessThan(y, last + 5, "\(n) 回目で上へ戻された")
+                last = y
+            }
+            print("SEQ \(n) y=\(y)")
             if n % 3 == 0 { snap("seq-\(n)") }
         }
         snap("seq-end")

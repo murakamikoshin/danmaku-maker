@@ -63,6 +63,23 @@ if (inReview.includes(ver.attributes.appStoreState)) {
   }
   if (inReview.includes(ver.attributes.appStoreState)) throw new Error("審査の取り下げが終わらなかった");
 }
+// 1.6) 審査に通って、配信ボタン待ち(手動配信)なら、その承認を取り下げて、ビルドを選び直せる状態に戻す
+// (まだ配信していない版だけ。配信中の版には触らない)
+if (ver.attributes.appStoreState === "PENDING_DEVELOPER_RELEASE") {
+  const cur = (await api("GET", `/appStoreVersions/${ver.id}/build`)).data;
+  if (cur?.attributes.version === String(build)) { console.log(`ビルド ${build} は、もう審査に通っている(配信ボタン待ち)`); process.exit(0); }
+  const s = (await api("GET", `/appStoreVersions/${ver.id}/appStoreVersionSubmission`)).data;
+  if (!s) throw new Error("取り下げる提出が見つからない");
+  await api("DELETE", `/appStoreVersionSubmissions/${s.id}`);
+  console.log(`配信ボタン待ちの版(ビルド ${cur?.attributes.version})を取り下げた`);
+  for (let i = 0; i < 40; i++) {
+    await sleep(15_000);
+    ver = (await api("GET", `/appStoreVersions/${ver.id}`)).data;
+    console.log(`  取り下げ待ち(${ver.attributes.appStoreState})`);
+    if (ver.attributes.appStoreState !== "PENDING_DEVELOPER_RELEASE") break;
+  }
+  if (ver.attributes.appStoreState === "PENDING_DEVELOPER_RELEASE") throw new Error("取り下げが終わらなかった");
+}
 if (releaseType && ver.attributes.releaseType !== releaseType) {
   await api("PATCH", `/appStoreVersions/${ver.id}`, { type: "appStoreVersions", id: ver.id, attributes: { releaseType } });
   console.log(`リリースの仕方: ${releaseType}`);
