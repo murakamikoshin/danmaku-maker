@@ -2,6 +2,7 @@
 // 使い方: ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_PATH を環境変数で渡して
 //   node tools/asc_api_iaps.mjs <ci/asc_iaps_request.json>
 // 中身: {"submit": false, "products": [{ "id", "yen", "ref", "ja": [名前, 説明], "en": [名前, 説明], "notes", "shot": "ci/iap_shots/x.png" }]}
+// {"list": true} だけなら、何も変えずに全商品の状態を書き出す。
 // 何度流しても、できている部分は飛ばす。submit を true にすると、審査に出せる状態の商品を審査へ出す。
 import { createHash, createSign } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
@@ -34,6 +35,19 @@ async function all(path) {
 const rel = (type, id) => ({ data: { type, id } });
 
 const have = await all(`/v1/apps/${APP_ID}/inAppPurchasesV2?limit=200`);
+// "list": true なら、何も変えずに、全商品の状態と、出ている版だけを書き出す
+if (req.list) {
+  for (const v of (await all(`/v1/apps/${APP_ID}/appStoreVersions?limit=10`)).slice(0, 4)) console.log(`VER ${v.attributes.versionString} ${v.attributes.appStoreState}`);
+  for (const x of have) {
+    let avail = "?", price = "?";
+    try { const a = await api("GET", `/v2/inAppPurchases/${x.id}/inAppPurchaseAvailability`); const t = await api("GET", `/v1/inAppPurchaseAvailabilities/${a.data.id}/availableTerritories?limit=200`); avail = `${t.data.length}${t.data.some((c) => c.id === "JPN") ? "+JPN" : "-JPNなし"}`; } catch (e) { avail = `なし(${e.status})`; }
+    try { const q = await api("GET", `/v1/inAppPurchasePriceSchedules/${x.id}/manualPrices?limit=5&filter[territory]=JPN&include=inAppPurchasePricePoint`); price = (q.included ?? []).map((i) => i.attributes.customerPrice).join("/") || "なし"; } catch (e) { price = `?(${e.status})`; }
+    console.log(`IAP ${x.attributes.productId} ${x.attributes.state} ${avail} ¥${price}`);
+  }
+  for (const g of await all(`/v1/apps/${APP_ID}/subscriptionGroups?limit=20`))
+    for (const x of await all(`/v1/subscriptionGroups/${g.id}/subscriptions?limit=50`)) console.log(`SUB ${x.attributes.productId} ${x.attributes.state}`);
+  process.exit(0);
+}
 const territories = (await all("/v1/territories?limit=200")).map((t) => ({ type: "territories", id: t.id }));
 let failed = 0;
 for (const p of req.products) {
