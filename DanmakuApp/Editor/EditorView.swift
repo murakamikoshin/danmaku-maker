@@ -37,10 +37,139 @@ struct EditorView: View {
         self.onClose = onClose
     }
 
+    /// 連戦の画面を、全部置いたままの並び(VStack)にするか。
+    /// LazyVStack は、画面の外の部品の高さを見積もって並べる。場面のカードは縦に 2000〜3000 もあり、見積もりとの差が大きくて、
+    /// 下へ送っている途中で上へ戻されていた(1.7.0 の総点検で見つけた)。発射台がとても多い連戦だけは、重くならないよう LazyVStack のまま。
+    /// 編集の途中で切り替わると位置が飛ぶので、開いたときと、クリア条件を変えたときにだけ決める
+    private var keepsAll: Bool { model.draft.mode == .sequence && !manyEmitters }
+    @State private var manyEmitters = false
+    private func decideKeepsAll() { manyEmitters = model.draft.waves.reduce(0) { $0 + $1.emitters.count } > 12 }
+
+    /// エディタの中身(上から順)
+    @ViewBuilder private var editorItems: some View {
+        GameTabs(items: [(false, "editor.simple"), (true, "editor.advanced")], selection: $advanced, idPrefix: "editor.level")
+        Text(advanced ? "editor.advanced.note" : "editor.simple.note").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
+        GamePanel(title: "editor.condition") {
+            ModeCards(mode: model.draft.mode, onSelect: model.setMode)
+        }
+        GamePanel(title: "editor.section.basic", tint: GameStyle.cyanColor) {
+            NameFields(draft: $model.draft)
+        }
+        ShotPanel(model: model)
+        if model.draft.mode != .sequence {
+            TimingPanel(model: model)
+            // ボスの見た目・大きさ・覚醒(と雑魚)。ボスの動きの欄(時間の欄)のすぐ下に置く。
+            // ボス戦では「かんたん」でも出す(奥にあって見つけにくかったため)。耐久の雑魚は「くわしく」だけ
+            if advanced || model.draft.mode != .survive {
+                GamePanel(title: "editor.enemy", tint: GameStyle.violet) {
+                    EnemyControls(showBoss: model.draft.mode != .survive,
+                                  bossSize: $model.draft.bossSize, bossLook: $model.draft.bossLook,
+                                  mooks: $model.draft.mooks, mookLook: $model.draft.mookLook, awaken: $model.draft.awaken,
+                                  mooksBreakable: $model.draft.mooksBreakable,
+                                  mookHits: $model.draft.mookHits,
+                                  mooksClear: model.draft.mode == .survive ? $model.draft.mooksClear : nil,
+                                  bodyHit: model.draft.mode != .survive ? $model.draft.bodyHit : nil,
+                                  phaseCount: model.draft.phases ?? 3,
+                                  forms: $model.draft.forms,
+                                  dragonCutIn: Binding(get: { model.draft.noCutIn != true }, set: { model.draft.noCutIn = $0 ? nil : true }),
+                                  bossMotion: $model.draft.bmo, mookMotion: $model.draft.mmo,
+                                  usesCharacterPatterns: model.draft.emitters.contains { $0.t.bossCharacter != nil },
+                                  convertCharacterPatterns: { model.convertCharacterPatterns() })
+                }
+                .id("editor.section.enemy")
+                // ボスの段階の数と、段階の名前・必殺技(1.3.0)
+                if model.draft.mode != .survive {
+                    GamePanel(title: "editor.section.phases", tint: GameStyle.pinkColor) {
+                        BossPhaseControls(phases: $model.draft.phases, info: $model.draft.phaseInfo, byTime: model.draft.mode == .damage,
+                                          showNames: advanced, onCountChange: { model.draft.setPhaseCount($0) },
+                                          moves: $model.draft.pm, baseMove: model.draft.bossMove, character: BossCharacter.of(look: model.draft.bossLook) != nil,
+                                          holds: model.draft.mode == .boss ? $model.draft.pd : nil,
+                                          limit: model.draft.duration,
+                                          homes: PhaseHomes(x: $model.draft.hx, y: $model.draft.hy, baseX: model.draft.bossX, baseY: model.draft.bossY))
+                    }
+                    .id("editor.section.phases")
+                }
+            }
+            if advanced { EffectsPanel(model: model) }
+        }
+        if advanced {
+            LifePanel(model: model)
+            BGMPanel(model: model)
+            LookPanel(model: model)
+            RewardFxPanel(model: model)
+            WorldPreviewPanel(model: model)
+            MarkerPanel(model: model)
+            CustomLookPanel(model: model)
+        }
+        if model.draft.mode == .sequence {
+            // 連戦の場面(場面ごとの時間・敵・発射台)。ほかのクリア条件と同じく、発射台はライフ・BGM・見た目などの下に置く
+            WavesSection(model: model, advanced: advanced) { from in
+                // 連戦の、その場面からのテスト(前の場面を飛ばす)。クリアしても、投稿に要るクリア確認にはしない
+                var s = model.stage
+                s.waves = Array((s.waves ?? []).dropFirst(from))
+                testRun = TestRun(stage: s, customs: model.draft.customImages, fromWave: from)
+            }
+        } else {
+            ForEach(Array(model.draft.emitters.indices), id: \.self) { i in
+                // プレビューは、カードの設定を動かしている間も画面の上に残す(下の項目を設定しながら見える)
+                Section {
+                    EmitterCard(index: i, emitter: safeEmitter(i), isBoss: model.draft.mode != .survive,
+                                phaseCount: model.draft.phases ?? 3,
+                                look: PreviewLook(draft: model.draft), siblings: model.draft.emitters, advanced: advanced,
+                                duration: model.draft.duration == 0 ? 180 : model.draft.duration, canDelete: model.draft.emitters.count > 1,
+                                onDelete: { model.removeEmitter(at: i); collapsedCards = [] },
+                                externalCollapsed: collapsedBinding(i), showPreview: false)
+                        .id(EmitterListSheet.cardID(i))
+                } header: {
+                    if !collapsedCards.contains(i) {
+                        EmitterPreview(emitter: safeEmitter(i).wrappedValue, carrier: safeEmitter(i).wrappedValue.carrier(in: model.draft.emitters, index: i),
+                                       isBoss: model.draft.mode != .survive, look: PreviewLook(draft: model.draft).inPhase(safeEmitter(i).wrappedValue.ph))
+                            .frame(maxHeight: 200)
+                            .frame(maxWidth: .infinity)
+                            .padding(6)
+                            .background(GameStyle.night, in: PixelRect(cornerRadius: 14))
+                            .overlay(PixelRect(cornerRadius: 14).stroke(GameStyle.edge))
+                            .padding(.vertical, 4)
+                            .background(GameStyle.night)
+                    }
+                }
+            }
+            AddButton(enabled: model.canAdd) { model.addEmitter() }
+                .accessibilityIdentifier("editor.add")
+            PasteButton(enabled: model.canAdd) { model.pasteEmitter($0) }
+            MoreEmittersButton(count: model.draft.emitters.count, limit: model.emitterLimit)
+        }
+
+        StatusBox(verified: model.isVerified)
+        HStack(spacing: 10) {
+            GameActionButton(title: "editor.test", systemImage: "play.fill", fill: GameStyle.cyan) {
+                testRun = TestRun(stage: model.stage, customs: model.draft.customImages)
+            }
+            .accessibilityIdentifier("editor.test")
+            GameActionButton(title: model.isPublished ? "editor.posted" : (model.isVerified ? "editor.post" : "editor.post.unlisted"), systemImage: "paperplane.fill", fill: GameStyle.accent,
+                             enabled: !model.isPublished) {
+                // 名前が空なら、先に入力画面を挟む
+                if model.canPublish { publishing = true } else { naming = true }
+            }
+            .accessibilityIdentifier("editor.post")
+        }
+        // 投稿ボタンが押せない理由を、はっきり出す
+        if !model.isPublished, !model.isVerified {
+            Text("editor.hint.unlisted").font(.caption.bold()).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // ボス戦・ダメージ勝負: 途中の段階からすぐ試せる(1.4.3。テストプレイは、ふつう第1段階から始まる)
+        if model.draft.mode != .survive && model.draft.mode != .sequence, (model.draft.phases ?? 3) >= 2 {
+            PhaseTestButtons(count: model.draft.phases ?? 3) { n in
+                testRun = TestRun(stage: model.stage, customs: model.draft.customImages, fromPhase: n)
+            }
+        }
+    }
+
     var body: some View {
         screenContent.hidesBannerWhileShown()
             // 置ける発射台の数(1.6.3): 持っている「発射台を増やす」に合わせる(ショップで買ったら、すぐ増える)
-            .onAppear { model.emitterLimit = cosmetics.ownership.emitterLimit }
+            .onAppear { model.emitterLimit = cosmetics.ownership.emitterLimit; decideKeepsAll() }
+            .onChange(of: model.draft.mode) { _ in decideKeepsAll() }
             .onChange(of: cosmetics.ownership.emitterLimit) { model.emitterLimit = $0 }
     }
 
@@ -68,122 +197,11 @@ struct EditorView: View {
             }
             ScrollViewReader { scroller in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14, pinnedViews: [.sectionHeaders]) {
-                    GameTabs(items: [(false, "editor.simple"), (true, "editor.advanced")], selection: $advanced, idPrefix: "editor.level")
-                    Text(advanced ? "editor.advanced.note" : "editor.simple.note").font(.caption).foregroundStyle(.secondary).padding(.horizontal, 4)
-                    GamePanel(title: "editor.condition") {
-                        ModeCards(mode: model.draft.mode, onSelect: model.setMode)
-                    }
-                    GamePanel(title: "editor.section.basic", tint: GameStyle.cyanColor) {
-                        NameFields(draft: $model.draft)
-                    }
-                    ShotPanel(model: model)
-                    if model.draft.mode != .sequence {
-                        TimingPanel(model: model)
-                        // ボスの見た目・大きさ・覚醒(と雑魚)。ボスの動きの欄(時間の欄)のすぐ下に置く。
-                        // ボス戦では「かんたん」でも出す(奥にあって見つけにくかったため)。耐久の雑魚は「くわしく」だけ
-                        if advanced || model.draft.mode != .survive {
-                            GamePanel(title: "editor.enemy", tint: GameStyle.violet) {
-                                EnemyControls(showBoss: model.draft.mode != .survive,
-                                              bossSize: $model.draft.bossSize, bossLook: $model.draft.bossLook,
-                                              mooks: $model.draft.mooks, mookLook: $model.draft.mookLook, awaken: $model.draft.awaken,
-                                              mooksBreakable: $model.draft.mooksBreakable,
-                                              mookHits: $model.draft.mookHits,
-                                              mooksClear: model.draft.mode == .survive ? $model.draft.mooksClear : nil,
-                                              bodyHit: model.draft.mode != .survive ? $model.draft.bodyHit : nil,
-                                              phaseCount: model.draft.phases ?? 3,
-                                              forms: $model.draft.forms,
-                                              dragonCutIn: Binding(get: { model.draft.noCutIn != true }, set: { model.draft.noCutIn = $0 ? nil : true }),
-                                              bossMotion: $model.draft.bmo, mookMotion: $model.draft.mmo,
-                                              usesCharacterPatterns: model.draft.emitters.contains { $0.t.bossCharacter != nil },
-                                              convertCharacterPatterns: { model.convertCharacterPatterns() })
-                            }
-                            .id("editor.section.enemy")
-                            // ボスの段階の数と、段階の名前・必殺技(1.3.0)
-                            if model.draft.mode != .survive {
-                                GamePanel(title: "editor.section.phases", tint: GameStyle.pinkColor) {
-                                    BossPhaseControls(phases: $model.draft.phases, info: $model.draft.phaseInfo, byTime: model.draft.mode == .damage,
-                                                      showNames: advanced, onCountChange: { model.draft.setPhaseCount($0) },
-                                                      moves: $model.draft.pm, baseMove: model.draft.bossMove, character: BossCharacter.of(look: model.draft.bossLook) != nil,
-                                                      holds: model.draft.mode == .boss ? $model.draft.pd : nil,
-                                                      limit: model.draft.duration,
-                                                      homes: PhaseHomes(x: $model.draft.hx, y: $model.draft.hy, baseX: model.draft.bossX, baseY: model.draft.bossY))
-                                }
-                                .id("editor.section.phases")
-                            }
-                        }
-                        if advanced { EffectsPanel(model: model) }
-                    }
-                    if advanced {
-                        LifePanel(model: model)
-                        BGMPanel(model: model)
-                        LookPanel(model: model)
-                        RewardFxPanel(model: model)
-                        WorldPreviewPanel(model: model)
-                        MarkerPanel(model: model)
-                        CustomLookPanel(model: model)
-                    }
-                    if model.draft.mode == .sequence {
-                        // 連戦の場面(場面ごとの時間・敵・発射台)。ほかのクリア条件と同じく、発射台はライフ・BGM・見た目などの下に置く
-                        WavesSection(model: model, advanced: advanced) { from in
-                            // 連戦の、その場面からのテスト(前の場面を飛ばす)。クリアしても、投稿に要るクリア確認にはしない
-                            var s = model.stage
-                            s.waves = Array((s.waves ?? []).dropFirst(from))
-                            testRun = TestRun(stage: s, customs: model.draft.customImages, fromWave: from)
-                        }
+                Group {
+                    if keepsAll {
+                        VStack(alignment: .leading, spacing: 14) { editorItems }
                     } else {
-                        ForEach(Array(model.draft.emitters.indices), id: \.self) { i in
-                            // プレビューは、カードの設定を動かしている間も画面の上に残す(下の項目を設定しながら見える)
-                            Section {
-                                EmitterCard(index: i, emitter: safeEmitter(i), isBoss: model.draft.mode != .survive,
-                                            phaseCount: model.draft.phases ?? 3,
-                                            look: PreviewLook(draft: model.draft), siblings: model.draft.emitters, advanced: advanced,
-                                            duration: model.draft.duration == 0 ? 180 : model.draft.duration, canDelete: model.draft.emitters.count > 1,
-                                            onDelete: { model.removeEmitter(at: i); collapsedCards = [] },
-                                            externalCollapsed: collapsedBinding(i), showPreview: false)
-                                    .id(EmitterListSheet.cardID(i))
-                            } header: {
-                                if !collapsedCards.contains(i) {
-                                    EmitterPreview(emitter: safeEmitter(i).wrappedValue, carrier: safeEmitter(i).wrappedValue.carrier(in: model.draft.emitters, index: i),
-                                                   isBoss: model.draft.mode != .survive, look: PreviewLook(draft: model.draft).inPhase(safeEmitter(i).wrappedValue.ph))
-                                        .frame(maxHeight: 200)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(6)
-                                        .background(GameStyle.night, in: PixelRect(cornerRadius: 14))
-                                        .overlay(PixelRect(cornerRadius: 14).stroke(GameStyle.edge))
-                                        .padding(.vertical, 4)
-                                        .background(GameStyle.night)
-                                }
-                            }
-                        }
-                        AddButton(enabled: model.canAdd) { model.addEmitter() }
-                            .accessibilityIdentifier("editor.add")
-                        PasteButton(enabled: model.canAdd) { model.pasteEmitter($0) }
-                        MoreEmittersButton(count: model.draft.emitters.count, limit: model.emitterLimit)
-                    }
-
-                    StatusBox(verified: model.isVerified)
-                    HStack(spacing: 10) {
-                        GameActionButton(title: "editor.test", systemImage: "play.fill", fill: GameStyle.cyan) {
-                            testRun = TestRun(stage: model.stage, customs: model.draft.customImages)
-                        }
-                        .accessibilityIdentifier("editor.test")
-                        GameActionButton(title: model.isPublished ? "editor.posted" : (model.isVerified ? "editor.post" : "editor.post.unlisted"), systemImage: "paperplane.fill", fill: GameStyle.accent,
-                                         enabled: !model.isPublished) {
-                            // 名前が空なら、先に入力画面を挟む
-                            if model.canPublish { publishing = true } else { naming = true }
-                        }
-                        .accessibilityIdentifier("editor.post")
-                    }
-                    // 投稿ボタンが押せない理由を、はっきり出す
-                    if !model.isPublished, !model.isVerified {
-                        Text("editor.hint.unlisted").font(.caption.bold()).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    // ボス戦・ダメージ勝負: 途中の段階からすぐ試せる(1.4.3。テストプレイは、ふつう第1段階から始まる)
-                    if model.draft.mode != .survive && model.draft.mode != .sequence, (model.draft.phases ?? 3) >= 2 {
-                        PhaseTestButtons(count: model.draft.phases ?? 3) { n in
-                            testRun = TestRun(stage: model.stage, customs: model.draft.customImages, fromPhase: n)
-                        }
+                        LazyVStack(alignment: .leading, spacing: 14, pinnedViews: [.sectionHeaders]) { editorItems }
                     }
                 }
                 .padding(16).padding(.bottom, 80)
@@ -1430,19 +1448,8 @@ private struct WavesSection: View {
     let onTestFrom: (Int) -> Void
 
     var body: some View {
-        // 発射台が多い連戦は、VStack でまとめず、外の LazyVStack に1枚ずつ並べる(画面から遠い場面のカードは作らない。連戦で下へ行くほど重くなっていた)。
-        // 少ない連戦は、まとめて置く(1.7.0)。場面のカードは縦にとても長く、作ったり捨てたりするたびに高さが測り直されて、下へ送っている途中で上へ戻されていた
-        if model.draft.waves.reduce(0, { $0 + $1.emitters.count }) <= Self.keepAllLimit {
-            VStack(alignment: .leading, spacing: 14) { cards }
-        } else {
-            cards
-        }
-    }
-
-    /// 発射台の合計がここまでなら、場面のカードを全部置いたままにする
-    private static let keepAllLimit = 8
-
-    @ViewBuilder private var cards: some View {
+        // VStack でまとめず、外の並びに1枚ずつ並べる(発射台が多い連戦では、外が LazyVStack なので、画面から遠い場面のカードは作られない)
+        Group {
             GamePanel(title: "editor.waves", tint: GameStyle.violet) {
                 HStack {
                     Text(String(format: L("editor.waves.count"), model.draft.waves.count)).font(.system(size: 14, weight: .heavy))
@@ -1474,6 +1481,7 @@ private struct WavesSection: View {
                 AddButton(enabled: model.canAddWave, title: "editor.wave.add.boss") { model.addWave(.boss) }
                     .accessibilityIdentifier("editor.wave.add.boss")
             }
+        }
     }
 }
 

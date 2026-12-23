@@ -336,4 +336,25 @@ final class Release170UITests: XCTestCase {
         XCTAssertTrue(find("editor.wave.delete.2").exists, "場面が増えていない")
         snap("seq-third")
     }
+
+    /// ふつうのステージ: 発射台のカードが並ぶ画面でも、下へ送っているのに上へ戻されない
+    func testEditorScrollIsSteady() {
+        launch(["-demo170-edit", "3"])
+        XCTAssertTrue(exists("editor.close", timeout: 20))
+        let add = el("editor.add"), card = el("emitter.card.1")
+        var last = CGFloat.infinity
+        for n in 1...30 {
+            if hittable(add) { break }
+            swipe(up: true)
+            if card.exists {
+                let y = card.frame.minY
+                XCTAssertLessThan(y, last + 5, "\(n) 回目で上へ戻された")
+                last = y
+                print("CARD \(n) y=\(y)")
+            }
+            if n % 3 == 0 { snap("scroll-\(n)") }
+        }
+        snap("scroll-end")
+        XCTAssertTrue(hittable(add), "発射台を足すボタンまで送れない")
+    }
 }
