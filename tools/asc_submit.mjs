@@ -47,6 +47,19 @@ if (!ver) {
   console.log(`バージョン ${version} はある(状態: ${ver.attributes.appStoreState})`);
 }
 
+// 1.4) 同じビルドがもう審査待ちなら、取り下げずに、リリースの仕方だけ変える
+if (["WAITING_FOR_REVIEW", "IN_REVIEW"].includes(ver.attributes.appStoreState)) {
+  const cur = (await api("GET", `/appStoreVersions/${ver.id}/build`)).data;
+  if (cur?.attributes.version === String(build)) {
+    if (releaseType && ver.attributes.releaseType !== releaseType) {
+      await api("PATCH", `/appStoreVersions/${ver.id}`, { type: "appStoreVersions", id: ver.id, attributes: { releaseType } });
+    }
+    const v = (await api("GET", `/appStoreVersions/${ver.id}`)).data.attributes;
+    console.log(`ビルド ${build} は審査に出ている(状態: ${v.appStoreState} / リリースの仕方: ${v.releaseType})`);
+    process.exit(0);
+  }
+}
+
 // 1.5) 審査中(審査待ち)なら、取り下げて、選び直せる状態に戻す
 const inReview = ["WAITING_FOR_REVIEW", "IN_REVIEW", "READY_FOR_REVIEW"];
 if (inReview.includes(ver.attributes.appStoreState)) {
