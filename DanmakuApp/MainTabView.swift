@@ -39,7 +39,7 @@ struct MainTabView: View {
     var body: some View {
         ZStack {
             GameStyle.night.ignoresSafeArea()
-            page(.play, limitWidth: true) { HomeView() }
+            page(.play, limitWidth: true) { HomeView().environment(\.tabShown, tab == .play) }
             if swipeConfig.enabled { page(.swipe, limitWidth: false) { SwipeHomeView() } }
             if battleConfig.enabled { page(.battle, limitWidth: false) { BattleHomeView() } }
             page(.shop, limitWidth: true) { ShopView() }

@@ -10,6 +10,7 @@ struct HomeView: View {
     @ObservedObject private var nativeAds = NativeAdStore.shared
     @StateObject private var world = WorldViewModel()
     @State private var tab: Tab = .samples
+    @Environment(\.tabShown) private var tabShown
     /// 世界のステージの絞り込み欄(クリア条件・難しさ)を開いているか。はじめは畳んでおく(場所を取るので)
     @AppStorage("home.world.filterOpen") private var filterOpen = false
     @State private var playing: SampleStage?
@@ -41,6 +42,11 @@ struct HomeView: View {
 
     enum Tab: Hashable { case samples, mine, world }
 
+    /// 上に別の画面が開いている・ほかのタブを見ている間は、一覧の動くプレビューを止める(ゲーム中に、見えない裏で動かさない)
+    private var covered: Bool {
+        playing != nil || playingMine != nil || editingEntry != nil || detail != nil || publishingEntry != nil || !tabShown
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 10) {
@@ -67,7 +73,7 @@ struct HomeView: View {
             }
             .refreshable { if tab == .world { await world.reload() } }
             .trackListScrolling($listScrolling)
-            .environment(\.listScrolling, listScrolling)
+            .environment(\.listScrolling, listScrolling || covered)
         }
         .background(GameStyle.night.ignoresSafeArea())
         .gameDialog("home.search.notfound", isPresented: $searchError) { [.ok()] }
@@ -377,6 +383,15 @@ struct HomeView: View {
             if !Backend.isAvailable {
                 Text("world.unavailable").font(.footnote).foregroundStyle(.secondary)
             }
+            #if DEBUG
+            // 画面確認用: -world-demo で、公式ステージを世界のステージの行として並べる
+            if ProcessInfo.processInfo.arguments.contains("-world-demo") {
+                FrameMeter()
+                ForEach(SampleStages.all) { s in
+                    RemoteRow(stage: RemoteStage(id: s.id, authorUid: "", authorName: "demo", name: s.title, stage: s.stage, plays: 10, clears: 5, likes: 1, comments: 0))
+                }
+            }
+            #endif
             let visible = world.stages.filter { !blocks.isBlocked($0.authorUid) && !blocks.isHiddenStage($0.id) }
             let showAds = !purchases.isPremium && ads.canShowBanner
             ForEach(Array(visible.enumerated()), id: \.element.id) { i, s in
@@ -521,6 +536,7 @@ struct HomeView: View {
                 }
             }
             if args.contains("-mine-tab") { tab = .mine }
+            if args.contains("-world-demo") { tab = .world }
             // 画面確認用: 保存した最初のステージで遊ぶ
             if args.contains("-play-first-mine"), playingMine == nil, let first = saved.stages.first { playingMine = first }
             if args.contains("-open-store"), !showStoreDebug { showStoreDebug = true }
@@ -600,37 +616,11 @@ struct SampleRow: View {
     }
 }
 
-/// 一覧の見せ場の静止画(作者が決めた1枚)。読み込めなければ、動くプレビューにする
-struct PreviewStillTile: View {
-    let url: URL
-    let stage: Stage
-    let playing: Bool
-    let visible: Bool
-    var size: CGFloat = 56
-
-    var body: some View {
-        AsyncImage(url: url) { phase in
-            switch phase {
-            case .success(let image):
-                image.interpolation(.medium).resizable().scaledToFill()
-                    .frame(width: size, height: size)
-                    .clipShape(PixelRect(cornerRadius: size * 0.21))
-                    .overlay(PixelRect(cornerRadius: size * 0.21).stroke(GameStyle.edge, lineWidth: 1))
-            case .failure:
-                StageMiniPreview(stage: stage, playing: playing, visible: visible)
-            default:
-                Color(Skin.of(stage.lookBackground).background).frame(width: size, height: size).clipShape(PixelRect(cornerRadius: size * 0.21))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 struct RemoteRow: View {
     let stage: RemoteStage
     @Environment(\.listScrolling) private var scrolling
     @ObservedObject private var badges = ProfileBadgeStore.shared
-    /// 画面に映っているか(一覧は LazyVStack なので、映ったとき・外れたときに変わる)
+    /// 画面に映っているか(行の位置で決める。マイステージの下の一覧のように、全部の行を先に作る一覧でも、映っている行だけになる)
     @State private var visible = false
     var body: some View {
         // 画面に映っていて、スクロール中でないときだけ、プレビューとタイトルを動かす
@@ -638,7 +628,6 @@ struct RemoteRow: View {
         StageCardShell(mode: stage.stage.mode,
                        thumbnail: stage.stage.hidesPreview
                            ? AnyView(SpoilerTile())
-                           : stage.hasPreviewImage ? AnyView(PreviewStillTile(url: stage.previewImageURL, stage: stage.stage, playing: playing, visible: visible))
                            : AnyView(StageMiniPreview(stage: stage.stage, playing: playing, visible: visible))) {
             VStack(alignment: .leading, spacing: 4) {
                 MarqueeTitle(text: stage.name, font: .system(size: 16, weight: .heavy), playing: playing, visible: visible)
@@ -665,7 +654,11 @@ struct RemoteRow: View {
                 Text("world.clearrate").font(.system(size: 9, weight: .bold)).foregroundStyle(.secondary)
             }
         }
-        .onAppear { visible = true; badges.request([stage.authorUid]) }
+        .background(GeometryReader { g in
+            let on = g.frame(in: .global).intersects(EmitterPreview.screenBounds)
+            Color.clear.onAppear { visible = on }.onChange(of: on) { visible = $0 }
+        })
+        .onAppear { badges.request([stage.authorUid]) }
         .onDisappear { visible = false }
     }
 }
@@ -1100,3 +1093,24 @@ struct FolderDropTarget: ViewModifier {
             }
     }
 }
+
+#if DEBUG
+/// 画面確認用: 直近2秒の、1秒あたりの描画回数と、いちばん長く止まった時間(ミリ秒)
+struct FrameMeter: View {
+    private final class Link: NSObject, ObservableObject {
+        @Published var text = "fps -"
+        private var link: CADisplayLink?, last = 0.0, start = 0.0, n = 0, worst = 0.0
+        func begin() {
+            guard link == nil else { return }
+            link = CADisplayLink(target: self, selector: #selector(tick)); link?.add(to: .main, forMode: .common)
+        }
+        @objc private func tick(_ l: CADisplayLink) {
+            if last > 0 { worst = max(worst, l.timestamp - last) } else { start = l.timestamp }
+            last = l.timestamp; n += 1
+            if l.timestamp - start >= 2 { text = String(format: "fps %.0f worst %.0fms", Double(n) / (l.timestamp - start), worst * 1000); n = 0; worst = 0; start = l.timestamp }
+        }
+    }
+    @StateObject private var link = Link()
+    var body: some View { Text(link.text).font(.caption).accessibilityIdentifier("frame.meter").onAppear { link.begin() } }
+}
+#endif

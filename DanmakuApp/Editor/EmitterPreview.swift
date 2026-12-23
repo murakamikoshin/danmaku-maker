@@ -528,6 +528,14 @@ extension GraphicsContext {
 
 /// 一覧がスクロール中か。スクロール中は、プレビューとタイトルの動きを止める
 private struct ListScrollingKey: EnvironmentKey { static let defaultValue = false }
+/// 下のタブで、いまこの画面が選ばれているか(開いた画面は、ほかのタブを見ている間も残っている)
+private struct TabShownKey: EnvironmentKey { static let defaultValue = true }
+extension EnvironmentValues {
+    var tabShown: Bool {
+        get { self[TabShownKey.self] }
+        set { self[TabShownKey.self] = newValue }
+    }
+}
 
 extension EnvironmentValues {
     var listScrolling: Bool {
@@ -706,21 +714,18 @@ struct StageMiniPreview: View {
     /// 弾を実際より大きく描く倍率(小さい枠でもつぶれないように。大きく出すときは小さめ)
     var boost: CGFloat = 1.6
 
-    private final class Holder { var engine: MiniStageEngine? }
-    @State private var holder = Holder()
-    /// 同時に動かす数を絞る(一覧に映っている行が全部、ゲームと同じ計算を毎秒 120 回していて重かった)。枠をもらえない行は止まった絵
-    @ObservedObject private var gate = MiniPreviewGate.shared
-    @State private var token = UUID()
-    private var running: Bool { playing && gate.allows(token) }
+    /// 頭出しの済んだ計算(1.7.1 から、頭出しは裏で済ませる。できるまでは背景の色だけ)
+    @State private var engine: MiniStageEngine?
+    /// 1秒に描く回数。一覧では映っているステージが全部動くので、1つずつを軽くする(1.7.0 まで: 毎秒30回・同時に3つまで)
+    var fps: Double = 20
 
     var body: some View {
         let skin = Skin.of(stage.lookBullets)
         let bg = Skin.of(stage.lookBackground).background
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !running)) { timeline in
+        TimelineView(.animation(minimumInterval: 1 / fps, paused: !playing)) { timeline in
             Canvas { ctx, sz in
-                if holder.engine?.stage != stage { holder.engine = MiniStageEngine(stage: stage) }
-                guard let engine = holder.engine else { return }
-                if running { engine.advance(to: timeline.date) } else { engine.pause() }
+                guard let engine else { return }
+                if playing { engine.advance(to: timeline.date) } else { engine.pause() }
                 let s = sz.width / DanmakuConfig.width
                 Self.draw(&ctx, sim: engine.sim, skin: skin, theme: stage.lookBullets, scale: s, boost: boost, time: timeline.date.timeIntervalSinceReferenceDate)
             }
@@ -729,11 +734,22 @@ struct StageMiniPreview: View {
         .background(Color(bg))
         .clipShape(PixelRect(cornerRadius: size * 0.21))
         .overlay(PixelRect(cornerRadius: size * 0.21).stroke(GameStyle.edge, lineWidth: 1))
-        .onChange(of: visible) { v in if !v { holder.engine?.restart() } }
-        .onAppear { gate.set(token, active: playing) }
-        .onChange(of: playing) { gate.set(token, active: $0) }
-        .onDisappear { gate.set(token, active: false) }
+        .onChange(of: visible) { v in if !v { engine?.restart() } }
+        .task(id: Ready(stage: stage, visible: visible)) {
+            // 映ったものだけ頭出しする(スクロール中に、行が出るたびに引っかからないよう、画面の処理とは別の所で)
+            guard visible, engine?.stage != stage else { return }
+            let s = stage
+            let made = await Task.detached(priority: .userInitiated) { EngineBox(MiniStageEngine(stage: s)) }.value
+            if !Task.isCancelled { engine = made.engine }
+        }
         .accessibilityHidden(true)
+    }
+
+    private struct Ready: Equatable { let stage: Stage; let visible: Bool }
+    /// 裏で作った計算を、画面の側へ渡す入れ物(渡したあとは、画面の側だけが触る)
+    private struct EngineBox: @unchecked Sendable {
+        let engine: MiniStageEngine
+        init(_ e: MiniStageEngine) { engine = e }
     }
 
     fileprivate static func draw(_ ctx: inout GraphicsContext, sim: Simulation, skin: Skin, theme: Theme, scale s: CGFloat, boost: CGFloat, time: Double) {
@@ -847,17 +863,5 @@ struct MarqueeTitle: View {
         let e = elapsed.truncatingRemainder(dividingBy: cycle)
         if e < holdStart { return 0 }
         return min(overflow, CGFloat(e - holdStart) * speed)
-    }
-}
-
-
-/// 一覧の動く見本を、同時にいくつまで動かすか(先に頼んだ順)。抜けたら、次に待っている見本が動き出す
-@MainActor final class MiniPreviewGate: ObservableObject {
-    static let shared = MiniPreviewGate()
-    static let limit = 3
-    @Published private var order: [UUID] = []
-    func allows(_ id: UUID) -> Bool { order.prefix(Self.limit).contains(id) }
-    func set(_ id: UUID, active: Bool) {
-        if active { if !order.contains(id) { order.append(id) } } else { order.removeAll { $0 == id } }
     }
 }

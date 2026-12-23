@@ -18,9 +18,6 @@ struct RemoteStage: Identifiable, Hashable {
     var needs = 1
     /// 作者が書いたステージの説明(1.3.0 から。なければ nil)
     var desc: String? = nil
-    /// 作者が決めた見せ場の静止画があるか(あれば一覧はそれを出す。なければ動くプレビュー)
-    var hasPreviewImage = false
-    var previewImageURL: URL { AppConfig.webBase.appendingPathComponent("pv/\(id).png") }
     /// このアプリより新しい内容が要るか(要るなら、遊ばせずにアップデートを案内する)
     var needsNewerApp: Bool { needs > DanmakuConfig.contentLevel }
 
@@ -213,7 +210,6 @@ struct StageRepository {
               let stage = try? JSONDecoder().decode(Stage.self, from: data) else { return nil }
         func int(_ k: String) -> Int { (d[k] as? NSNumber)?.intValue ?? 0 }
         return RemoteStage(id: id, authorUid: d["authorUid"] as? String ?? "", authorName: d["authorName"] as? String ?? "",
-                           name: stage.name, stage: stage.sanitized(), plays: int("plays"), clears: int("clears"), likes: int("likes"), comments: int("comments"), needs: max(1, int("needs")), desc: (d["desc"] as? String).flatMap { $0.isEmpty ? nil : $0 },
-                           hasPreviewImage: (d["pv"] as? Bool) == true && ((d["pvv"] as? NSNumber)?.intValue ?? 0) >= 2)
+                           name: stage.name, stage: stage.sanitized(), plays: int("plays"), clears: int("clears"), likes: int("likes"), comments: int("comments"), needs: max(1, int("needs")), desc: (d["desc"] as? String).flatMap { $0.isEmpty ? nil : $0 })
     }
 }

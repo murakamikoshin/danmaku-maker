@@ -1251,7 +1251,7 @@ private struct WorldPreviewPanel: View {
                     }
                     // 世界のステージ一覧と同じ計算・速さで見せる
                     HStack { Spacer()
-                        StageMiniPreview(stage: stage, playing: true, visible: true, size: 120, boost: 1.3)
+                        StageMiniPreview(stage: stage, playing: true, visible: true, size: 120, boost: 1.3, fps: 30)
                         Spacer() }
                 }
             }

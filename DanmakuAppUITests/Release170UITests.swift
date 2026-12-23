@@ -379,4 +379,16 @@ final class Release170UITests: XCTestCase {
         }
         XCTAssertGreaterThan(seen, 0, "準備中の商品が見つからない")
     }
+
+    /// 世界のステージ: 映っている行のプレビューが全部動く(時間をあけて3枚撮り、見比べる)。描画の回数も書き出す
+    func testWorldPreviewsMove() {
+        launch(["-world-demo"])
+        XCTAssertTrue(exists("frame.meter", timeout: 30))
+        for _ in 0..<4 where !hittable(el("frame.meter")) { swipe(up: true) }
+        sleep(6)
+        for i in 1...3 { snap("move-\(i)"); print("METER \(el("frame.meter").label)"); usleep(1_300_000) }
+        for _ in 0..<3 { swipe(up: true) }
+        sleep(2)
+        for i in 4...6 { snap("move-\(i)"); usleep(1_300_000) }
+    }
 }

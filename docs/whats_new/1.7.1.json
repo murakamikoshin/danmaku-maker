@@ -1,12 +1,12 @@
 {
- "ja": "・ショップの表示を見やすくしました。まだ購入できない商品は、値段の代わりにお知らせが出ます。",
- "en": "- Clearer Shop: items that aren't on sale yet now say so instead of showing a blank price.",
- "de": "- Übersichtlicherer Shop: Noch nicht erhältliche Artikel sind jetzt gekennzeichnet.",
- "es": "- Tienda más clara: los artículos que aún no están a la venta ahora lo indican.",
- "fr": "- Boutique plus claire : les articles pas encore en vente sont maintenant signalés.",
- "ko": "- 상점이 더 보기 쉬워졌어요. 아직 구매할 수 없는 상품에는 가격 대신 안내가 표시됩니다.",
- "pt-BR": "- Loja mais clara: itens que ainda não estão à venda agora são sinalizados.",
- "ru": "- Магазин стал понятнее: товары, которые ещё не продаются, теперь отмечены.",
- "zh-Hans": "- 商店显示更清晰：尚未开售的商品现在会有提示。",
- "zh-Hant": "- 商店顯示更清楚：尚未開賣的商品現在會有提示。"
+ "ja": "・世界のステージの一覧で、画面に出ているステージの見本が、すべて動くようになりました。\n・ショップの表示を見やすくしました。まだ購入できない商品は、値段の代わりにお知らせが出ます。",
+ "en": "- World Stages: every stage preview on screen now moves.\n- Clearer Shop: items that aren't on sale yet now say so instead of showing a blank price.",
+ "de": "- Welt-Stages: Alle sichtbaren Vorschauen bewegen sich jetzt.\n- Übersichtlicherer Shop: Noch nicht erhältliche Artikel sind jetzt gekennzeichnet.",
+ "es": "- Escenarios del mundo: ahora se mueven todas las vistas previas en pantalla.\n- Tienda más clara: los artículos que aún no están a la venta ahora lo indican.",
+ "fr": "- Niveaux du monde : tous les aperçus affichés sont maintenant animés.\n- Boutique plus claire : les articles pas encore en vente sont maintenant signalés.",
+ "ko": "- 월드 스테이지 목록에서 화면에 보이는 모든 미리보기가 움직여요.\n- 상점이 더 보기 쉬워졌어요. 아직 구매할 수 없는 상품에는 가격 대신 안내가 표시됩니다.",
+ "pt-BR": "- Fases do mundo: todas as prévias na tela agora se movem.\n- Loja mais clara: itens que ainda não estão à venda agora são sinalizados.",
+ "ru": "- Мировые уровни: теперь движутся все превью на экране.\n- Магазин стал понятнее: товары, которые ещё не продаются, теперь отмечены.",
+ "zh-Hans": "- 世界关卡列表中，画面上的所有预览现在都会动。\n- 商店显示更清晰：尚未开售的商品现在会有提示。",
+ "zh-Hant": "- 世界關卡列表中，畫面上的所有預覽現在都會動。\n- 商店顯示更清楚：尚未開賣的商品現在會有提示。"
 }
