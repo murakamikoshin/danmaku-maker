@@ -269,9 +269,10 @@ private struct PriceButton: View {
     var body: some View {
         let available = purchases.prices[product] != nil
         Button { Task { await purchases.purchase(product) } } label: {
-            // 価格は App Store から届いたもの(その人の国の通貨)だけを出す。届くまでは「…」
-            Text(purchases.prices[product] ?? "…")
+            // 価格は App Store から届いたもの(その人の国の通貨)だけを出す。届くまでは「…」、まだ売り出せない商品は「準備中」
+            Text(purchases.prices[product] ?? (purchases.isComingSoon(product) ? L("shop.soon") : "…"))
                 .font(.system(size: 15, weight: .heavy))
+                .lineLimit(1).fixedSize()
                 .foregroundStyle(GameStyle.ink)
                 .frame(minWidth: 70)
                 .padding(.vertical, 8).padding(.horizontal, 12)

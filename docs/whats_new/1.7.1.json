@@ -1,0 +1,12 @@
+{
+ "ja": "・ショップの表示を見やすくしました。まだ購入できない商品は、値段の代わりにお知らせが出ます。",
+ "en": "- Clearer Shop: items that aren't on sale yet now say so instead of showing a blank price.",
+ "de": "- Übersichtlicherer Shop: Noch nicht erhältliche Artikel sind jetzt gekennzeichnet.",
+ "es": "- Tienda más clara: los artículos que aún no están a la venta ahora lo indican.",
+ "fr": "- Boutique plus claire : les articles pas encore en vente sont maintenant signalés.",
+ "ko": "- 상점이 더 보기 쉬워졌어요. 아직 구매할 수 없는 상품에는 가격 대신 안내가 표시됩니다.",
+ "pt-BR": "- Loja mais clara: itens que ainda não estão à venda agora são sinalizados.",
+ "ru": "- Магазин стал понятнее: товары, которые ещё не продаются, теперь отмечены.",
+ "zh-Hans": "- 商店显示更清晰：尚未开售的商品现在会有提示。",
+ "zh-Hant": "- 商店顯示更清楚：尚未開賣的商品現在會有提示。"
+}

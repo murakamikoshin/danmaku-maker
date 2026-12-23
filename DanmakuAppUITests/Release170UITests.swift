@@ -357,4 +357,26 @@ final class Release170UITests: XCTestCase {
         snap("scroll-end")
         XCTAssertTrue(hittable(add), "発射台を足すボタンまで送れない")
     }
+
+    /// ショップ: まだ売り出せない商品は「準備中」で押せない。売っている商品は値段が出る
+    func testShopSoon() {
+        launch(["-shop-soon", "-own", "customimages"])
+        tap("tab.shop", timeout: 20)
+        var seen = 0
+        for t in ["patterns", "shots", "looks", "other"] where exists("shop.tab.\(t)", timeout: 3) {
+            tap("shop.tab.\(t)")
+            for _ in 0..<14 {
+                for id in ["patternpack5", "bulletfx", "carrier", "imagemotion"] {
+                    let b = el("shop.buy.com.koshin.danmakumaker.\(id)")
+                    if b.exists && !b.isEnabled {
+                        snap("soon-\(id)"); seen += 1
+                    }
+                    XCTAssertFalse(b.exists && b.isEnabled, "\(id) が押せてしまう")
+                }
+                swipe(up: true)
+            }
+            scrollToTop()
+        }
+        XCTAssertGreaterThan(seen, 0, "準備中の商品が見つからない")
+    }
 }

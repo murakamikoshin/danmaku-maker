@@ -20,6 +20,11 @@ final class PurchaseService: NSObject, ObservableObject {
     /// 商品ごとの価格の数字と、表示の書式(App Store の国の通貨)。合計や割引率の計算に使う
     @Published private(set) var amounts: [Product: Decimal] = [:]
     private var priceFormatter: NumberFormatter?
+    /// App Store から商品の一覧が1つでも届いたか(通信できない間は false のまま)
+    @Published private(set) var storeLoaded = false
+
+    /// App Store とは通信できたのに、その商品だけ届いていない = まだ売り出せない(審査待ちなど)
+    func isComingSoon(_ product: Product) -> Bool { storeLoaded && prices[product] == nil }
 
     @Published fileprivate(set) var drinkPrice: String?
     @Published fileprivate(set) var passPrice: String?
@@ -31,6 +36,14 @@ final class PurchaseService: NSObject, ObservableObject {
 
     /// RevenueCat の公開 API キー（ビルド設定 REVENUECAT_API_KEY）。空なら課金機能は無効
     func start() {
+        #if DEBUG
+        // -shop-soon: 1.7.0 の新しい4商品だけが、まだ売り出せないときのショップ(画面テスト用。値段は目安の円)
+        if ProcessInfo.processInfo.arguments.contains("-shop-soon") {
+            for p in Product.all where ![.patternPack5, .bulletFx, .carrier, .imageMotion].contains(p) { prices[p] = "¥\(p.yen)" }
+            storeLoaded = true
+            return
+        }
+        #endif
         guard !isConfigured else { return }
         let key = Bundle.main.object(forInfoDictionaryKey: "REVENUECAT_API_KEY") as? String ?? ""
         guard !key.isEmpty, !key.hasPrefix("$(") else { return }
@@ -48,6 +61,7 @@ final class PurchaseService: NSObject, ObservableObject {
         }
         let ids = Product.all.map(\.id) + [Self.removeAdsID]
         let fetched = await Purchases.shared.products(ids)
+        defer { if !fetched.isEmpty { storeLoaded = true } }
         for sp in fetched {
             if sp.productIdentifier == Self.removeAdsID {
                 if priceText == nil { priceText = sp.localizedPriceString }
