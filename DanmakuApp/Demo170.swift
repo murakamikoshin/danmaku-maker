@@ -67,6 +67,12 @@ enum Demo170 {
             m.changePattern(to: p)
             m.fx = Emitter.beamPatterns.contains(p) ? nil : BulletFx([.shortTail]).rawValue
             d.mode = .boss; d.bossHp = 400; d.emitters = [m]
+        case 20..<26:   // 前からある弾幕が変わっていないか(ボス戦・くの字つき)
+            let old: [DanmakuCore.Pattern] = [.swirl, .sweep, .chargeBeam, .bounceBall, .trackLaser, .split]
+            var m = Emitter(t: .ring, x: 0.5, y: 0.2, e: 60)
+            m.changePattern(to: old[n - 20])
+            if n % 2 == 0 { m.sh = 1 }
+            d.mode = .boss; d.bossHp = 400; d.emitters = [m]
         default:   // 編集: ロック・弾に乗せる
             d.emitters = [em(.ring, 0.5, 0.25, 1.6, 6, 1.2, 20, 1) { $0.lk = ["i", "c"]; $0.fx = BulletFx([.shortTail, .hue]).rawValue },
                           em(.ring, 0.5, 0.25, 0.7, 6, 1.4, 12, 2) { $0.cr = 1 }]

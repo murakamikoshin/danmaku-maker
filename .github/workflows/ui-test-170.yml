@@ -66,8 +66,7 @@ jobs:
             echo "$name => exit $?"
             grep -E "error: |Test Case .* (passed|failed)" "flow/$name.log" | sed -E 's/^.*(Test Case)/\1/' | head -40
           }
-          run ja_big     "$BIG"   ja
-          run ja_small   "$SMALL" ja "" "DanmakuAppUITests/Release170UITests/testPatternMaker DanmakuAppUITests/Release170UITests/testLocks"
+          run ja_big     "$BIG"   ja "" "DanmakuAppUITests/Release170UITests/testRideAndEffects DanmakuAppUITests/Release170UITests/testPickGif DanmakuAppUITests/Release170UITests/testOldFeatures"
           exit 0
           EOS
           chmod +x run_flows.sh

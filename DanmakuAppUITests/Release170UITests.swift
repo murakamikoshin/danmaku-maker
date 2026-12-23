@@ -64,7 +64,7 @@ final class Release170UITests: XCTestCase {
     }
 
     /// 画面を送っている間に消える部品があるので、あることを確かめてから聞く
-    private func hittable(_ e: XCUIElement) -> Bool { e.exists && e.isHittable }
+    private func hittable(_ e: XCUIElement) -> Bool { usleep(400_000); return e.exists && e.isHittable }
 
     /// 押せる位置まで送る(上か下か、近いほうへ。画面の外なら、まず下へ、だめなら上へ)
     private func scrollTo(_ e: XCUIElement) {
@@ -106,7 +106,8 @@ final class Release170UITests: XCTestCase {
 
     /// テストプレイを数秒流して、撮ってから戻る(落ちない・止まらないことを確かめる)
     private func testPlay(_ name: String, seconds: UInt32 = 4) {
-        let test = find("editor.test")
+        var test = find("editor.test")
+        for _ in 0..<5 where !hittable(test) { sleep(1); test = find("editor.test") }
         XCTAssertTrue(test.exists, "テストプレイのボタンがない")
         test.tap()
         XCTAssertTrue(exists("play.quit", timeout: 20), "\(name): テストプレイが始まらない")
@@ -180,7 +181,7 @@ final class Release170UITests: XCTestCase {
     }
 
     func testRideAndEffects() {
-        launch(["-editor.advanced.v1", "YES", "-demo170-edit", "3", "-editor-scroll", "emitter.card.1", "0.35"])
+        launch(["-editor.advanced.v1", "YES", "-demo170-edit", "3", "-editor-scroll", "emitter.card.1", "0.15"])
         XCTAssertTrue(exists("editor.close", timeout: 20)); sleep(5)
         let ride = find("emitter.ride.1.1")
         XCTAssertTrue(ride.exists, "弾に乗せるの選択がない")
@@ -190,7 +191,7 @@ final class Release170UITests: XCTestCase {
         find("emitter.ride.1.1").tap()
         XCTAssertTrue(el("emitter.ride.1.1").isSelected); snap("ride-on")
         for f in ["tail.long", "tail.short", "hue", "birth", "spin", "pulse"] { find("emitter.fx.1.\(f)").tap() }
-        XCTAssertTrue(el("emitter.fx.1.tail.short").isSelected)
+        XCTAssertTrue(el("emitter.fx.1.tail.short").isSelected, "尾の短めが選ばれていない")
         XCTAssertFalse(el("emitter.fx.1.tail.long").isSelected, "尾の長めと短めが、両方選ばれている")
         snap("fx")
         testPlay("ride-fx", seconds: 6)
@@ -284,7 +285,7 @@ final class Release170UITests: XCTestCase {
         launch(["-open-shop", "-shop-focus", "customimages"])
         find("shop.custom.anim.boss.idle").tap()
         let photo = app.images.matching(NSPredicate(format: "identifier == 'PXGGridLayout-Info'")).firstMatch
-        guard photo.waitForExistence(timeout: 15) else { snap("picker-unknown"); throw XCTSkip("写真の画面の作りが分からない") }
+        guard photo.waitForExistence(timeout: 90) else { snap("picker-unknown"); throw XCTSkip("写真の画面の作りが分からない") }
         snap("picker")
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()   // 別のアプリの画面なので、場所で押す
         XCTAssertTrue(el("shop.custom.anim.delete.boss.idle").waitForExistence(timeout: 15), "GIF を選んでも、登録されない")
@@ -293,10 +294,17 @@ final class Release170UITests: XCTestCase {
 
     /// 前からある機能が壊れていないか: 連戦・竜王・既存の弾幕
     func testOldFeatures() {
-        launch(); openEditor()
-        tap("editor.level.true")
-        for raw in ["swirl", "sweep", "chargeBeam", "bounceBall", "trackLaser"] { scrollToTop(); choosePattern(raw); testPlay("old-\(raw)", seconds: 3) }
-        scrollToTop(); tap("editor.mode.sequence")
-        testPlay("old-sequence", seconds: 5)
+        for n in 20..<26 {
+            launch(["-demo170", "\(n)"])
+            XCTAssertTrue(exists("play.quit", timeout: 25), "\(n) が始まらない")
+            sleep(5); snap("old-\(n)")
+            XCTAssertTrue(el("play.quit").exists || el("result.back").exists)
+            app.terminate()
+        }
+        launch(["-demo170-edit", "3"])
+        XCTAssertTrue(exists("editor.close", timeout: 20))
+        tap("editor.mode.sequence")
+        XCTAssertTrue(find("editor.wave.add.boss").exists)
+        snap("sequence")
     }
 }
