@@ -395,7 +395,6 @@ final class Release170UITests: XCTestCase {
     /// 必殺技の名前を付けた段階で覚醒しても、名前が出る(続けて撮って、画像で確かめる)
     func testAwakenThenName() {
         launch(["-demo170", "30"])
-        sleep(3)
-        for i in 1...45 { snap(String(format: "aw-%02d", i)) }
+        for i in 1...60 { snap(String(format: "aw-%02d", i)) }
     }
 }
