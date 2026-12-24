@@ -91,6 +91,9 @@ final class GameScene: SKScene {
     private var awakenStartT: Double?
     private var awakenShown = false
     private var awakenRingShown = false
+    /// 覚醒した段階の名前・必殺技の名前を出し始める時刻と、その段階。覚醒の演出が、名前を出す間(banner 1.2秒)を
+    /// まるごと使うので、演出が終わってから出す(1.7.2。それまでは、覚醒と同じ段階の名前が一度も出なかった)
+    private var awakenTitle: (at: Double, phase: Int)?
     private let awakenOverlay = SKSpriteNode(color: .white, size: CGSize(width: 360, height: 540))
     /// 覚醒の演出の長さ(秒)と、姿が変わる時刻。ボスの段階が変わる間(Simulation の banner 1.2秒)に収める
     private static let awakenLength = 1.2
@@ -727,9 +730,9 @@ final class GameScene: SKScene {
     private func updateAwaken(at bp: Point) {
         if sim.isAwakened && !awakenShown {
             awakenShown = true
-            if effectsOn { awakenStartT = sim.t }
+            if effectsOn { awakenStartT = sim.t; awakenTitle = (sim.t + GameScene.awakenLength, sim.phase) }
         } else if !sim.isAwakened {
-            awakenShown = false; awakenStartT = nil; awakenRingShown = false
+            awakenShown = false; awakenStartT = nil; awakenRingShown = false; awakenTitle = nil
         }
         guard let st = awakenStartT else {
             if awakenOverlay.alpha != 0 { awakenOverlay.alpha = 0 }
@@ -792,7 +795,7 @@ final class GameScene: SKScene {
     private func enterWave(_ index: Int) {
         lastBossPoint = nil
         shownWave = index
-        awakenStartT = nil; awakenShown = false; awakenRingShown = false
+        awakenStartT = nil; awakenShown = false; awakenRingShown = false; awakenTitle = nil
         awakenOverlay.alpha = 0
         rebuildSeparators()
         for m in markers { m.removeFromParent() }
@@ -1305,6 +1308,15 @@ final class GameScene: SKScene {
             centerLabel.text = L("play.ready"); centerLabel.fontColor = Palette.text; centerLabel.isHidden = false
         } else if sim.isIntermission {
             centerLabel.text = "WAVE \(sim.waveIndex + 1)"; centerLabel.fontColor = Palette.gold; centerLabel.isHidden = false
+        } else if sim.isBoss, let a = awakenTitle, a.phase == sim.phase, sim.t >= a.at, sim.t < a.at + PhaseBanner.length {
+            // 覚醒の演出のすぐあと: 覚醒した段階に付けた名前・必殺技の名前(見た目だけ。撃つのは止めない)
+            let title = phaseTitle(sim.phase)
+            if title.custom {
+                showPhaseTitle(title, elapsed: sim.t - a.at)
+                bannerOn = true
+            } else {
+                centerLabel.isHidden = true
+            }
         } else if sim.isBoss && sim.banner > 0 {
             if let st = awakenStartT {
                 // 覚醒の演出中: 白くなっている間は文字を出さず、姿が変わったら「覚醒」を出す

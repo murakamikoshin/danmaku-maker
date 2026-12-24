@@ -1,0 +1,12 @@
+{
+ "ja": "・ボスが覚醒する段階に付けた必殺技の名前が、出なかったのを直しました。",
+ "en": "- Fixed: special-attack names didn't appear on the phase where the boss awakens.",
+ "de": "- Behoben: Namen von Spezialangriffen fehlten in der Phase, in der der Boss erwacht.",
+ "es": "- Corregido: el nombre del ataque especial no aparecía en la fase en que despierta el jefe.",
+ "fr": "- Corrigé : le nom de l’attaque spéciale n’apparaissait pas à la phase d’éveil du boss.",
+ "ko": "- 보스가 각성하는 단계에 붙인 필살기 이름이 나오지 않던 문제를 고쳤어요.",
+ "pt-BR": "- Corrigido: o nome do ataque especial não aparecia na fase em que o chefe desperta.",
+ "ru": "- Исправлено: название особой атаки не появлялось на фазе пробуждения босса.",
+ "zh-Hans": "- 修复了Boss觉醒阶段的必杀技名称不显示的问题。",
+ "zh-Hant": "- 修正了Boss覺醒階段的必殺技名稱不顯示的問題。"
+}

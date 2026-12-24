@@ -73,6 +73,10 @@ enum Demo170 {
             m.changePattern(to: old[n - 20])
             if n % 2 == 0 { m.sh = 1 }
             d.mode = .boss; d.bossHp = 400; d.emitters = [m]
+        case 30:  // 必殺技の名前を付けた段階で覚醒する(覚醒の演出のあとに、名前が出る)
+            d.mode = .boss; d.bossHp = 150; d.bossMove = 0; d.bossLook = BossCharacter.fallenAngel.rawValue; d.awaken = 2
+            d.phaseInfo = [PhaseInfo(), PhaseInfo(n: "TEST ARTS", sp: true), PhaseInfo()]
+            d.emitters = [em(.ring, 0.1, 0.1, 2, 4, 1, 9, 1)]
         default:   // 編集: ロック・弾に乗せる
             d.emitters = [em(.ring, 0.5, 0.25, 1.6, 6, 1.2, 20, 1) { $0.lk = ["i", "c"]; $0.fx = BulletFx([.shortTail, .hue]).rawValue },
                           em(.ring, 0.5, 0.25, 0.7, 6, 1.4, 12, 2) { $0.cr = 1 }]

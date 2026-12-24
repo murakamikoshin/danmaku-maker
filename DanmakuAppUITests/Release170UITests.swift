@@ -391,4 +391,11 @@ final class Release170UITests: XCTestCase {
         sleep(2)
         for i in 4...6 { snap("move-\(i)"); usleep(1_300_000) }
     }
+
+    /// 必殺技の名前を付けた段階で覚醒しても、名前が出る(続けて撮って、画像で確かめる)
+    func testAwakenThenName() {
+        launch(["-demo170", "30"])
+        sleep(3)
+        for i in 1...45 { snap(String(format: "aw-%02d", i)) }
+    }
 }
