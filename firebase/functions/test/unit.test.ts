@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { awardsFor, bestCrownTitle, crownOfTitle, goldShipsFor, rewardShipOrder } from "../src/titles.js";
 import { beamHits, bossPoint, blastHits, burstResume, monthOf, MONTH_GRACE_MS, playedMonth, recentMonth, usesMonth } from "../src/fullsim.js";
-import { crossedMilestone, pushLang, pushText, tokyoMonth, PUSH_KINDS, OPT_IN_KINDS } from "../src/notify.js";
+import { crossedMilestone, pushLang, pushText, tokyoMonth, PUSH_KINDS, OPT_IN_KINDS, NOEL_2026_TEXTS, notifyNoel2026 } from "../src/notify.js";
 import { containsNgWord } from "../src/ngwords/index.js";
 import { ID_ALPHABET, isValidShortId, newShortId, normalizeShortId } from "../src/shortId.js";
 import { firesInPhase, hasLink, validateComment, validateDisplayName, validatePublish } from "../src/validate.js";
@@ -953,6 +953,23 @@ describe("notify", () => {
     expect(tokyoMonth(Date.UTC(2026, 10, 30, 14, 59))).toBe(11);
     expect(PUSH_KINDS).toContain("events");
     expect(OPT_IN_KINDS).toEqual(["events"]);
+  });
+
+  it("ノエルのお知らせ: 決めた文面で、2026/12/25 の夜に、1回だけ送る", async () => {
+    expect(NOEL_2026_TEXTS.ja).toEqual({ title: "サンタ娘ノエルが登場中！！", body: "12/26(土) 17:00まで！限定キャラをゲットして、ステージを作ろう" });
+    expect(new Date(Date.UTC(2026, 11, 26)).getUTCDay()).toBe(6); // 土曜
+    let marked = false, reads = 0;
+    const query = { where: (f: string, _: string, v: unknown) => { expect([f, v]).toEqual(["events", true]); return query; }, orderBy: () => query, limit: () => query, startAfter: () => query, get: async () => { reads++; return { empty: true, docs: [], size: 0 }; } };
+    const db = {
+      doc: () => ({ create: async () => { if (marked) throw Object.assign(new Error("exists"), { code: 6 }); marked = true; } }),
+      collectionGroup: (n: string) => { expect(n).toBe("pushDevices"); return query; },
+    } as unknown as Parameters<typeof notifyNoel2026>[0];
+    for (const t of ["2026-12-25T18:00:00+09:00", "2026-12-25T21:00:00+09:00", "2027-12-25T19:00:00+09:00"]) await notifyNoel2026(db, Date.parse(t));
+    expect([marked, reads]).toEqual([false, 0]);
+    await notifyNoel2026(db, Date.parse("2026-12-25T19:00:01+09:00"));
+    expect([marked, reads]).toEqual([true, 1]);
+    await notifyNoel2026(db, Date.parse("2026-12-25T19:00:05+09:00"));
+    expect(reads).toBe(1);
   });
 
   it("遊ばれた回数の節目を越えたときだけ返す", () => {

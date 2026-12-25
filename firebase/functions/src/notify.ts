@@ -217,12 +217,12 @@ export function tokyoMonth(now: number): number {
 }
 
 /**
- * お知らせ(events)をオンにしている全端末に、月のランキング戦の開始を知らせる。
+ * お知らせ(events)をオンにしている全端末に、同じ文面を送る。
  * 500件ずつ読んで送る(多くても止まらないように)。送れた数を返す
  */
-export async function notifyMonthlyEvent(db: Firestore, now = Date.now(), pageSize = 500): Promise<number> {
-  const month = String(tokyoMonth(now));
+async function sendToEventDevices(db: Firestore, message: (lang: unknown) => { title: string; body: string }, data: Record<string, string>, label: string, pageSize: number, expiresAt?: number): Promise<number> {
   let sent = 0;
+  let targetsTotal = 0;
   let last: FirebaseFirestore.QueryDocumentSnapshot | undefined;
   for (;;) {
     let q = db.collectionGroup("pushDevices").where("events", "==", true).orderBy("__name__").limit(pageSize);
@@ -231,23 +231,63 @@ export async function notifyMonthlyEvent(db: Firestore, now = Date.now(), pageSi
     if (snap.empty) break;
     last = snap.docs[snap.docs.length - 1];
     const targets = snap.docs.filter((d) => d.get("enabled") === true && typeof d.get("token") === "string");
+    targetsTotal += targets.length;
     if (targets.length > 0) {
       try {
-        const res = await getMessaging().sendEach(targets.map((d) => {
-          const { title, body } = pushText(d.get("lang"), "events", "", month);
-          return { token: d.get("token") as string, notification: { title, body }, data: { kind: "events", what: "swipeMonthly" }, apns: { payload: { aps: { sound: "default" } } } };
-        }));
+        const res = await getMessaging().sendEach(targets.map((d) => ({
+          token: d.get("token") as string, notification: message(d.get("lang")), data,
+          apns: { ...(expiresAt ? { headers: { "apns-expiration": String(Math.floor(expiresAt / 1000)) } } : {}), payload: { aps: { sound: "default" } } },
+        })));
         sent += res.successCount;
         await Promise.all(res.responses.map(async (r, i) => {
           const code = r.error?.code ?? "";
           if (code === "messaging/registration-token-not-registered" || code === "messaging/invalid-registration-token" || code === "messaging/invalid-argument") await targets[i].ref.delete();
         }));
       } catch (err) {
-        logger.warn("notify-event-failed", { error: String(err) });
+        logger.warn("notify-event-failed", { label, error: String(err) });
       }
     }
     if (snap.size < pageSize) break;
   }
-  logger.info("notify-event-sent", { month, sent });
+  logger.info("notify-event-sent", { label, targets: targetsTotal, sent });
   return sent;
+}
+
+/** お知らせをオンにしている人に、月のランキング戦の開始を知らせる */
+export async function notifyMonthlyEvent(db: Firestore, now = Date.now(), pageSize = 500): Promise<number> {
+  const month = String(tokyoMonth(now));
+  return sendToEventDevices(db, (lang) => pushText(lang, "events", "", month), { kind: "events", what: "swipeMonthly" }, `swipeMonthly-${month}`, pageSize);
+}
+
+/** サンタ娘ノエルの販売終了(2026/12/26(土) 17:00 日本時間)の前日のお知らせ。ja は Koshin が決めた文面(2026-12-25) */
+export const NOEL_2026_TEXTS: Record<Lang, { title: string; body: string }> = {
+  ja: { title: "サンタ娘ノエルが登場中！！", body: "12/26(土) 17:00まで！限定キャラをゲットして、ステージを作ろう" },
+  en: { title: "Santa Girl Noel is here!!", body: "Until Sat, Dec 26, 5:00 PM (Japan time)! Get the limited character and build a stage" },
+  "zh-Hans": { title: "圣诞少女 诺艾尔登场中！！", body: "截至12/26（周六）17:00（日本时间）！获得限定角色，来制作关卡吧" },
+  "zh-Hant": { title: "聖誕少女 諾艾爾登場中！！", body: "截至12/26（週六）17:00（日本時間）！獲得限定角色，來製作關卡吧" },
+  ko: { title: "산타 소녀 노엘 등장 중!!", body: "12/26(토) 17:00까지(일본 시간)! 한정 캐릭터를 얻어 스테이지를 만들어 보세요" },
+  es: { title: "¡¡Ya está aquí Noel, la chica Santa!!", body: "¡Hasta el sáb. 26/12 a las 17:00 (hora de Japón)! Consigue el personaje limitado y crea un nivel" },
+  fr: { title: "Noël, la fille Santa, est là !!", body: "Jusqu’au sam. 26/12 à 17 h (heure du Japon) ! Obtiens le personnage limité et crée un niveau" },
+  de: { title: "Santa-Mädchen Noel ist da!!", body: "Bis Sa., 26.12., 17:00 Uhr (japanische Zeit)! Hol dir die limitierte Figur und bau eine Stage" },
+  "pt-BR": { title: "Noel, a garota Santa, chegou!!", body: "Até sáb., 26/12, às 17h (horário do Japão)! Garanta a personagem limitada e crie uma fase" },
+  ru: { title: "Санта-девочка Ноэль уже здесь!!", body: "До сб, 26.12, 17:00 (по японскому времени)! Получите лимитированного персонажа и создайте уровень" },
+};
+const NOEL_2026_FROM = Date.parse("2026-12-25T18:55:00+09:00");
+const NOEL_2026_TO = Date.parse("2026-12-25T21:00:00+09:00");
+const NOEL_2026_SALE_END = Date.parse("2026-12-26T17:00:00+09:00");
+
+/**
+ * ノエルのお知らせを、2026/12/25 の夜に1回だけ送る。それ以外の日時(来年の同じ日も)は何もしない。
+ * 送る前に印(pushOnce/noel2026)を付けるので、予約が二重に動いても、2回は届かない。
+ * data に kind を入れない: アプリは、押したらふつうに開く(kind が events だと、スワイプ弾幕が開いてしまう)
+ */
+export async function notifyNoel2026(db: Firestore, now = Date.now(), pageSize = 500): Promise<number> {
+  if (now < NOEL_2026_FROM || now >= NOEL_2026_TO) return 0;
+  try {
+    await db.doc("pushOnce/noel2026").create({ at: now });
+  } catch (err) {
+    if ((err as { code?: number }).code === 6) return 0; // もう送った
+    throw err;
+  }
+  return sendToEventDevices(db, (lang) => NOEL_2026_TEXTS[pushLang(lang)], { what: "noel2026" }, "noel2026", pageSize, NOEL_2026_SALE_END);
 }

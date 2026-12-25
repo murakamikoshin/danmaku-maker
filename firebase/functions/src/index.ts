@@ -24,7 +24,7 @@ import { isValidShortId, newShortId, normalizeShortId, shareIdFromPath } from ".
 import { inviteStageUrl, isInviteCode, pickLang, renderSharePage } from "./share.js";
 import { afterGrant, afterPost, checkPost, jstDay, MIN_GRANT_INTERVAL_MS, quotaFields, readQuota } from "./quota.js";
 import { addTomb, applyDailyCap, contentHash, initialTrend, isDuplicatePost, parseResults, readDaily, reportThreshold, RESULT_INTERVAL_MS, UNLISTED_DAILY_POSTS, unlistedUsedToday } from "./abuse.js";
-import { crossedMilestone, notifyAuthor, notifyMonthlyEvent } from "./notify.js";
+import { crossedMilestone, notifyAuthor, notifyMonthlyEvent, notifyNoel2026 } from "./notify.js";
 import { backfillAuthorKeys, backfillNameKeys, matchesQuery, queryGram, searchKeys } from "./search.js";
 import { decay, refreshTrending } from "./trending.js";
 import { backfillRecommend, createdMillis, langGroup, recScore, refreshRecommend } from "./recommend.js";
@@ -843,6 +843,10 @@ export const rankedClaimWin = onCall(async (req) => rankedClaim(requireAny(req),
 /** 毎月1日 12:00(日本時間)に、お知らせをオンにしている人へ「今月のスワイプ弾幕ランキング戦が始まりました」を送る */
 export const notifyMonthlyRanking = onSchedule({ schedule: "0 12 1 * *", timeZone: "Asia/Tokyo", timeoutSeconds: 300, memory: "256MiB" }, async () => {
   await notifyMonthlyEvent(db);
+});
+/** 2026/12/25 19:00(日本時間)に1回だけ、お知らせをオンにしている人へ、ノエルの販売のお知らせを送る(済んだら消してよい) */
+export const notifyNoelOnce = onSchedule({ schedule: "0 19 25 12 *", timeZone: "Asia/Tokyo", timeoutSeconds: 300, memory: "256MiB" }, async () => {
+  await notifyNoel2026(db);
 });
 export const rankedSweep = onSchedule({ schedule: "every 5 minutes", timeZone: "Asia/Tokyo", timeoutSeconds: 120, memory: "256MiB" }, async () => {
   const r = await sweepRanked();
