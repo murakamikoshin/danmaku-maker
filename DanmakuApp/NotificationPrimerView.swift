@@ -16,9 +16,10 @@ struct NotificationPrimerView: View {
                 // 札の上から顔を出すボス
                 if let art = BossSprites.art(.fallenAngel, awakened: false) {
                     Image(uiImage: art.still)
-                        .interpolation(.none).resizable().scaledToFit()
-                        .frame(width: 272)
-                        .frame(height: 144, alignment: .top).clipped()
+                        .interpolation(.none).resizable()
+                        // 元の絵(136×112)のちょうど2倍で出し、腰から下は札に隠れたように切る
+                        .frame(width: 272, height: 224)
+                        .frame(height: 140, alignment: .top).clipped()
                         .accessibilityHidden(true)
                 }
                 card

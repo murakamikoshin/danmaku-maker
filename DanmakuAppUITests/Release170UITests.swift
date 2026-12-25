@@ -409,8 +409,6 @@ final class Release170UITests: XCTestCase {
         sleep(2); snap("after-allow")
         XCTAssertFalse(el("notify.primer.yes").exists, "聞く画面が閉じない")
         tap("tab.settings", timeout: 20)
-        for _ in 0..<4 { swipe(up: true) }
-        sleep(1); snap("settings-1")
-        swipe(up: true); snap("settings-2")
+        for i in 1...3 { swipe(up: true); sleep(1); snap("settings-\(i)") }
     }
 }
