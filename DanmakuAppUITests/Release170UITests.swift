@@ -397,4 +397,20 @@ final class Release170UITests: XCTestCase {
         launch(["-demo170", "30"])
         for i in 1...60 { snap(String(format: "aw-%02d", i)) }
     }
+
+    /// 通知を聞く画面: 「受け取る」→ OS で許可 → 設定で全種類がオンになっている
+    func testNotifyPrimer() {
+        launch(["-notify-primer"])
+        XCTAssertTrue(exists("notify.primer.yes", timeout: 40)); sleep(1); snap("primer")
+        tap("notify.primer.yes")
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = board.alerts.buttons.element(boundBy: 1)
+        if allow.waitForExistence(timeout: 10) { snap("os-alert"); allow.tap() }
+        sleep(2); snap("after-allow")
+        XCTAssertFalse(el("notify.primer.yes").exists, "聞く画面が閉じない")
+        tap("tab.settings", timeout: 20)
+        for _ in 0..<4 { swipe(up: true) }
+        sleep(1); snap("settings-1")
+        swipe(up: true); snap("settings-2")
+    }
 }

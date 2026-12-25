@@ -18,7 +18,7 @@ enum PushKind: String, CaseIterable, Identifiable {
         case .comments: "text.bubble.fill"
         case .plays: "flag.checkered"
         case .rewards: "gift.fill"
-        case .events: "trophy.fill"
+        case .events: "megaphone.fill"
         }
     }
 }
@@ -35,9 +35,10 @@ final class NotificationService: NSObject, ObservableObject {
     @Published private(set) var kinds: [PushKind: Bool]
     /// 端末の設定(設定アプリ)で、通知が許可されているか
     @Published private(set) var authorization: UNAuthorizationStatus = .notDetermined
-    /// 毎日のお知らせを受け取るか、アプリの中で先に一言聞く(いきなり OS の許可を出すと「許可しない」を選ばれやすく、
-    /// そのあと、いいね・コメントの通知も二度と頼めなくなるため)
-    @Published var showReminderPrimer = false
+    /// お知らせを受け取るか、アプリの中で先に聞く画面(NotificationPrimerView)を出すか。
+    /// 届くもの(限定キャラ・セール・イベントを含む)を全部見せて、「受け取る」を押した人だけ、全種類をオンにする(1.7.3)。
+    /// OS の許可の画面には何が届くか書かれないので、それだけを同意とみなして宣伝を送ってはいけない(Apple の規定 4.5.4)
+    @Published var showPrimer = false
     /// 通知を開いたときに、そのステージを開く
     var onOpenStage: ((String) -> Void)?
     /// お知らせ(ランキング戦の開始)の通知を開いたときに、スワイプ弾幕を開く
@@ -55,7 +56,7 @@ final class NotificationService: NSObject, ObservableObject {
     /// 自分のステージへの反応の通知(全体のスイッチ)とは別。遊ぶだけの人にも届くように
     /// まだ選んでいない人は、反応の通知(全体のスイッチ)と同じにする(前に通知をオフにした人に、勝手に届かないように)
     @Published private(set) var remindersOn: Bool = UserDefaults.standard.object(forKey: "notify.reminders") as? Bool ?? UserDefaults.standard.bool(forKey: "notify.enabled")
-    private static let reminderAskedKey = "notify.reminders.asked"
+    private static let primerAskedKey = "notify.all.asked"
 
     /// 毎日のお知らせを、まだ選んでいない人は、初めて起動したときの反応の通知の値で決めて保存する
     /// (あとで反応の通知を切り替えても、毎日のお知らせが黙って変わらないように)
@@ -188,43 +189,53 @@ final class NotificationService: NSObject, ObservableObject {
         }
         remindersOn = on
         defaults.set(on, forKey: "notify.reminders")
-        // 本人が設定で選んだら、もう自動では変えない
-        defaults.set(true, forKey: Self.reminderAskedKey)
         return true
     }
 
-    /// 初めて毎日のごほうびを受け取ったあとに1回だけ、お知らせの許可を求める(まだ聞いていないときだけ)
-    func askReminderPermissionOnce() async {
-        guard !defaults.bool(forKey: Self.reminderAskedKey), !showReminderPrimer else { return }
+    /// 全種類(反応・お知らせ・毎日のごほうび)がオンか
+    private var allOn: Bool { enabled && remindersOn && PushKind.allCases.allSatisfy(isOn) }
+
+    /// お知らせを受け取るかを、1回だけ聞く。
+    /// - まだ OS の許可を聞いていない人: 毎日のごほうびを受け取ったあと(atLaunch が false のとき)だけ。開いてすぐには聞かない
+    /// - もう許可している人: 起動したときか、ごほうびを受け取ったあと。勝手にオンにはしない
+    /// - OS で断っている人: 聞かない(OS の画面はもう出せないので)。設定アプリで許可したら、次から聞く
+    func askOnce(atLaunch: Bool) async {
+        guard !defaults.bool(forKey: Self.primerAskedKey), !showPrimer else { return }
         let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         authorization = status
-        if status == .authorized || status == .provisional {
-            defaults.set(true, forKey: Self.reminderAskedKey)
-            // 反応の通知をオンにしている人だけ、聞かずにオンにする(設定でいつでも切れる)。
-            // 反応の通知をオフにしている人・設定で毎日のお知らせを選んだ人は、そのままにする
-            guard enabled else { return }
-            remindersOn = true
-            defaults.set(true, forKey: "notify.reminders")
-            return
+        switch status {
+        case .authorized, .provisional, .ephemeral:
+            if allOn { defaults.set(true, forKey: Self.primerAskedKey); return }
+        case .notDetermined:
+            if atLaunch { return }
+        default: return
         }
-        guard status == .notDetermined else { defaults.set(true, forKey: Self.reminderAskedKey); return }
-        // ごほうびのお祝いが終わってから聞く(重ならないように)。「聞いた」の印は、答えてもらったときに付ける
-        // (シートの上で受け取って、聞く画面が出せなかったときに、二度と聞けなくならないように)
+        // ごほうびのお祝い・起動の直後と重ならないように、少し待つ。「聞いた」の印は、答えてもらったときに付ける
+        // (ほかの画面が上にあって出せなかったときに、二度と聞けなくならないように)
         try? await Task.sleep(nanoseconds: 1_500_000_000)
-        showReminderPrimer = true
+        showPrimer = true
     }
 
-    /// 先に聞いた画面で「受け取る」を選んだら、OS の許可を求める
-    func acceptReminderPrimer() async {
-        showReminderPrimer = false
-        defaults.set(true, forKey: Self.reminderAskedKey)
-        _ = await setReminders(true)
+    /// 聞いた画面で「受け取る」を選んだ: OS の許可を求めて(まだなら)、許可されたら全種類をオンにする
+    func acceptPrimer() {
+        showPrimer = false
+        defaults.set(true, forKey: Self.primerAskedKey)
+        Task { await turnAllOn() }
     }
 
-    /// 先に聞いた画面で「今はしない」を選んだ
-    func declineReminderPrimer() {
-        showReminderPrimer = false
-        defaults.set(true, forKey: Self.reminderAskedKey)
+    private func turnAllOn() async {
+        guard await setReminders(true) else { return }
+        for kind in PushKind.allCases {
+            kinds[kind] = true
+            defaults.set(true, forKey: Self.kindKey(kind))
+        }
+        await setEnabled(true)
+    }
+
+    /// 聞いた画面で「今はしない」を選んだ: いまの設定のまま
+    func declinePrimer() {
+        showPrimer = false
+        defaults.set(true, forKey: Self.primerAskedKey)
     }
 
     /// アプリを開いたら、予約していたお知らせは消す(開いている人には要らない)

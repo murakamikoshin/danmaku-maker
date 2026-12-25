@@ -38069,64 +38069,64 @@
     "settings.notify.enabled": {
       "extractionState": "manual",
       "localizations": {
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "自分のステージへの反応"
+            "value": "Benachrichtigungen erhalten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity on my stages"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我的关卡动态"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我的關卡動態"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내 스테이지 반응"
+            "value": "Receive notifications"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actividad en mis niveles"
+            "value": "Recibir avisos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activité sur mes niveaux"
+            "value": "Recevoir les notifications"
           }
         },
-        "de": {
+        "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aktivität bei meinen Stages"
+            "value": "通知を受け取る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림 받기"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Atividade nas minhas fases"
+            "value": "Receber avisos"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Активность в моих уровнях"
+            "value": "Получать уведомления"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收通知"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收通知"
           }
         }
       }
@@ -66782,64 +66782,64 @@
     "settings.notify.events": {
       "extractionState": "manual",
       "localizations": {
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "イベント・月間ランキングのお知らせ"
+            "value": "Limitierte Figuren, Angebote und Events"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Events & monthly ranking news"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "活动与月度排行榜通知"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "活動與月度排行榜通知"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이벤트·월간 랭킹 소식"
+            "value": "Limited characters, sales and events"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisos de eventos y ranking mensual"
+            "value": "Personajes limitados, ofertas y eventos"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Annonces d’événements et du classement mensuel"
+            "value": "Personnages limités, promos et événements"
           }
         },
-        "de": {
+        "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event- & Monatsranglisten-News"
+            "value": "限定キャラ・セール・イベント"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한정 캐릭터・할인・이벤트"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisos de eventos e ranking mensal"
+            "value": "Personagens limitados, promoções e eventos"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Новости событий и рейтинга месяца"
+            "value": "Лимитированные персонажи, скидки и события"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限定角色・优惠・活动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限定角色・優惠・活動"
           }
         }
       }
@@ -72420,64 +72420,64 @@
     "notify.primer.title": {
       "extractionState": "manual",
       "localizations": {
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "毎日のごほうびをお知らせしますか?"
+            "value": "Benachrichtigungen erhalten?"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Get a reminder for Daily Rewards?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要提醒你领取每日奖励吗?"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要提醒你領取每日獎勵嗎?"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "매일 보상을 알려 드릴까요?"
+            "value": "Get notifications?"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "¿Te avisamos de las recompensas diarias?"
+            "value": "¿Quieres recibir avisos?"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recevoir un rappel pour les récompenses quotidiennes ?"
+            "value": "Recevoir des notifications ?"
           }
         },
-        "de": {
+        "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "An tägliche Belohnungen erinnern?"
+            "value": "お知らせを受け取りますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알림을 받을까요?"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quer um lembrete das recompensas diárias?"
+            "value": "Quer receber avisos?"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Напоминать о ежедневных наградах?"
+            "value": "Получать уведомления?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要接收通知吗？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要接收通知嗎？"
           }
         }
       }
@@ -72485,64 +72485,64 @@
     "notify.primer.message": {
       "extractionState": "manual",
       "localizations": {
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "ごほうびが受け取れる日と、スタミナが満タンになったときに、1日1回までお知らせします。設定でいつでも止められます。"
+            "value": "Jede Art lässt sich jederzeit in den Einstellungen abschalten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We'll remind you at most once a day when rewards are ready or your stamina is full. You can turn it off anytime in Settings."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在可以领取奖励、体力回满时提醒你,每天最多一次。可随时在设置中关闭。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在可以領取獎勵、體力回滿時提醒你,每天最多一次。可隨時在設定中關閉。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "보상을 받을 수 있을 때와 스태미나가 가득 찼을 때, 하루 한 번까지 알려 드려요. 설정에서 언제든 끌 수 있어요."
+            "value": "You can turn off each type anytime in Settings"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Te avisaremos como máximo una vez al día cuando haya recompensas o tu energía esté llena. Puedes desactivarlo en Ajustes."
+            "value": "Puedes desactivar cada tipo cuando quieras en Ajustes"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nous vous préviendrons au plus une fois par jour quand des récompenses sont prêtes ou que votre énergie est pleine. Désactivable dans les Réglages."
+            "value": "Tu peux désactiver chaque type à tout moment dans les réglages"
           }
         },
-        "de": {
+        "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wir erinnern dich höchstens einmal am Tag, wenn Belohnungen bereitliegen oder deine Ausdauer voll ist. In den Einstellungen jederzeit abschaltbar."
+            "value": "設定で、種類ごとにいつでも止められます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정에서 종류별로 언제든 끌 수 있어요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisaremos no máximo uma vez por dia quando houver recompensas ou sua energia estiver cheia. Desative quando quiser em Ajustes."
+            "value": "Você pode desativar cada tipo quando quiser nos ajustes"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Напомним не чаще раза в день, когда награды готовы или энергия полна. Отключить можно в настройках."
+            "value": "Каждый тип можно отключить в настройках в любое время"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可随时在设置中按类别关闭"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可隨時在設定中依類別關閉"
           }
         }
       }
@@ -72550,64 +72550,64 @@
     "notify.primer.yes": {
       "extractionState": "manual",
       "localizations": {
-        "ja": {
+        "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "お知らせを受け取る"
+            "value": "Erhalten"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remind me"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接收提醒"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接收提醒"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "알림 받기"
+            "value": "Get notifications"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Avisarme"
+            "value": "Recibir"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Me prévenir"
+            "value": "Recevoir"
           }
         },
-        "de": {
+        "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erinnern"
+            "value": "受け取る"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "받을래요"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Me avisar"
+            "value": "Receber"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Напоминать"
+            "value": "Получать"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收"
           }
         }
       }
@@ -99517,6 +99517,201 @@
           "stringUnit": {
             "state": "translated",
             "value": "即將推出"
+          }
+        }
+      }
+    },
+    "notify.primer.events": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limitierte Figuren, Angebote und Events"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limited characters, sales and events"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personajes limitados, ofertas y eventos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personnages limités, promos et événements"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限定キャラ・セール・イベント"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한정 캐릭터・할인・이벤트"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personagens limitados, promoções e eventos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лимитированные персонажи, скидки и события"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限定角色・优惠・活动"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限定角色・優惠・活動"
+          }
+        }
+      }
+    },
+    "notify.primer.daily": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tägliche Belohnungen und volle Ausdauer"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daily rewards and full stamina"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recompensas diarias y energía al máximo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Récompenses du jour et endurance pleine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "毎日のごほうび・スタミナ満タン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "매일 보상・스태미나 가득 참"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recompensas diárias e energia cheia"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ежедневные награды и полная выносливость"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日奖励・体力已满"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每日獎勵・體力已滿"
+          }
+        }
+      }
+    },
+    "notify.primer.reactions": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes und Kommentare zu deinen Stages"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes and comments on your stages"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Me gusta y comentarios en tus niveles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "J'aime et commentaires sur tes niveaux"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分のステージへのいいね・コメント"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 스테이지의 좋아요・댓글"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Curtidas e comentários nas suas fases"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лайки и комментарии к вашим уровням"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己关卡的点赞・评论"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己關卡的按讚・留言"
           }
         }
       }

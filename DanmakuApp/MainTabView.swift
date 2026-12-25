@@ -101,14 +101,23 @@ struct MainTabView: View {
         .fullScreenCover(isPresented: Binding(get: { !notice.pending.isEmpty && !ads.playingTabs.contains("battle") }, set: { if !$0 { notice.pending = [] } })) {
             RewardNoticeView(items: notice.pending) { notice.pending = [] }
         }
-        // 毎日のお知らせを受け取るか、OS の許可の前にアプリの中で一言聞く(対戦中は出さない)
-        .gameDialog("notify.primer.title", isPresented: Binding(get: { notifications.showReminderPrimer && !ads.playingTabs.contains("battle") },
-                                                               set: { if !$0 { notifications.declineReminderPrimer() } }),
-                    message: "notify.primer.message") {
-            [GameDialogAction(title: "notify.primer.yes") { Task { await notifications.acceptReminderPrimer() } },
-             GameDialogAction(title: "notify.primer.no", role: .cancel) { notifications.declineReminderPrimer() }]
+        // お知らせを受け取るか、OS の許可の前にアプリの中で聞く(対戦中・遊んでいる間は出さず、終わってから出す)
+        .fullScreenCover(isPresented: Binding(get: { notifications.showPrimer && ads.playingTabs.isEmpty }, set: { if !$0 { notifications.showPrimer = false } })) {
+            NotificationPrimerView(accept: { notifications.acceptPrimer() }, decline: { notifications.declinePrimer() })
+                .compatClearPresentationBackground()
         }
+        .transaction { if notifications.showPrimer { $0.disablesAnimations = true } }
         .task { await notice.check() }
+        .task {
+            // もう通知を許可している人には、起動して少したってから1回だけ聞く(アップデートの案内・ごほうびの画面が出るときは、次の起動で)
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("-notify-primer") { notifications.showPrimer = true; return }
+            if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-") }) { return }
+            #endif
+            guard notice.pending.isEmpty, !updates.required, !updates.suggested, ads.playingTabs.isEmpty else { return }
+            await notifications.askOnce(atLaunch: true)
+        }
         .task { await updates.refresh() }
         // 古い版: アップデートの案内。必要なら閉じられない画面、おすすめなら「あとで」で閉じられる吹き出し
         .fullScreenCover(isPresented: Binding(get: { updates.required }, set: { _ in })) { UpdateRequiredView() }
