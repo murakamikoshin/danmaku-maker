@@ -99715,6 +99715,136 @@
           }
         }
       }
+    },
+    "season.prizes.tbd": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die besonderen Preise dieses Monats sind in Vorbereitung. Sobald sie feststehen, siehst du sie hier"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This month’s special prizes are coming soon. We’ll show them here once they’re decided"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los premios especiales de este mes están en preparación. Los mostraremos aquí cuando estén decididos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les prix spéciaux de ce mois-ci sont en préparation. Ils seront affichés ici dès qu’ils seront choisis"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今月の特別な賞品は準備中です。決まったら、ここでお知らせします"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이번 달 특별 상품은 준비 중이에요. 정해지면 여기에서 알려 드릴게요"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os prêmios especiais deste mês estão em preparação. Vamos mostrá-los aqui quando forem definidos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Особые призы этого месяца готовятся. Мы покажем их здесь, когда они будут выбраны"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月的特别奖品正在准备中。确定后会在这里公布"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月的特別獎品正在準備中。確定後會在這裡公布"
+          }
+        }
+      }
+    },
+    "season.prizes.footer.tbd": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Plätze 1–10 erhalten auch den Top-%-Titel."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ranks 1–10 also get the top-% title."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los puestos 1–10 también reciben el título de top %."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les rangs 1 à 10 reçoivent aussi le titre top %."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1〜10位の人は、上位%の称号も一緒にもらえます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1~10위는 상위 % 칭호도 함께 받아요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Do 1º ao 10º também ganham o título de top %."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Места 1–10 также получают титул топ-%."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第1～10名也会同时获得前百分比的称号。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第1～10名也會同時獲得前百分比的稱號。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -16,6 +16,10 @@ enum ShipSkin {
     static let rewardModels = ["ace", "bastion", "gemini", "lancer", "phantom"]
     /// 月ごとに配る自機の色(ここにない月は金)。サーバーの MONTHLY_SHIP_COLOR と同じにする
     static let monthlyRewardColor: [String: String] = ["2026-12": "holly"]
+    /// 金の自機を配ると決めた月。金に決まった月は、ここに足す
+    static let goldRewardMonths: Set<String> = ["2026-11"]
+    /// その月の特別な賞品が決まっているか。決まっていない月は、賞品の画面を「準備中」にする(自機に決まったら、上の2つのどちらかに足す。自機以外なら、賞品の画面も作り足す)
+    static func isRewardDecided(month: String) -> Bool { monthlyRewardColor[month] != nil || goldRewardMonths.contains(month) }
     /// その月(「年-月」)の順位で配る自機。上の順位ほど多く、後ろから配る
     static func rewardShips(month: String) -> [String] {
         let c = monthlyRewardColor[month] ?? "gold"

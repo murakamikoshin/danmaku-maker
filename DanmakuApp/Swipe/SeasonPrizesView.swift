@@ -10,6 +10,12 @@ struct SeasonPrizesView: View {
     private var shipOrder: [String] { ShipSkin.rewardShips(month: month) }
     /// 今月の自機の色(金以外なら、限定の色)
     private var shipColor: String? { ShipSkin.monthlyRewardColor[month] }
+    /// 今月の特別な賞品が決まっているか(自機とは限らない)。まだなら「準備中」のお知らせだけ出し、自機は出さない(称号・王冠・参加賞は毎月同じなので、そのまま出す)
+    private var prizeDecided: Bool { ShipSkin.isRewardDecided(month: month) }
+    private var footerKey: String {
+        guard prizeDecided else { return "season.prizes.footer.tbd" }
+        return shipColor.map { "season.prizes.footer." + $0 } ?? "season.prizes.footer"
+    }
     private struct Row: Identifiable {
         let id: String
         let label: String
@@ -58,6 +64,18 @@ struct SeasonPrizesView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("season.prizes.special")
                     }
+                    if !prizeDecided {
+                        // 今月の特別な賞品がまだ決まっていないお知らせ
+                        HStack(spacing: 10) {
+                            Image(systemName: "hourglass").font(.system(size: 18, weight: .bold)).foregroundStyle(GameStyle.yellow)
+                            Text("season.prizes.tbd").font(.system(size: 13, weight: .heavy)).foregroundStyle(GameStyle.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(12).background(GameStyle.panelHi, in: PixelRect(cornerRadius: 12))
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("season.prizes.tbd")
+                    }
                     ForEach(rows) { r in row(r) }
                     // 参加賞
                     HStack(spacing: 12) {
@@ -68,7 +86,7 @@ struct SeasonPrizesView: View {
                         Spacer(minLength: 0)
                     }
                     .padding(12).background(GameStyle.panelHi, in: PixelRect(cornerRadius: 12))
-                    Text(L(shipColor.map { "season.prizes.footer." + $0 } ?? "season.prizes.footer")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(L(footerKey)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     // いつでも取れる称号(期間なし。一度もらったらずっと使える)
                     Text("season.always.title").font(.display(17)).foregroundStyle(GameStyle.text).padding(.top, 8)
                     Text("season.always.note").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -114,7 +132,7 @@ struct SeasonPrizesView: View {
                     }
                     TitleChip(id: "\(r.kind):\(month)", size: 11)
                 }
-                if r.ships > 0 {
+                if r.ships > 0 && prizeDecided {
                     HStack(spacing: 4) {
                         ForEach(shipOrder.suffix(r.ships), id: \.self) { SkinThumb(id: $0).frame(width: 26, height: 26) }
                     }
