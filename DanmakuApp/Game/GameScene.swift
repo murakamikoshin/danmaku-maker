@@ -1126,7 +1126,8 @@ final class GameScene: SKScene {
                     n.texture = barTextures[min(max(b.color, 0), barTextures.count - 1)]
                     let sz = CGSize(width: 17 * wide, height: 8 * wide)
                     if n.size != sz { n.size = sz }
-                    n.zRotation = -CGFloat(atan2(b.vy, b.vx))
+                    let dir = b.heading
+                    n.zRotation = -CGFloat(atan2(dir.y, dir.x))
                     if n.alpha != 1 { n.alpha = 1 }
                     continue
                 }
@@ -1150,7 +1151,7 @@ final class GameScene: SKScene {
                 if n.size != shown { n.size = shown }
                 // 回る向きに弾の並び順(i)を使わない: 被弾などで弾が1つ消えると、うしろの弾の向きが全部いっぺんにずれて見えた(要望 2026-12-17)
                 n.zRotation = boomerang ? CGFloat(lastTime ?? 0) * 14
-                    : (own != nil && ci < customBulletRotate.count && customBulletRotate[ci]) ? -CGFloat(CustomImageStore.travelAngle(vx: b.vx, vy: b.vy)) : 0
+                    : (own != nil && ci < customBulletRotate.count && customBulletRotate[ci]) ? -CGFloat(CustomImageStore.travelAngle(b)) : 0
                 // 回復の弾(1.6.0): 緑に光らせる(ゆっくり明滅)
                 let healBlend: CGFloat = b.heal ? 0.9 : 0
                 if n.colorBlendFactor != healBlend { n.colorBlendFactor = healBlend; n.color = .green }

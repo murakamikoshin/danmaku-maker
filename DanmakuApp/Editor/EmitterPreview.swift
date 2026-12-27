@@ -467,7 +467,8 @@ extension GraphicsContext {
             let w: CGFloat = 17 * wide * s * sizeBoost, h: CGFloat = 8 * wide * s * sizeBoost
             var g = self
             g.translateBy(x: c.x, y: c.y)
-            g.rotate(by: .radians(atan2(b.vy, b.vx)))
+            let dir = b.heading
+            g.rotate(by: .radians(atan2(dir.y, dir.x)))
             g.draw(Image(uiImage: imgs[min(i, imgs.count - 1)]), in: CGRect(x: -w / 2, y: -h / 2, width: w, height: h))
             return
         }
@@ -498,7 +499,7 @@ extension GraphicsContext {
         if let custom, CustomImageStore.bulletRotates(color: i) {
             // じぶんの画像を、進む向きに回す(1.6.3。ゲームと同じ向き)
             g.translateBy(x: c.x, y: c.y)
-            g.rotate(by: .radians(CustomImageStore.travelAngle(vx: b.vx, vy: b.vy)))
+            g.rotate(by: .radians(CustomImageStore.travelAngle(b)))
             g.draw(Image(uiImage: custom.image), in: CGRect(x: -rr, y: -rr, width: rr * 2, height: rr * 2))
             return
         }

@@ -1,0 +1,12 @@
+{
+ "ja": "・エディタの「かんたん」に、細かい設定へ切り替える「もっと細かく設定する」ボタンを付けました。\n・弾幕作成モードで作った弾の見た目を「棒」にすると、全部横向きになっていたのを直しました。",
+ "en": "- The editor’s Simple view now has a “More settings” button that opens the detailed options.\n- Fixed: bar-shaped bullets in patterns you draw yourself always pointed sideways.",
+ "de": "- In der einfachen Editor-Ansicht gibt es jetzt „Mehr Einstellungen“ für die Details.\n- Behoben: Stabförmige Geschosse in selbst gezeichneten Mustern lagen immer quer.",
+ "es": "- La vista básica del editor ahora tiene el botón «Más ajustes» para ver las opciones detalladas.\n- Corregido: las balas en forma de barra de tus patrones dibujados siempre salían en horizontal.",
+ "fr": "- La vue simple de l’éditeur a maintenant un bouton « Plus de réglages » pour les options détaillées.\n- Corrigé : les balles en forme de barre de tes motifs dessinés étaient toujours à l’horizontale.",
+ "ko": "- 에디터의 간단 모드에 상세 설정으로 바꾸는 「더 자세히 설정하기」 버튼을 추가했어요.\n- 직접 그린 탄막에서 막대 모양 탄이 항상 가로로 보이던 문제를 고쳤어요.",
+ "pt-BR": "- A visão simples do editor agora tem o botão “Mais ajustes” para abrir as opções detalhadas.\n- Corrigido: balas em forma de barra nos padrões que você desenha ficavam sempre na horizontal.",
+ "ru": "- В простом режиме редактора появилась кнопка «Больше настроек» для подробных параметров.\n- Исправлено: пули-палочки в нарисованных вами узорах всегда лежали горизонтально.",
+ "zh-Hans": "- 编辑器的简单模式新增「更多详细设置」按钮，可切换到详细选项。\n- 修复了自制弹幕中棒形子弹始终横向显示的问题。",
+ "zh-Hant": "- 編輯器的簡單模式新增「更多詳細設定」按鈕，可切換到詳細選項。\n- 修正了自製彈幕中棒形子彈始終橫向顯示的問題。"
+}

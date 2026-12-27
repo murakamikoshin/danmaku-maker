@@ -46,6 +46,34 @@ public enum PathData {
     }
 }
 
+extension PathData {
+    /// 時刻 time(秒)に進んでいる向き(長さは決まっていない)。角で急に折れて見えないよう、前後 0.05 秒の位置の差から出す。
+    /// そこで止まっている軌道なら、動いているところまで前後を広げて探す。ずっと止まっていれば nil
+    public static func direction(_ p: [Double], at time: Double) -> (x: Double, y: Double)? {
+        let t = max(0, time)
+        var h = step / 2
+        while h <= Double(pointRange.upperBound) * step * 2 {
+            let a = position(p, at: t - h), b = position(p, at: t + h)
+            let dx = b.x - a.x, dy = b.y - a.y
+            if dx * dx + dy * dy > 1e-6 { return (dx, dy) }
+            h *= 2
+        }
+        return nil
+    }
+}
+
+extension Bullet {
+    /// 弾が進んでいる向き(見た目だけ。棒の形・じぶんの画像を回すのに使う。当たり判定や点数には関係しない)。
+    /// ふつうの弾は vx, vy のとおり。弾幕作成モードで描いた軌道の弾は vx, vy がずっと 0 なので、軌道から出す
+    /// (1.7.3 までは vx, vy だけを見ていて、描いた軌道の弾が全部横向きになっていた)
+    public var heading: (x: Double, y: Double) {
+        guard let f = follow else { return (vx, vy) }
+        // ずっと止まっている軌道は、真下向き
+        let d = PathData.direction(f.ref.points, at: age * f.scale) ?? (0, 1)
+        return (f.cosR * d.x - f.sinR * d.y, f.sinR * d.x + f.cosR * d.y)
+    }
+}
+
 /// 弾が従う軌道(弾ごとに持たない、共有する入れ物)
 public final class PathRef: Equatable, @unchecked Sendable {
     public let points: [Double]

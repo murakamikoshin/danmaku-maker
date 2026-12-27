@@ -80,8 +80,9 @@ enum CustomImageStore {
         return false
     }
     /// 進む向きに回すときの角度(ラジアン。画面の下向きを 0 とし、y が下向きの座標で時計回り)。止まっている弾は回さない
-    static func travelAngle(vx: Double, vy: Double) -> Double {
-        vx * vx + vy * vy < 1e-6 ? 0 : atan2(vy, vx) - Double.pi / 2
+    static func travelAngle(_ b: Bullet) -> Double {
+        let d = b.heading   // 描いた軌道の弾は vx, vy が 0 なので、軌道から出した向きを使う(1.7.4)
+        return d.x * d.x + d.y * d.y < 1e-6 ? 0 : atan2(d.y, d.x) - Double.pi / 2
     }
 
     /// 色 k の弾に使う画像と大きさの倍率。色ごとの画像 → 共通の画像の順。どちらもなければ nil(標準の絵)

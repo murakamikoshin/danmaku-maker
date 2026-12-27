@@ -88,6 +88,10 @@ struct EmitterCard: View {
     @Environment(\.editorScroller) private var scroller
     /// パターン欄の目印(選んだあと、ここへスクロールし直す)
     @State private var patternAnchor = UUID()
+    /// 「くわしく」で増える設定のすぐ上の行(「もっと細かく設定する」を押したあと、ここへ戻す)
+    @State private var moreAnchor = UUID()
+    /// エディタの一番上の「かんたん / くわしく」と同じ設定(EditorView と同じ名前)
+    @AppStorage("editor.advanced.v1") private var editorAdvanced = false
     @State private var confirmReset = false
     /// 項目ごとのロックを選んでいるところか(1.7.0)
     @State private var lockEditing = false
@@ -358,6 +362,7 @@ struct EmitterCard: View {
                       range: Double(Emitter.sizeRange.lowerBound)...Double(Emitter.sizeRange.upperBound), step: Double(Emitter.sizeStep),
                       onReset: resetter(emitter.sz != nil) { emitter.sz = nil }) { "\(Int($0))%" }
                 .modifier(lock("sz"))
+                .id(moreAnchor)
             settings163
             if advanced { newSettings }
             if advanced {
@@ -384,6 +389,9 @@ struct EmitterCard: View {
             }   // if !isDragonMove
             }
             .allowsHitTesting(!emitter.isLocked).opacity(emitter.isLocked ? 0.5 : 1)
+            // 「かんたん」のとき: 細かい設定がまだあることを、カードの一番下で知らせる(1.7.4。「発射位置・広がりの設定が無くなった」という問い合わせが2回来た)。
+            // 竜王の大技は「くわしく」にしても増える設定がないので、出さない
+            if !advanced && !isDragonMove { moreSettingsButton }
             }   // if !collapsed
         }
         .padding(14)
@@ -396,6 +404,31 @@ struct EmitterCard: View {
         .gameDialog("editor.reset.title", isPresented: $confirmReset, message: "editor.reset.message") {
             [GameDialogAction(title: "editor.reset.do", role: .destructive) { withAnimation(.easeInOut(duration: 0.2)) { emitter.resetSettings() } }, .cancel()]
         }
+    }
+
+    /// 「もっと細かく設定する」: 「くわしく」に切り替える。上のほうにも欄が増えて画面がずれるので、増えた設定が見える場所へ戻す
+    private var moreSettingsButton: some View {
+        Button {
+            gameTap()
+            editorAdvanced = true
+            DispatchQueue.main.async { scroller?.scrollTo(moreAnchor, anchor: UnitPoint(x: 0.5, y: 0.4)) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "slider.horizontal.3").font(.system(size: 15, weight: .heavy))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("editor.more").font(.system(size: 13, weight: .heavy))
+                    Text("editor.more.note").font(.caption2).foregroundStyle(.secondary)
+                }
+                .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down").font(.system(size: 12, weight: .heavy))
+            }
+            .foregroundStyle(GameStyle.yellow)
+            .padding(12)
+            .background(GameStyle.yellow.opacity(0.12), in: PixelRect(cornerRadius: 12))
+        }
+        .buttonStyle(BounceButtonStyle())
+        .accessibilityIdentifier("emitter.more.\(index)")
     }
 
     /// パターンを選ぶ。縦に長い一覧が畳まれる(竜王の技なら下の設定も消える)ので、そのままだとページが短くなって、
