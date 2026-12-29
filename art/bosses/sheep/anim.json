@@ -1,0 +1,143 @@
+{
+ "frame_ms": 40,
+ "w": 240,
+ "h": 200,
+ "cols": 8,
+ "counts": {
+  "idle": 48,
+  "windup": 12,
+  "attack": 16,
+  "recover": 6
+ },
+ "moves": [
+  {
+   "id": "count",
+   "name": "数える"
+  },
+  {
+   "id": "doze",
+   "name": "まどろむ"
+  },
+  {
+   "id": "flip",
+   "name": "夢うつつ"
+  },
+  {
+   "id": "shake",
+   "name": "身ぶるい"
+  },
+  {
+   "id": "omen",
+   "name": "いななき"
+  },
+  {
+   "id": "kuji",
+   "name": "おみくじ"
+  },
+  {
+   "id": "stomp",
+   "name": "餅つき"
+  },
+  {
+   "id": "spin",
+   "name": "独楽回し"
+  },
+  {
+   "id": "roll",
+   "name": "大玉"
+  },
+  {
+   "id": "dawn",
+   "name": "初日の出"
+  }
+ ],
+ "anims": {
+  "idle": 48,
+  "count_windup": 12,
+  "count_attack": 16,
+  "count_recover": 6,
+  "doze_windup": 12,
+  "doze_attack": 24,
+  "doze_recover": 6,
+  "flip_windup": 12,
+  "flip_attack": 16,
+  "flip_recover": 6,
+  "shake_windup": 12,
+  "shake_attack": 16,
+  "shake_recover": 6,
+  "omen_windup": 12,
+  "omen_attack": 16,
+  "omen_recover": 6,
+  "kuji_windup": 12,
+  "kuji_attack": 16,
+  "kuji_recover": 6,
+  "stomp_windup": 12,
+  "stomp_attack": 24,
+  "stomp_recover": 6,
+  "spin_windup": 12,
+  "spin_attack": 16,
+  "spin_recover": 6,
+  "roll_windup": 12,
+  "roll_attack": 16,
+  "roll_recover": 6,
+  "dawn_windup": 12,
+  "dawn_attack": 16,
+  "dawn_recover": 6
+ },
+ "extras": [],
+ "origins": {
+  "mouth": [
+   119,
+   122
+  ],
+  "nose": [
+   118,
+   124
+  ],
+  "chest": [
+   120,
+   115
+  ],
+  "fruit": [
+   119,
+   141
+  ],
+  "hornR": [
+   157,
+   91
+  ],
+  "hornL": [
+   79,
+   92
+  ],
+  "hoofFR": [
+   134,
+   170
+  ],
+  "hoofFL": [
+   106,
+   170
+  ],
+  "halo": [
+   120,
+   82
+  ],
+  "cloud": [
+   120,
+   165
+  ],
+  "body": [
+   120,
+   110
+  ],
+  "eyeR": [
+   130,
+   101
+  ],
+  "eyeL": [
+   107,
+   101
+  ]
+ },
+ "label_step": 6
+}

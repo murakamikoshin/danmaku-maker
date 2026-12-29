@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="16" height="16"></canvas>
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js" } }</script>
+<script type="module">
+import { build, FW, FH } from './sheep3d.js';
+import { ANIMS, pose, MOVE_IDS, MOVE_NAMES } from './moves.js';
+const K = build(document.getElementById('c'));
+window.SHEEP = { FW, FH, pose, moves: MOVE_IDS.map(id => ({ id, name: MOVE_NAMES[id] })), anims: Object.fromEntries(Object.entries(ANIMS).map(([k, v]) => [k, v.n])), frame: (name, i) => K.render(pose(name, i)), custom: p => K.render(p) };
+window.READY = true;
+</script>
