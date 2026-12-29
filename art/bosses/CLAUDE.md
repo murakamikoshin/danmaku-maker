@@ -9,3 +9,4 @@
 - プッシュの前に、README の「仕上げの確認」をする(透明な切れ込み、動いてはいけない所、浮いた物の影)
 - 試射場(`patterns/build.py`)とボス図鑑(`tools/build_viewer.py`)を作り直してから、swipe-mode-spec にプッシュ
 - ぷにまるは作り直さない
+- 竜王(dragon)と羊王(sheep)だけは作り方が違う(竜王 = 元絵を骨で動かす / 羊王 = three.js の3Dモデルから作る)。`_pipeline/README.md` の最後の2つの節と、それぞれの `HANDOFF.md` を読む

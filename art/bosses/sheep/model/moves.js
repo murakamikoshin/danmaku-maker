@@ -15,7 +15,7 @@ function idle(i, n) {
   const u = i / n, a = u * TAU;
   return { ...live(u), yaw: sin(a) * 0.11, headYaw: sin(a - 0.6) * 0.12, headRoll: sin(a * 2 + 0.6) * 0.035, headPitch: 0.10 + sin(a * 2 + 1.2) * 0.035, neckYaw: sin(a - 0.3) * 0.04,
     lagX: -cos(a) * 0.014, ear: sin(a * 2 + 2) * 0.05, earL: u > 0.60 && u < 0.72 ? sin((u - 0.60) / 0.12 * TAU) * 0.4 : 0, ropeSwing: sin(a - 0.9) * 0.06,
-    hipFR: sin(a) * 0.04, hipFL: -sin(a) * 0.04, blink: (i === 21 || i === 22) ? 1 : 0, sy: Math.round(sin(a) * 1.4) };
+    blink: (i === 21 || i === 22) ? 1 : 0, sy: Math.round(sin(a) * 1.4) };      // 脚は動かさない(体の向きが変わる分だけ、いっしょに回る)
 }
 
 // 技ごとの動き。W = 構え(0→1 で1回)、A = 技中(くり返す)。硬直は「技中の最後 → 待機の最初」を自動でつなぐ

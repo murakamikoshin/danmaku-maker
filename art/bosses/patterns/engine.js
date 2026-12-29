@@ -44,6 +44,21 @@ const MAPS = {
   tornado: ["oWWWWWWWWWo", ".oLLLLLLLo.", ".oWWWWWWWo.", "..oLLLLLo..", "..oWWWWWo..", "...oLLLo...", "...oWWWo...", "....oLo....", "....oWo....", ".....o....."],
   ember: ["..o..", ".oYo.", "oYWYo", ".oYo.", "..o.."],
   pshot: [".W.", "oWo", "oCo", "oCo", "oCo", ".o."],
+  // 羊王(試射場では template.html が大きさに合わせて描く。ここは説明用の小さい絵)
+  lamb: ["..ooooo..", ".oWWWWWkk", "oWWWWWkYk", "oWWWWWWk.", ".oSSSSSo.", "..k...k.."],
+  wool: [".ooooo.", "oWWWWWo", "oWWWWWo", "oWWWWSo", "oWWSSSo", ".ooooo."],
+  nmare: [".kkkkk.", "kPPPPPk", "kPRPRPk", "kPPPPPk", "kPkPkPk", ".k.k.k."],
+  day: ["..Y..", ".YWY.", "YWWWY", ".YWY.", "..Y.."],
+  night: [".NNN.", "NNn..", "Nn...", "NNn..", ".NNN."],
+  fluff: [".oo.", "oWWo", "oWWo", ".oo."],
+  taka: ["...k...", "..kBk..", ".kBWBk.", "kBBWBBk", "kB.W.Bk", "k..Y..k"],
+  nasu: ["...GG..", "..GG...", ".PPPP..", "PPpPPP.", "PPPPPPP", ".PPPPP.", "..PPP.."],
+  kuji: ["ooo", "oWo", "oRo", "oWo", "oRo", "oWo", "ooo"],
+  koban: [".YYY.", "YLYYY", "YYkYY", "YYYLY", ".YYY."],
+  mochi: ["..ooo..", ".oWWWo.", "oWWWWWo", "oWWWWSo", ".oSSSo.", "..ooo.."],
+  koma: ["..ooooo..", ".oRRRRRo.", "oRRWWWRRo", "oRWBBBWRo", "oRWBYBWRo", "oRWBBBWRo", "oRRWWWRRo", ".oRRRRRo.", "..ooooo.."],
+  kospark: ["..W..", ".WYW.", "WYYYW", ".WYW.", "..W.."],
+  fleece: [".ooo.", "oYYLo", "oYYYo", "oyYYo", ".ooo."],
 };
 // 通常 / 覚醒 の色
 const PALS = {
@@ -84,7 +99,24 @@ const PALS = {
   pshot: [{ o: "#1e6edc", C: "#5adcff", W: "#ffffff" }, { o: "#1e6edc", C: "#5adcff", W: "#ffffff" }, { o: "#1e6edc", C: "#5adcff", W: "#ffffff" }, { o: "#1e6edc", C: "#5adcff", W: "#ffffff" }],
   ember: [{ o: "#e0541e", Y: "#ffb428", W: "#fff0b4" }, { o: "#1e78f0", Y: "#5ad2ff", W: "#f0fcff" }, { o: "#aa28a0", Y: "#ff5adc", W: "#ffe6fa" }, { o: "#ffc83c", Y: "#fff0aa", W: "#ffffff" }],
 };
-const ORIENT = new Set(["kingyo", "fox", "ofuda", "missile", "shell", "icicle", "shard", "soul", "chain", "tooth", "flame", "slash", "spine", "pshot"]);
+// 羊王の弾は、姿ごとに4色(通常 白雲・覚醒1 宵闇・覚醒2 悪夢・覚醒3 金羊毛)。SW = 毛の色(白・影・ふち)、SK = 顔の色、SG = 金
+const SW = [{ W: "#fffaf4", S: "#f0d6dc", o: "#cda4be" }, { W: "#d6deff", S: "#9ea8ee", o: "#686ac4" }, { W: "#c896ff", S: "#8246c8", o: "#ff5adc" }, { W: "#fff6c4", S: "#ffd064", o: "#dc8e2a" }];
+const SK = ["#3a3870", "#221e4e", "#f6e8f0", "#961c34"], SG = [["#ffe282", "#ecac3a", "#aa6822"], ["#f0f8ff", "#a4bef0", "#5c6cb8"], ["#ff82b4", "#d22c74", "#700e48"], ["#ffffff", "#ffe8ce", "#e8a896"]];
+const S4 = f => [0, 1, 2, 3].map(f);
+Object.assign(PALS, {
+  lamb: S4(i => ({ ...SW[i], k: SK[i], Y: SG[i][0] })), wool: S4(i => SW[i]), fluff: S4(i => SW[i]), mochi: S4(i => SW[i]),
+  nmare: S4(i => ({ k: ["#140a28", "#080820", "#28061e", "#3c0a14"][i], P: ["#5a3c96", "#28328c", "#8c1450", "#b43c28"][i], R: ["#ff5078", "#78f0ff", "#ff3246", "#ffe678"][i] })),
+  day: S4(i => ({ Y: ["#ffb428", "#78dcff", "#ff78dc", "#ffc83c"][i], W: ["#fff4c8", "#f0fcff", "#ffe6fa", "#ffffff"][i] })),
+  night: S4(i => ({ N: ["#6e78dc", "#3c50c8", "#aa3cc8", "#dc6e50"][i], n: ["#b4bcff", "#96aaff", "#f0a0ff", "#ffc8a0"][i] })),
+  taka: S4(i => ({ k: ["#3c2814", "#141e46", "#280a28", "#5a280a"][i], B: ["#a06e3c", "#506eb4", "#963c8c", "#f0aa3c"][i], W: ["#fff0d2", "#e6f0ff", "#ffdcf5", "#ffffff"][i], Y: SG[i][0] })),
+  nasu: S4(i => ({ G: ["#56b260", "#6ec8c8", "#c8ff60", "#6ec86e"][i], P: ["#7846b4", "#3c50b4", "#b41e64", "#c83c50"][i], p: ["#c8a0f0", "#aabeff", "#ff96c8", "#ffb4a0"][i] })),
+  kuji: S4(i => ({ o: ["#c8a078", "#8c96dc", "#c85ac8", "#e6aa3c"][i], W: "#fffaf0", R: ["#e83840", "#5078ff", "#ff3cc8", "#e83c3c"][i] })),
+  koban: S4(i => ({ Y: SG[i][1], L: SG[i][0], k: SG[i][2] })),
+  koma: S4(i => ({ o: ["#5a1420", "#14143c", "#28061e", "#780a1e"][i], R: ["#e83840", "#5078ff", "#ff3cc8", "#e83c3c"][i], W: "#fffaf4", B: ["#286ec8", "#3c2896", "#641e96", "#c8961e"][i], Y: SG[i][0] })),
+  kospark: S4(i => ({ W: ["#fff6c8", "#f0fcff", "#ffe6fa", "#ffffff"][i], Y: ["#ffb420", "#5ad2ff", "#ff5adc", "#ffc83c"][i] })),
+  fleece: S4(i => ({ o: SG[i][2], Y: SG[i][1], L: SG[i][0], y: SG[i][2] })),
+});
+const ORIENT = new Set(["taka", "kuji", "kingyo", "fox", "ofuda", "missile", "shell", "icicle", "shard", "soul", "chain", "tooth", "flame", "slash", "spine", "pshot"]);
 const SPRITES = {};
 function makeSprite(map, pal) {
   const h = map.length, w = map[0].length, c = document.createElement("canvas");
@@ -93,7 +125,8 @@ function makeSprite(map, pal) {
   return c;
 }
 for (const k in MAPS) SPRITES[k] = PALS[k].map(pal => makeSprite(MAPS[k], pal));
-const RADIUS = { gift: 4, candy: 2.5, bell: 3, star: 2.5, kingyo: 3, yoyo: 4, spark: 2.5, awa: 2.5, fox: 3, ofuda: 3, plankton: 2.5, bubble: 4, ink: 6, missile: 3, hex: 3, shell: 2, flake: 3, icicle: 3, shard: 2.5, soul: 3, blade: 3, chain: 2.5, jelly: 3.5, eye: 4, tooth: 2.5, goo: 2.5, flame: 3, slash: 4, gust: 4, sun: 5, rock: 4, spine: 2.5, tornado: 5, ember: 2, pshot: 2 };
+const RADIUS = { gift: 4, candy: 2.5, bell: 3, star: 2.5, kingyo: 3, yoyo: 4, spark: 2.5, awa: 2.5, fox: 3, ofuda: 3, plankton: 2.5, bubble: 4, ink: 6, missile: 3, hex: 3, shell: 2, flake: 3, icicle: 3, shard: 2.5, soul: 3, blade: 3, chain: 2.5, jelly: 3.5, eye: 4, tooth: 2.5, goo: 2.5, flame: 3, slash: 4, gust: 4, sun: 5, rock: 4, spine: 2.5, tornado: 5, ember: 2, pshot: 2,
+  lamb: 8, wool: 6, nmare: 6, day: 4, night: 4, fluff: 3, taka: 6, nasu: 7, kuji: 3, koban: 4, mochi: 9, koma: 13, kospark: 2.5, fleece: 4 };
 
 // ---------- 状態 ----------
 const G = { T: 0, bullets: [], lasers: [], marks: [], tasks: [], walls: [], hits: 0, inv: 0, dark: 0, banner: null,
@@ -101,7 +134,9 @@ const G = { T: 0, bullets: [], lasers: [], marks: [], tasks: [], walls: [], hits
   // ここから下は、ドラゴンの技で使う: ボス本体の移動、自機を流す風・引き寄せ、バインド(動けない)、範囲攻撃、即死
   Boff: { x: 0, y: 0 }, wind: { x: 0, y: 0 }, pull: null, bind: 0, zones: [], kills: 0, heat: 0,
   // 見た目だけの粒(火花・煙・火の粉)と、画面のゆれ・ボスの絵の差し替え(横向きに飛ぶ姿)
-  fx: [], shake: 0, flashes: [], pose: null };
+  fx: [], shake: 0, flashes: [], pose: null,
+  // 羊王の技で使う: 夢の時間(dream の弾は自機が動いた分だけ進む)、昼夜(pol の弾は phase と同じときだけ当たる)、雲(見た目だけ)、本体の大きさ(見た目だけ)
+  dream: 0, dt: 1, phase: 0, flipIn: 0, clouds: [], bscale: 1 };
 
 function pt(sx, sy) { const b = G.boss, w = b.w, h = b.h; return { x: G.B.x - w + sx * 2, y: G.B.y - h + sy * 2 }; }
 function aimFrom(o) { return atan2(G.P.y - o.y, G.P.x - o.x); }
@@ -893,6 +928,265 @@ R.dragonEnd = function* (aw, lv) {
   yield 40;
 };
 
+// ---------- 羊王(未年の期間限定のボス。絵は 240×200。口・胸・橙・角の先・前足・日輪) ----------
+// ほかのボスの技・本体のパターンと仕組みが被らないように作ってある(本体に新しく要る仕組みは ★ の2つだけ):
+//   ★ dream: 1 の弾は、自機が動いた分だけ進む(G.dt = このフレームの自機の速さ ÷ 3.3。0〜1)
+//   ★ pol: 0|1 の弾は、G.phase と同じときだけ当たる(昼 = 0 / 夜 = 1)
+//   ほかは今ある仕組みの組み合わせ: 範囲攻撃(rect・safe)、光線(線分)、本体の当たり、ふつうの弾。雲(G.clouds)と本体の大きさ(G.bscale)は見た目だけ
+const YMOUTH = () => pt(119, 122), YCHEST = () => pt(120, 115), YFRUIT = () => pt(119, 141), YHORN = i => i ? pt(157, 91) : pt(79, 92), YHOOF = i => i ? pt(134, 170) : pt(106, 170), YHALO = () => pt(120, 82);
+// 1. 初夢「羊が一匹、羊が二匹」(看板技): 子羊の壁が横から走ってくる。柵の所だけ跳び越える(跳んでいる間は当たらない)ので、柵のそばで待つ
+R.sheepCount = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const total = V(5, 6, 8, 9), v = V(2.5, 3.1, 3.7, 4.3), jump = V(44, 40, 38, 36);
+  const wall = (dir, fx, blacks) => {
+    const ys = []; for (let y = 212; y < H + 8; y += 24) ys.push(y);
+    const bl = new Set(); while (bl.size < blacks) bl.add(Math.floor(rand() * ys.length * 2));
+    let k = 0;
+    for (const col of [0, 1]) for (const y of ys) {
+      const black = bl.has(k++);
+      fire("lamb", dir > 0 ? -16 - col * 22 : W + 16 + col * 22, y + col * 12, dir > 0 ? 0 : PI, v, { r: 8, big: 2, dir, black, nofx: 1, u: b => {
+        const d = Math.abs(b.x - fx); b.air = !black && d < jump ? cos(d / jump * PI / 2) : 0; b.friendly = !black && d < jump ? 1 : 0; b.hop = b.t; } });
+    }
+  };
+  const pass = d => (d + 22 + jump) / v;      // 壁が出てから、柵を通り過ぎるまで
+  let n = 0, side = rand() < 0.5 ? 1 : -1;
+  while (n < total) {
+    n++; side = -side;
+    const fx = clamp(G.P.x + (rand() < 0.5 ? -1 : 1) * (50 + rand() * 90), 44, W - 44), d1 = side > 0 ? fx + 16 : W - fx + 16;
+    const lead = Math.max(V(30, 24, 20, 16), Math.round(Math.abs(fx - G.P.x) / 3.3 + V(34, 28, 24, 20) - (d1 - jump) / v));      // 走って間に合うだけ、先に柵を見せる
+    G.marks.push({ k: "fence", x: fx, j: jump, n, dir: side, t: 0, life: lead + pass(d1) + 6 });
+    yield lead;
+    wall(side, fx, V(0, 0, 3, 5));
+    if (lv >= 1 && n % 3 === 0 && n < total) {      // 覚醒: 3匹目ごとに、反対からも来る。柵は別の場所(1つ目を見送ってから走って間に合う所)
+      n++;
+      const fx2 = clamp(fx + (fx < W / 2 ? 1 : -1) * (90 + rand() * 60), 44, W - 44), d2 = side > 0 ? W - fx2 + 16 : fx2 + 16;
+      const wait = Math.max(8, Math.round(pass(d1) + Math.abs(fx2 - fx) / 3.3 + V(0, 22, 18, 14) - (d2 - jump) / v));
+      G.marks.push({ k: "fence", x: fx2, j: jump, n, dir: -side, t: 0, wait: Math.round(pass(d1)) - 6, life: wait + pass(d2) + 6 });
+      yield wait; wall(-side, fx2, V(0, 0, 3, 5)); yield Math.round(pass(d2) * 0.5);
+    }
+    yield V(96, 84, 74, 66);
+  }
+  yield 150;
+};
+// 2. 微睡「まどろみの刻」: 羊王が眠る。毛玉の弾は「自機が動いた分だけ」進む(止まっていれば止まる)。悪夢だけはいつも追ってくるので、動かされる
+R.sheepDoze = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const T = V(420, 450, 480, 500); let a1 = 0, a2 = 0;
+  G.dream = 1;
+  for (let i = 0; i < V(1, 1, 2, 2); i++) { const o = YMOUTH(); fire("nmare", o.x + (i ? 50 : -50) * V(0, 0, 1, 1), o.y + 20, PI / 2, V(1.0, 1.2, 1.3, 1.5), { r: 6, big: 2, life: T, u: b => steer(b, 0.035) }); }
+  for (let t = 0; t < T; t++) {
+    a1 += G.dt; a2 += G.dt;
+    if (a1 >= V(30, 26, 22, 19)) { a1 = 0; const o = YMOUTH(), n = V(9, 11, 13, 15), a0 = rand() * TAU; for (let i = 0; i < n; i++) fire("wool", o.x, o.y, a0 + i * TAU / n, V(1.7, 1.9, 2.1, 2.3), { dream: 1, r: 6, big: 1.6, nofx: 1 }); }
+    if (a2 >= V(10, 9, 8, 7)) { a2 = 0; fire("wool", 10 + rand() * (W - 20), -8, PI / 2 + (rand() - 0.5) * 0.5, V(1.6, 1.8, 2.0, 2.2), { dream: 1, r: 5, big: 1.3, nofx: 1 }); }
+    yield 1;
+  }
+  // 目覚め: 通常・覚醒1は毛玉がはじけて消える。覚醒2からは、残った毛玉がいっせいにふつうの弾として動き出す
+  for (const b of G.bullets) if (b.dream) { if (lv >= 2) { b.dream = 0; b.vx *= 1.25; b.vy *= 1.25; } else { b.dead = 1; spark(b.x, b.y, 4, 2, { life: 14, s: 2 }); } }
+  G.dream = 0; yield lv >= 2 ? 150 : 60;
+};
+// 3. 夢現「正夢・逆夢」: 昼の弾(日)と夜の弾(月)が、両方の角から逆回りの渦で出る。当たるのは今の時間の色だけ。時間が入れ替わると、当たる色も入れ替わる
+R.sheepFlip = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const period = V(150, 132, 114, 98), T = period * V(4, 5, 6, 7), arms = V(4, 5, 6, 7);
+  G.phase = 0;
+  for (let t = 0; t < T; t++) {
+    G.flipIn = period - (t % period);
+    if (t && t % period === 0) { G.phase ^= 1; G.heat = Math.max(G.heat, 7); shake(4); }
+    if (t % V(9, 8, 6, 5) === 0) for (const pol of [0, 1]) {
+      const o = YHORN(pol), w = (pol ? -1 : 1) * t * V(0.021, 0.024, 0.027, 0.030) + pol * 0.7;
+      for (let i = 0; i < arms; i++) fire(pol ? "night" : "day", o.x, o.y, w + i * TAU / arms, V(1.7, 1.9, 2.1, 2.3), { pol, r: 4, big: 1.5, nofx: 1 });
+    }
+    if (lv >= 3 && G.flipIn === 50) { const o = YCHEST(), pol = G.phase ^ 1; for (let i = -2; i <= 2; i++) fire(pol ? "night" : "day", o.x, o.y, aimFrom(o) + i * 0.22, 2.6, { pol, r: 4, big: 1.5, nofx: 1 }); }      // 入れ替わる直前に、次に当たる色の自機狙い
+    yield 1;
+  }
+  G.flipIn = 0; yield 90; G.phase = 0;
+};
+// 4. 雲隠「もこもこ雲海」: ひつじ雲が横に流れてきて、その下を通る弾が見えなくなる(雲は当たらない。見た目だけ)。弾はまっすぐなので、入った所から出口を読む
+R.sheepClouds = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const T = V(420, 450, 480, 510), n = V(4, 4, 5, 5);
+  G.clouds = [];
+  for (let i = 0; i < n; i++) { const dir = i % 2 ? 1 : -1, w = V(190, 205, 220, 235); G.clouds.push({ x: dir > 0 ? -w * 0.6 - i * 50 : W + w * 0.6 + i * 50, y: 262 + (i + 0.5) * (310 / n) + (rand() - 0.5) * 24, w, h: V(84, 90, 96, 102), vx: dir * V(0.7, 0.85, 1.0, 1.15) * (0.8 + rand() * 0.5), seed: rand() * 99, a: 1 }); }
+  for (let t = 0; t < T + 50; t++) {
+    for (const c of G.clouds) { c.x += c.vx; if (t < T) { if (c.vx > 0 && c.x > W + c.w * 0.6) c.x = -c.w * 0.6; if (c.vx < 0 && c.x < -c.w * 0.6) c.x = W + c.w * 0.6; } else c.a = Math.max(0, 1 - (t - T) / 50); }
+    if (t > 50 && t < T) {
+      if (t % V(44, 38, 32, 28) === 0) for (const s of [0, 1]) { const o = YHORN(s), a = aimFrom(o); for (const d of lv >= 2 ? [-0.36, -0.18, 0, 0.18, 0.36] : [-0.22, 0, 0.22]) fire("fluff", o.x, o.y, a + d, V(2.0, 2.2, 2.4, 2.6), { r: 3, big: 1.5, nofx: 1 }); }
+      if (t % V(90, 80, 70, 60) === 45) { const o = YCHEST(), m = V(14, 16, 18, 20), a0 = rand() * TAU; for (let i = 0; i < m; i++) fire("fluff", o.x, o.y, a0 + i * TAU / m, V(1.5, 1.6, 1.8, 1.9), { r: 3, big: 1.5, nofx: 1 }); }
+    }
+    yield 1;
+  }
+  G.clouds = []; yield 30;
+};
+// 5. 縁起「一富士二鷹三茄子」: 足元から富士がせり上がり(山の中は当たる)、鷹が自機めがけて急降下、茄子が山頂から斜面を転がって谷ではねる
+R.sheepOmen = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  for (let rep = 0; rep < V(1, 1, 2, 2); rep++) {
+    const cx = clamp(G.P.x, 116, W - 116), bw = V(200, 212, 224, 232), hh = V(230, 244, 256, 266), warn = V(62, 56, 52, 48), dur = V(330, 345, 350, 350), steps = 8;
+    for (let i = 0; i < steps; i++) { const w = bw * (i + 0.5) / steps; zone({ shape: "rect", x: cx - w / 2, y: H - hh + i * hh / steps, w, h: hh / steps + 1, warn, dur, col: "#78a0ff", fuji: i ? 1 : { cx, bw, hh } }); }      // 山 = 8段の四角
+    yield warn + 20;
+    for (let k = 0; k < V(3, 4, 5, 6); k++) {
+      const sx = k % 2 ? W + 10 : -10, sy = 196 + rand() * 50, tx = G.P.x, ty = G.P.y, a = atan2(ty - sy, tx - sx);
+      G.marks.push({ k: "line", x1: sx, y1: sy, x2: tx, y2: ty, t: 0, life: 26 });
+      yield 26;
+      for (let j = 0; j < V(1, 1, 2, 2); j++) fire("taka", sx - cos(a) * j * 30, sy - sin(a) * j * 30, a, V(5.2, 5.8, 6.4, 7.0), { r: 6, big: 2.2 });
+      yield V(30, 24, 20, 16);
+    }
+    const sl = atan2(hh, bw / 2);
+    for (let k = 0; k < V(4, 6, 8, 10); k++) {
+      const s = k % 2 ? 1 : -1;
+      fire("nasu", cx + s * 8, H - hh - 12, 0, 0, { r: 7, big: 2, spin: 1, nofx: 1, sp: 0.6, u: b => {
+        if (!b.off) { b.sp += 0.055; b.vx = s * cos(sl) * b.sp; b.vy = sin(sl) * b.sp; if (b.y > H - 26) { b.off = 1; b.vx = s * (1.4 + rand() * 1.2); b.vy = -(3.6 + rand() * 1.8); } }
+        else { b.vy += 0.09; if (b.vx > 0 && b.x > W - 8 || b.vx < 0 && b.x < 8) b.vx = -b.vx; }
+      } });
+      yield V(30, 24, 20, 17);
+    }
+    yield 110;
+  }
+  yield 40;
+};
+// 6. 運試し「おみくじ」: 4本のくじ(大吉・吉・凶・大凶)を見せてから伏せ、入れ替える。入れ替えが終わったとき自機がいた列のくじで、次の弾幕が決まる
+const FORTUNE = ["大吉", "吉", "凶", "大凶"];
+R.sheepKuji = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const LW = W / 4;
+  for (let round = 0; round < V(2, 2, 3, 3); round++) {
+    const f = V([0, 1, 2, 3], [0, 1, 2, 3], [0, 2, 2, 3], [0, 2, 3, 3]);      // 覚醒2からは、吉が無くなる
+    for (let i = 3; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [f[i], f[j]] = [f[j], f[i]]; }
+    const slips = f.map((q, i) => ({ f: q, lane: i, x: (i + 0.5) * LW, arc: 0 })), m = { k: "kuji", slips, open: 1, t: 0, life: 99999, lw: LW }; G.marks.push(m);
+    yield V(54, 46, 40, 34);
+    m.open = 0; yield 14;
+    for (let s = 0; s < V(2, 3, 4, 6); s++) {
+      const a = Math.floor(rand() * 4); let b = Math.floor(rand() * 3); if (b >= a) b++;
+      const A = slips.find(q => q.lane === a), B = slips.find(q => q.lane === b), n = V(26, 22, 18, 14);
+      for (let i = 1; i <= n; i++) { const e = i / n, k = e * e * (3 - 2 * e); A.x = (a + 0.5) * LW + (b - a) * LW * k; B.x = (b + 0.5) * LW + (a - b) * LW * k; A.arc = sin(e * PI); B.arc = -sin(e * PI); yield 1; }
+      A.lane = b; B.lane = a; yield 4;
+    }
+    m.pick = 1; const wait = V(64, 54, 48, 42); for (let i = 0; i < wait; i++) { m.pt = i / wait; yield 1; }
+    const got = slips.find(q => q.lane === clamp(Math.floor(G.P.x / LW), 0, 3)); m.pick = 0; m.open = 1; m.got = got; m.gT = G.T; shake(got.f >= 2 ? 8 : 3);
+    yield 24;
+    const o = () => YFRUIT(), rain = (n, gap) => function* () { for (let i = 0; i < n; i++) { fire("kuji", 8 + rand() * (W - 16), -8, PI / 2 + (rand() - 0.5) * 0.16, V(2.2, 2.5, 2.8, 3.1) + rand() * 0.8, { r: 3, big: 1.5, nofx: 1 }); yield gap; } };
+    if (got.f === 0) { for (let k = 0; k < 2; k++) { const p = o(), a0 = rand() * TAU; for (let i = 0; i < 6; i++) fire("koban", p.x, p.y, a0 + i * TAU / 6, 1.0, { r: 4, big: 1.6, nofx: 1 }); yield 50; } yield 30; }
+    else if (got.f === 1) { for (let k = 0; k < 3; k++) { const p = o(), a = aimFrom(p); for (const d of [-0.2, 0, 0.2]) fire("kuji", p.x, p.y, a + d, V(2.4, 2.6, 2.8, 3.0), { r: 3, big: 1.5, nofx: 1 }); yield 34; } yield 40; }
+    else if (got.f === 2) { spawn(rain(V(30, 38, 46, 54), V(4, 3, 3, 2))()); yield 150; }
+    else { spawn(rain(V(44, 54, 64, 74), V(3, 3, 2, 2))());
+      for (let k = 0; k < 4; k++) { const p = o(), a = aimFrom(p); for (let i = -2; i <= 2; i++) fire("kuji", p.x, p.y, a + i * 0.2, V(2.8, 3.0, 3.2, 3.4), { r: 3, big: 1.5, nofx: 1 }); yield 36; }
+      const p = o(), a0 = rand() * TAU; for (let i = 0; i < 16; i++) fire("koban", p.x, p.y, a0 + i * TAU / 16, 1.8, { r: 4, big: 1.6, nofx: 1 }); yield 40; }
+    m.dead = 1; yield 40;
+  }
+  yield 40;
+};
+// 7. 餅つき「のびる餅」: 前足で搗くたび、餅が2つに分かれて自機の少し上の左右へ飛ぶ。あいだにのびた餅(線)が当たり判定で、沈みながらのびて、のびきると真ん中から切れる
+R.sheepMochi = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const pair = function* (up) {      // up = 1: 自機の下に落ちて、のぼってくる(覚醒2から。上から沈んでくる餅とはさむ)
+    const hL = YHOOF(0), hR = YHOOF(1), d = V(70, 84, 98, 112), tx = clamp(G.P.x, d + 16, W - d - 16), ty = up ? clamp(G.P.y + 84, 300, H - 30) : clamp(G.P.y - V(74, 68, 62, 56), 246, H - 130), tilt = (rand() - 0.5) * 50;
+    const fly = up ? 34 : 24, sink = V(1.4, 1.8, 2.2, 2.6) * (up ? -0.7 : 1), sp = V(1.0, 1.2, 1.4, 1.6), Lmax = V(230, 262, 292, 320);
+    const A = fire("mochi", hL.x, hL.y, 0, 0, { r: 9, big: 2.2, nofx: 1, life: 9999 }), B = fire("mochi", hR.x, hR.y, 0, 0, { r: 9, big: 2.2, nofx: 1, life: 9999 });
+    const L = { from: () => ({ x: A.x, y: A.y }), a: 0, va: 0, len: 0, w: 10, warn: fly, dur: 99999, t: 0, mochi: 1, col: ["#fffaf4", "#f0d6dc"] }; G.lasers.push(L);
+    const upd = () => { L.a = atan2(B.y - A.y, B.x - A.x); L.len = hypot(B.x - A.x, B.y - A.y); L.full = L.len; };
+    for (let i = 1; i <= fly; i++) { const e = 1 - (1 - i / fly) ** 2, h = sin(i / fly * PI) * 30; A.x = hL.x + (tx - d - hL.x) * e; A.y = hL.y + (ty - tilt / 2 - hL.y) * e - h; B.x = hR.x + (tx + d - hR.x) * e; B.y = hR.y + (ty + tilt / 2 - hR.y) * e - h; upd(); yield 1; }
+    while (L.len < Lmax && A.y < H - 40 && B.y < H - 40 && A.y > 236 && B.y > 236 && !(A.x <= 13 && B.x >= W - 13)) { A.x = Math.max(12, A.x - sp); B.x = Math.min(W - 12, B.x + sp); A.y += sink; B.y += sink; upd(); L.thin = L.len / Lmax; yield 1; }
+    // 切れる: 線が真ん中から2本に分かれて、それぞれの餅へ縮む
+    const L2 = { from: () => ({ x: B.x, y: B.y }), a: L.a + PI, va: 0, len: L.len / 2, w: 10, warn: 0, dur: 99999, t: 1, mochi: 1, stub: 1, col: L.col }; L.len /= 2; L.stub = 1; G.lasers.push(L2);
+    spark((A.x + B.x) / 2, (A.y + B.y) / 2, 10, 3, { life: 18, s: 2 });
+    A.vy = B.vy = Math.max(0, sink); A.vx = -0.4; B.vx = 0.4;
+    while (L.len > 0) { L.len = Math.max(0, L.len - 7); L2.len = L.len; A.vy += 0.07; B.vy += 0.07; L.a = atan2(B.y - A.y, B.x - A.x); L2.a = L.a + PI; yield 1; }
+    L.dur = 0; L2.dur = 0; A.u = B.u = q => { q.vy += 0.07; }; A.life = A.t + 200; B.life = B.t + 200;
+  };
+  for (let s = 0; s < V(3, 4, 5, 6); s++) {
+    G.animT = 0; yield 12;      // 技中の動きの5コマ目(前足が着く瞬間)に合わせる
+    shake(9); for (const i of [0, 1]) { const h = YHOOF(i); spark(h.x, h.y + 6, 12, 4, { a: -PI / 2, spread: 2.4, life: 22, s: 2 }); }
+    spawn(pair(0)); if (lv >= 2 && s % 2) spawn(pair(1));
+    for (let k = 0; k < V(0, 3, 4, 6); k++) { const h = YHOOF(k % 2); fire("mochi", h.x, h.y, -PI / 2 + (rand() - 0.5) * 2.2, 2.2 + rand() * 1.8, { r: 4, big: 1, nofx: 1, u: b => { b.vy += 0.06; } }); }
+    yield 44 + V(40, 26, 16, 6);
+    if (lv < 3 && s % 2) yield 56 - (44 + V(40, 26, 16, 6)) % 56;
+  }
+  yield 190;
+};
+// 8. 独楽「喧嘩独楽」: 大きな独楽が壁ではね返り、独楽どうしもぶつかる。ぶつかるたびに火花の輪が散って、独楽は少し速くなる
+R.sheepKoma = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const n = V(3, 4, 5, 6), T = V(400, 440, 480, 520), tops = [], X0 = 4, X1 = W - 4, Y0 = 208, Y1 = H - 4, m = V(8, 10, 12, 14);
+  for (let i = 0; i < n; i++) {
+    const o = YCHEST(), a = PI / 2 + (i - (n - 1) / 2) * (2.0 / n) + (rand() - 0.5) * 0.24;
+    G.marks.push({ k: "line", x1: o.x, y1: o.y + 30, x2: o.x + cos(a) * 50, y2: o.y + 30 + sin(a) * 50, t: 0, life: 22 });
+    yield 12;
+    tops.push(fire("koma", o.x, o.y + 30, a, V(2.0, 2.3, 2.6, 2.9), { r: 13, big: 2, top: 1, nofx: 1, life: 99999 }));
+  }
+  const cap = V(3.2, 3.6, 4.0, 4.4);
+  for (let t = 0; t < T; t++) {
+    for (const b of tops) {
+      let hitW = 0;
+      if (b.x < X0 + b.r && b.vx < 0 || b.x > X1 - b.r && b.vx > 0) { b.vx = -b.vx; hitW = 1; }
+      if (b.y < Y0 + b.r && b.vy < 0 || b.y > Y1 - b.r && b.vy > 0) { b.vy = -b.vy; hitW = 1; }
+      if (hitW) { const a = atan2(b.vy, b.vx); for (const d of [-0.6, 0, 0.6]) fire("kospark", b.x, b.y, a + d, 2.4, { r: 2.5, life: 120, nofx: 1 }); spark(b.x, b.y, 6, 3, { life: 14, s: 2 }); }
+      const s = hypot(b.vx, b.vy); if (s < 1.3) { const a = s > 0.05 ? atan2(b.vy, b.vx) : rand() * TAU; b.vx = cos(a) * 1.3; b.vy = sin(a) * 1.3; }
+    }
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const a = tops[i], b = tops[j], dx = b.x - a.x, dy = b.y - a.y, d = hypot(dx, dy); if (d >= a.r + b.r || d < 0.01) continue;
+      const nx = dx / d, ny = dy / d, rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny; if (rv >= 0) continue;
+      a.vx += rv * nx; a.vy += rv * ny; b.vx -= rv * nx; b.vy -= rv * ny;      // 同じ重さどうし: ぶつかった向きの速さを入れ替える
+      for (const q of [a, b]) { const s = hypot(q.vx, q.vy), k = Math.min(cap, s * 1.06) / (s || 1); q.vx *= k; q.vy *= k; }
+      const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, a0 = rand() * TAU; for (let k = 0; k < m; k++) fire("kospark", mx, my, a0 + k * TAU / m, 2.2, { r: 2.5, life: 150, nofx: 1 });
+      shake(4); spark(mx, my, 14, 4, { life: 18, s: 2 }); G.flashes.push({ x: mx, y: my, r: 26, t: 0, life: 12, ring: 1 });
+    }
+    yield 1;
+  }
+  for (const b of tops) { b.life = b.t + 46; b.fall = b.t; }      // 回転が落ちて、倒れて消える
+  yield 90;
+};
+// 9. 毛玉「金羊毛の大玉」: 本体が丸まって小さな玉になり、壁から壁へ転がる(進む先は線で予告)。壁に当たるたびに大きく、速くなり、金の毛が散って残る
+R.sheepRoll = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const bounces = V(5, 6, 7, 8), X0 = 0, X1 = W, Y0 = 150, Y1 = H;
+  const C = () => ({ x: G.B.x, y: G.B.y + 24 * G.bscale }), rad = () => 56 * G.bscale;
+  G.pose = "roll_attack";
+  fire("body", G.B.x, G.B.y, 0, 0, { r: 28, life: 99999, roll: 1, u: b => { const c = C(); b.mvx = c.x - b.x; b.mvy = c.y - b.y; b.x = c.x; b.y = c.y; b.r = rad(); } });
+  for (let i = 1; i <= 14; i++) { G.bscale = 1 - 0.5 * (i / 14) ** 2; yield 1; }      // ぎゅっと縮む
+  let a = aimFrom(C()), sp = V(5.0, 5.8, 6.6, 7.4);
+  for (let h = 0; h <= bounces; h++) {
+    // 次に当たる壁まで
+    const c = C(), r = rad(), ux = cos(a), uy = sin(a);
+    const tx = ux > 0 ? (X1 - r - c.x) / ux : ux < 0 ? (X0 + r - c.x) / ux : 1e9, ty = uy > 0 ? (Y1 - r - c.y) / uy : uy < 0 ? (Y0 + r - c.y) / uy : 1e9, d = Math.max(0, Math.min(tx, ty));
+    const ex = c.x + ux * d, ey = c.y + uy * d;
+    G.marks.push({ k: "path", x1: c.x, y1: c.y, x2: ex, y2: ey, r, t: 0, life: V(26, 22, 18, 15) + Math.ceil(d / sp) });
+    yield V(26, 22, 18, 15);
+    const n = Math.max(1, Math.ceil(d / sp)), bx = G.Boff.x, by = G.Boff.y;
+    for (let i = 1; i <= n; i++) { G.Boff.x = bx + ux * d * i / n; G.Boff.y = by + uy * d * i / n; yield 1; }
+    if (h === bounces) break;
+    shake(8 + h); spark(ex + ux * r, ey + uy * r, 24, 5, { life: 22, s: 3 });
+    const nx = tx < ty ? -Math.sign(ux) : 0, ny = tx < ty ? 0 : -Math.sign(uy), na = atan2(ny, nx), m = V(7, 9, 11, 13);
+    for (let k = 0; k < m; k++) fire("fleece", ex + ux * r * 0.8, ey + uy * r * 0.8, na + (k / (m - 1) - 0.5) * 2.7, 1.0 + rand() * 0.7, { r: 4, big: 1.5, nofx: 1, life: V(200, 230, 260, 290) });
+    if (tx < ty) a = PI - a; else a = -a;      // はね返る
+    let dd = aimFrom(C()) - a; while (dd > PI) dd -= TAU; while (dd < -PI) dd += TAU; a += clamp(dd, -V(0.25, 0.35, 0.45, 0.55), V(0.25, 0.35, 0.45, 0.55));      // 少しだけ自機のほうへ曲がる
+    G.bscale = Math.min(1, G.bscale + V(0.10, 0.10, 0.09, 0.08)); sp += V(0.3, 0.35, 0.4, 0.45);
+    // 大きくなった分、壁にめりこまないように戻す
+    const c2 = C(), r2 = rad(); G.Boff.x += clamp(c2.x, X0 + r2, X1 - r2) - c2.x; G.Boff.y += clamp(c2.y, Y0 + r2, Y1 - r2) - c2.y;
+    yield 4;
+  }
+  for (const b of G.bullets) if (b.roll) b.dead = 1;
+  const s0 = G.bscale, x0 = G.Boff.x, y0 = G.Boff.y;
+  for (let i = 1; i <= 34; i++) { const e = i / 34, k = e * e * (3 - 2 * e); G.Boff.x = x0 * (1 - k); G.Boff.y = y0 * (1 - k); G.bscale = s0 + (1 - s0) * k; yield 1; }
+  G.pose = null; G.bscale = 1; yield 30;
+};
+// 10. 元旦「初日の出」: 羊王のうしろから太陽が昇り、その光で画面じゅうが焼ける。羊王の長い影の中だけが安全で、太陽が左右へ動くと、影は時計の針のように振れる。
+// 影は羊王に近いほどゆっくり動くが、日輪から広がる光の玉は近いほど密。遠いと光の玉はまばらだが、影が速い
+R.sheepDawn = function* (aw, lv) {
+  const V = (...v) => v[lv];
+  const warn = V(84, 72, 62, 54), D = V(380, 400, 420, 440), Tp = V(680, 620, 570, 530), A = 0.85, al = V(0.36, 0.32, 0.28, 0.25), NS = 9, piv = { x: 180, y: 128 };
+  const pa = clamp(atan2(G.P.x - piv.x, G.P.y - piv.y), -A * 0.9, A * 0.9), ph0 = Math.asin(pa / A) * (rand() < 0.5 || Math.abs(pa) > 0.6 ? 1 : 1);      // 影は、いま自機がいる向きから動き始める
+  const sh = { th: pa, al, piv, sun: { x: 0, y: 0 } }, safe = []; for (let j = 0; j < NS; j++) safe.push({ x: 0, y: 0, r: 1 });
+  const place = () => { const g = 1 + 1.15 * sin(al); safe.forEach((s, j) => { const l = 84 * g ** j; s.x = piv.x + sin(sh.th) * l; s.y = piv.y + cos(sh.th) * l; s.r = l * sin(al); }); sh.sun.x = piv.x - sin(sh.th) * 150; sh.sun.y = piv.y - cos(sh.th) * 30 - 84; };
+  place();
+  zone({ shape: "safe", safe, warn, dur: D, col: "#ffdc8c", dawn: sh });
+  for (let t = 0; t < warn + D; t++) {
+    sh.th = A * sin(ph0 + Math.max(0, t - warn * 0.6) * TAU / Tp); place();
+    if (t > warn && (t - warn) % V(54, 46, 40, 34) === 0) { const o = YHALO(), n = V(10, 12, 14, 16), a0 = rand() * TAU; for (let i = 0; i < n; i++) fire("day", o.x, o.y, a0 + i * TAU / n, V(1.5, 1.7, 1.9, 2.1), { r: 4, big: 1.5, nofx: 1 }); }
+    yield 1;
+  }
+  yield 60;
+};
+
 // ---------- 進行(構え → 技中 → 硬直 → 待機) ----------
 function animOf(st) {
   // ドラゴンは技ごとに動きが違う(spec の anim / windup)。ほかのボスは 構え・技中・硬直 が1種類
@@ -905,7 +1199,7 @@ function* director() {
     yield G.pat.anim ? 30 : 28;
     G.anim = "attack"; G.animT = 0;
     yield* R[G.pat.id](G.aw, G.lv);
-    G.Boff.x = 0; G.Boff.y = 0; G.wind = { x: 0, y: 0 }; G.pull = null; G.pose = null;
+    G.Boff.x = 0; G.Boff.y = 0; G.wind = { x: 0, y: 0 }; G.pull = null; G.pose = null; G.bscale = 1; G.dream = 0; G.flipIn = 0;
     G.anim = "recover"; G.animT = 0; yield G.pat.anim ? 15 : 14;
     G.anim = "idle"; G.animT = 0; yield 50;
   }
@@ -915,6 +1209,7 @@ function reset() {
   G.bullets = []; G.lasers = []; G.marks = []; G.tasks = []; G.walls = []; G.hits = 0; G.inv = 0; G.dark = 0; G.T = 0;
   G.Boff = { x: 0, y: 0 }; G.wind = { x: 0, y: 0 }; G.pull = null; G.bind = 0; G.zones = []; G.kills = 0; G.heat = 0;
   G.fx = []; G.shake = 0; G.flashes = []; G.pose = null; G.punch = 0; G.stop = 0; G.formCut = null;
+  G.dream = 0; G.dt = 1; G.phase = 0; G.flipIn = 0; G.clouds = []; G.bscale = 1;
   G.P = { x: 180, y: 500 };
   spawn(director());
 }
@@ -924,8 +1219,9 @@ function danger(x, y) {
   let d = 0;
   for (const b of G.bullets) {
     if (b.friendly) continue;
+    if (b.pol !== undefined && b.pol !== G.phase && !(G.flipIn > 0 && G.flipIn < 46)) continue;      // 昼夜: いま当たらない色は気にしない(入れ替わる直前だけ、両方よける)
     const dx0 = b.x - x, dy0 = b.y - y, big = b.r >= 10 ? b.r - 3 : 0; if (dx0 * dx0 + dy0 * dy0 > (110 + big) ** 2) continue;
-    const vx = b.mvx ?? b.vx, vy = b.mvy ?? b.vy;      // 大きい弾(本体・竜巻・大火球)は、ふちからの距離で見る
+    const dk = b.dream ? 0.6 : 1, vx = (b.mvx ?? b.vx) * dk, vy = (b.mvy ?? b.vy) * dk;      // 大きい弾(本体・竜巻・大火球)は、ふちからの距離で見る
     for (let k = 2; k <= 14; k += 4) { const bx = b.x + vx * k, by = b.y + vy * k, q = Math.max(0, hypot(bx - x, by - y) - big) ** 2; d += (1 + b.r / 3) / (q + 4) * (18 - k); }
   }
   for (const L of G.lasers) {
@@ -948,17 +1244,21 @@ function danger(x, y) {
       if (q < m.r + 16) d += 40 + (m.r + 16 - q) * 0.8;
     }
   }
+  // 羊王: 柵のそばへ寄る(子羊が跳び越える所) / おみくじは、良いくじの列へ寄る
+  { let f = null; for (const m of G.marks) if (m.k === "fence" && m.t >= (m.wait || 0) && (!f || m.life - m.t < f.life - f.t)) f = m; if (f) d += Math.max(0, Math.abs(x - f.x) - (f.j - 14)) * 0.5; }
+  for (const m of G.marks) if (m.k === "kuji" && !m.open) { const q = m.slips.find(q => q.lane === clamp(Math.floor(x / m.lw), 0, 3)); if (q) d += q.f * 6; }
   // 範囲攻撃(予告の間も避ける)
   for (const z of G.zones) {
     if (G.react) { if (z.rx == null) z.rx = G.react * (0.5 + rand()); if (z.t < z.rx) continue; }        // 予告に気づくまでの時間(試射場は 0。devtools/sim.js は人に近づけるため、平均 G.react フレームでばらつかせる)
-    if (z.shape === "rect") {
+    if (z.fuji) { if (z.fuji !== 1) { const f = z.fuji, hw = f.bw / 2 * (y - (H - f.hh)) / f.hh + 16, q = hw - Math.abs(x - f.cx); if (q > 0 && y > H - f.hh - 16) d += 40 + q * 0.8; } }      // 富士: 山の外(横)へ
+    else if (z.shape === "rect") {
       if (x > z.x - 14 && x < z.x + z.w + 14 && y > z.y - 14 && y < z.y + z.h + 14) {      // いちばん近い出口へ向かう
         const ex = Math.min(z.x <= 0 ? 1e9 : x - (z.x - 14), z.x + z.w >= W ? 1e9 : z.x + z.w + 14 - x), ey = Math.min(z.y <= 230 ? 1e9 : y - (z.y - 14), z.y + z.h >= H ? 1e9 : z.y + z.h + 14 - y);
         d += 40 + Math.min(ex, ey) * 0.8;
       }
     }
     else if (z.shape === "circle") { const q = hypot(x - z.x, y - z.y); if (q < z.r + 16) d += 40 + (z.r + 16 - q) * 0.8; }
-    else if (z.shape === "safe") { const q = Math.min(...z.safe.map(c => hypot(x - c.x, y - c.y) - c.r + 14)); if (q > 0) d += 30 + q * 0.6; }
+    else if (z.shape === "safe") { const q = Math.min(...z.safe.map(c => hypot(x - c.x, y - c.y) - c.r + 14)); if (q > 0) d += 30 + q * 0.6; if (z.dawn) d += Math.max(0, hypot(x - z.dawn.piv.x, y - z.dawn.piv.y) - 190) * 0.1; }      // 初日の出: 影がゆっくり動く、羊王の近くへ寄る
     else if (z.shape === "ring") {
       const q = hypot(x - z.x, y - z.y), a = atan2(y - z.y, x - z.x);
       if (q > z.r - 10 && q < z.r + 260) d += Math.max(0, angDiff(a, z.gapA) - z.gapW * 0.5) * 60;        // 輪が来る前に、抜け道の向きへ寄る
@@ -996,23 +1296,25 @@ function movePlayer() {
 function step() {
   G.T++; G.animT++;
   const b0 = G.boss;
-  G.B.x = 180 + sin(G.T * 0.012) * (b0.id === "dragon" ? 12 : 30) + G.Boff.x;
-  G.B.y = (b0.id === "puni" && !G.aw ? 150 : 128) + sin(G.T * 0.02) * 5 + G.Boff.y;
+  G.B.x = 180 + sin(G.T * 0.012) * (b0.id === "dragon" || b0.id === "sheep" ? 12 : 30) + G.Boff.x;
+  G.B.y = (b0.id === "puni" && !G.aw ? 150 : b0.id === "sheep" ? 118 : 128) + sin(G.T * 0.02) * 5 + G.Boff.y;
   for (const t of G.tasks) { if (t.done) continue; if (t.wait > 0) { t.wait--; continue; } const r = t.g.next(); if (r.done) t.done = 1; else t.wait = (r.value || 1) - 1; }
   G.tasks = G.tasks.filter(t => !t.done);
   if (G.dark > 0) G.dark--;
   if (G.banner) G.banner.t++;
+  const px0 = G.P.x, py0 = G.P.y;
   movePlayer();
   const P = G.P;
+  G.dt = G.dream ? Math.min(1, hypot(P.x - px0, P.y - py0) / 3.3) : 1;      // 夢の時間: 自機が動いた分だけ進む
   for (const b of G.bullets) {
-    b.t++; if (b.u) b.u(b); b.x += b.vx; b.y += b.vy;
-    if (b.big >= 2 && b.type !== "body") {       // 大きい弾は火花の尾を引く
+    b.t++; if (b.u) b.u(b); const dk = b.dream ? G.dt : 1; b.x += b.vx * dk; b.y += b.vy * dk;
+    if (b.big >= 2 && b.type !== "body" && !b.nofx) {       // 大きい弾は火花の尾を引く
       if (b.type === "tornado") { spark(b.x + (rand() - 0.5) * 50, b.y + 20, 1, 2.4, { a: -PI / 2, spread: 0.8, life: 30, s: 2 }); if (b.t % 3 === 0) spark(b.x, b.y + 24, 1, 1, { k: 2, life: 40, jit: 40, g: -0.04 }); }
       else if (b.t % 2 === 0) spark(b.x, b.y, b.type === "sun" ? 3 : 1, b.type === "sun" ? 2 : 0.7, { life: b.type === "sun" ? 26 : 16, s: b.type === "sun" ? 3 : 2, jit: b.r });
     }
     if (b.life && b.t > b.life) b.dead = 1;
     if (b.x < -40 || b.x > W + 40 || b.y < -60 || b.y > H + 40) { if (b.t > 30 || b.y > H) b.dead = 1; }
-    if (!G.inv && !b.dead && !b.friendly && (b.x - P.x) ** 2 + (b.y - P.y) ** 2 < (b.r + 2.5) ** 2) hit(b);
+    if (!G.inv && !b.dead && !b.friendly && (b.pol === undefined || b.pol === G.phase) && (b.x - P.x) ** 2 + (b.y - P.y) ** 2 < (b.r + 2.5) ** 2) hit(b);
   }
   G.bullets = G.bullets.filter(b => !b.dead);
   for (const L of G.lasers) {
@@ -1040,11 +1342,12 @@ function step() {
       if (z.shape === "circle" && z.boom) boom(z.x, z.y, z.r);
       else if (z.shape === "circle" && z.claw) { shake(7); spark(z.x, z.y, 30, 6, { life: 20, s: 3 }); G.flashes.push({ x: z.x, y: z.y, r: z.r, t: 0, life: 14, slash: z.x > G.B.x ? 1 : -1 }); }
       else if (z.shape === "circle" && z.pillar) { spark(z.x, z.y, 8, 5, { a: -PI / 2, spread: 1.2, life: 30, s: 3, g: 0.1 }); shake(5); }
-      else if (z.shape === "rect") { shake(9); }
+      else if (z.shape === "rect") { if (z.fuji !== 1) shake(9); }
+      else if (z.shape === "safe" && z.dawn) { shake(6); G.heat = Math.max(G.heat, 10); }
       else if (z.shape === "safe") { shake(18); for (let i = 0; i < 120; i++) spark(rand() * W, rand() * H, 1, 5, { life: 40, s: 3 }); }
     }
     if (z.shape === "ring") { for (let i = 0; i < 3; i++) { const a = z.gapA + z.gapW + rand() * (TAU - 2 * z.gapW); spark(z.x + cos(a) * z.r, z.y + sin(a) * z.r, 1, 1.5, { a, spread: 0.8, life: 18, s: 2 }); } }
-    if (z.shape === "safe" && z.t <= z.warn) { for (let i = 0; i < 2 + (z.t / z.warn) * 5; i++) spark(rand() * W, H + 4, 1, 3 + 3 * z.t / z.warn, { a: -PI / 2, spread: 0.5, life: 60, s: 2, k: 2, g: -0.05 }); if (z.t > z.warn * 0.6) shake(2); }
+    if (z.shape === "safe" && z.t <= z.warn && !z.dawn) { for (let i = 0; i < 2 + (z.t / z.warn) * 5; i++) spark(rand() * W, H + 4, 1, 3 + 3 * z.t / z.warn, { a: -PI / 2, spread: 0.5, life: 60, s: 2, k: 2, g: -0.05 }); if (z.t > z.warn * 0.6) shake(2); }
     if (z.t > z.warn) {
       if (z.pillar && z.t % 2 === 0) spark(z.x, z.y + z.r * 0.5, 1, 4.5, { a: -PI / 2, spread: 0.7, life: 26, s: 3 });
       if (z.fly) for (let i = 0; i < 5; i++) spark(G.B.x - z.fly * (40 + rand() * 160), z.y + rand() * z.h, 1, 4, { a: z.fly > 0 ? PI : 0, spread: 1, life: 26, s: 3 });

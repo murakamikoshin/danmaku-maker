@@ -52,7 +52,7 @@ footer{margin-top:24px;font-size:12.5px;color:var(--mute);max-width:72ch}
 </style>
 <div class="wrap">
   <h1>ボス専用技 試射場</h1>
-  <p class="lead">そのボスを選んでいるときだけステージに置ける、限定の弾幕パターン。8体。ふつうは1体5技、竜王は10技で、姿も4つ(通常・覚醒1〜3)。弾も専用の見た目。自機は自動で避ける(ドラッグか矢印キーで自分でも動かせる)。</p>
+  <p class="lead">そのボスを選んでいるときだけステージに置ける、限定の弾幕パターン。ふつうは1体5技、竜王と羊王(未年の期間限定)は10技で、姿も4つ(通常・覚醒1〜3)。弾も専用の見た目。自機は自動で避ける(ドラッグか矢印キーで自分でも動かせる)。</p>
   <div class="main">
     <div>
       <div class="screen"><canvas id="field" width="720" height="1200" aria-label="試射場"></canvas></div>
@@ -86,22 +86,24 @@ const ship = img(SHIP);
 for (const id in FRAMES) for (const k in FRAMES[id]) FRAMES[id][k].forEach(img);
 const STARS = Array.from({ length: 60 }, () => [Math.random() * W, Math.random() * H, Math.random() < 0.2 ? 2 : 1]);
 const ANIM = { idle: [8, "loop"], windup: [4, "once"], attack: [4, "loop"], recover: [2, "once"] };
-// 動きが多く姿が4つあるボス(ドラゴン): 色の番号の絵(SHEETS)を、姿ごとの色の表で塗ってから使う。全部は重いので、使う動きだけ塗って少し覚えておく
-const SH = SHEETS ? { img: {}, cache: new Map(), pal: SHEETS.forms.map(f => { const p = new Uint8Array(256 * 4); for (const k in f.colors) p.set([...f.colors[k], 255], k * 4); return p; }) } : null;
-if (SH) for (const a in SHEETS.sheets) { const i = new Image(); i.src = SHEETS.sheets[a]; SH.img[a] = i; }
-function sheetFor(lv, anim) {
-  const key = lv + ":" + anim; let c = SH.cache.get(key); if (c) return c;
-  const im = SH.img[anim]; if (!im || !im.complete || !im.naturalWidth) return null;
+// 動きが多く姿が4つあるボス(竜王・羊王): 色の番号の絵(SHEETS[ボスのID])を、姿ごとの色の表で塗ってから使う。全部は重いので、使う動きだけ塗って少し覚えておく
+const SHM = {};
+for (const id in (SHEETS || {})) { const S = SHEETS[id], M = SHM[id] = { S, img: {}, cache: new Map(), pal: S.forms.map(f => { const p = new Uint8Array(256 * 4); for (const k in f.colors) p.set([...f.colors[k], 255], k * 4); return p; }) };
+  for (const a in S.sheets) { const i = new Image(); i.src = S.sheets[a]; M.img[a] = i; } }
+function sheetFor(lv, anim, id) {
+  const M = SHM[id || G.boss.id], key = lv + ":" + anim; let c = M.cache.get(key); if (c) return c;
+  const im = M.img[anim]; if (!im || !im.complete || !im.naturalWidth) return null;
   c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const x = c.getContext("2d");
-  x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), q = d.data, pal = SH.pal[lv], st = SHEETS.anim.label_step;
+  x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), q = d.data, pal = M.pal[lv], st = M.S.anim.label_step;
   for (let i = 0; i < q.length; i += 4) { if (!q[i + 3]) continue; const k = Math.round(q[i] / st) * 4; q[i] = pal[k]; q[i + 1] = pal[k + 1]; q[i + 2] = pal[k + 2]; q[i + 3] = pal[k + 3]; }
-  x.putImageData(d, 0, 0); SH.cache.set(key, c);
-  if (SH.cache.size > 10) SH.cache.delete(SH.cache.keys().next().value);
+  x.putImageData(d, 0, 0); M.cache.set(key, c);
+  if (M.cache.size > 10) M.cache.delete(M.cache.keys().next().value);
   return c;
 }
 function bossFrame() {
-  if (SH && G.boss.id === SHEETS.id) {
-    const A = SHEETS.anim, an = G.pose || animOf(G.anim), n = A.anims[an], mode = G.pose ? "loop" : ANIM[G.anim][1], i = Math.floor(G.animT / (7 * A.frame_ms / 120));
+  const M = SHM[G.boss.id];
+  if (M) {
+    const A = M.S.anim, an = G.pose || animOf(G.anim), n = A.anims[an], mode = G.pose ? "loop" : ANIM[G.anim][1], i = Math.floor(G.animT / (7 * A.frame_ms / 120));
     const k = mode === "loop" ? i % n : Math.min(i, n - 1), c = sheetFor(G.lv, an);
     return c ? { c, x: (k % A.cols) * A.w, y: Math.floor(k / A.cols) * A.h, w: A.w, h: A.h } : null;
   }
@@ -120,9 +122,10 @@ function drawSprite(type, x, y, a, sc) {
 function render() {
   // 画面のゆれ(大きな攻撃の瞬間)
   fireTick();
-  const sk = G.shake > 0.6 ? G.shake : 0, zm = 2 * (1 + (G.punch || 0) * 0.04), dr = DR();       // 大爆発の瞬間は、画面が少し寄る
+  const sk = G.shake > 0.6 ? G.shake : 0, zm = 2 * (1 + (G.punch || 0) * 0.04), dr = DR(), sp = SP(), big = dr || sp;       // 大爆発の瞬間は、画面が少し寄る
   ctx.setTransform(zm, 0, 0, zm, W - zm * W / 2 + Math.round((Math.random() - 0.5) * sk) * 2, H - zm * H / 2 + Math.round((Math.random() - 0.5) * sk) * 2); ctx.imageSmoothingEnabled = false;
   if (dr) drawDragonBg();
+  else if (sp) drawSheepBg();
   else {
     ctx.fillStyle = "#0d0a18"; ctx.fillRect(-20, -20, W + 40, H + 40);
     for (const [x, y, s] of STARS) { const yy = (y + G.T * 0.3 * s) % H; ctx.fillStyle = s > 1 ? "#5a5078" : "#2e2846"; ctx.fillRect(x | 0, yy | 0, 1, 1); }
@@ -131,16 +134,18 @@ function render() {
   // 範囲攻撃の予告(ボスより後ろに描く)
   drawZones(false);
   const bf = bossFrame(), bw = G.boss.w, bh = G.boss.h;
-  if (dr) drawBossAura(bf);
+  if (big) drawBossAura(bf);
   if (dr && G.pose) drawFire();       // 横向きに飛ぶ間は、炎の尾を本体のうしろに描く
-  if (bf && bf.c) ctx.drawImage(bf.c, bf.x, bf.y, bf.w, bf.h, Math.round(G.B.x - bw), Math.round(G.B.y - bh), bw * 2, bh * 2);
+  const bs = G.bscale || 1;      // 本体の大きさ(羊王の大玉だけ。ふつうは 1)
+  if (bf && bf.c) ctx.drawImage(bf.c, bf.x, bf.y, bf.w, bf.h, Math.round(G.B.x - bw * bs), Math.round(G.B.y - bh * bs), Math.round(bw * 2 * bs), Math.round(bh * 2 * bs));
   else if (bf) { const fr = img(bf); if (fr.complete) ctx.drawImage(fr, Math.round(G.B.x - bw), Math.round(G.B.y - bh), bw * 2, bh * 2); }
   if (dr && !G.pose) drawFire();
   drawZones(true);
   // 予告の印
   for (const m of G.marks) {
     const blink = (m.t >> 2) % 2;
-    if (dr && drawDMark(m)) continue;
+    if (big && drawDMark(m)) continue;
+    if (sp && drawSMark(m)) continue;
     if (m.k === "tip") { const p = m.at(); drawSprite("fox", p.x, p.y - 2, 0, 1 + (blink ? 0 : 0)); }
     if (m.k === "glint") { ctx.fillStyle = blink ? "#ffffff" : "#aadcff"; const r = 2 + (m.t % 10 < 5 ? 1 : 0); ctx.fillRect(m.x - r, m.y, r * 2 + 1, 1); ctx.fillRect(m.x, m.y - r, 1, r * 2 + 1); }
     if (m.k === "line") { ctx.strokeStyle = blink ? "#9696a8" : "#4a4a58"; ctx.lineWidth = 1; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(m.x1, m.y1); ctx.lineTo(m.x2 + (m.x2 - m.x1) * 3, m.y2 + (m.y2 - m.y1) * 3); ctx.stroke(); ctx.setLineDash([]); }
@@ -160,6 +165,7 @@ function render() {
   // レーザー
   for (const L of G.lasers) {
     const o = L.from(), x2 = o.x + cos(L.a) * L.len, y2 = o.y + sin(L.a) * L.len;
+    if (L.mochi) { drawMochi(L, o); continue; }
     ctx.lineCap = "butt";
     if (L.fire) { L.col = [["#f0541e", "#ffdc8c"], ["#1e78f0", "#b4e6ff"], ["#aa28a0", "#ffb4fa"], ["#ffc83c", "#ffffff"]][G.lv]; }
     if (L.t <= L.warn && L.fire) {      // 炎の柱の予告: 太さが分かる点線と、口元にたまる光
@@ -185,10 +191,14 @@ function render() {
     if (b.type === "ink") sc = 1.5;
     if (b.big) sc = b.big;
     if (dr && drawDBullet(b, a)) continue;
+    if (sp && drawSBullet(b, a)) continue;
     drawSprite(b.type, b.x, b.y, a, sc);
   }
   // 爆発・斬撃・火花
   drawFlashes(); drawParticles();
+  // 羊王: ひつじ雲(弾をかくす)と、夢の時間・昼夜の知らせ
+  if (G.clouds.length) drawClouds();
+  if (sp) drawSheepHud();
   // バインド中: 自機に鎖の輪
   if (G.bind > 0) drawBind();
   // 自機
@@ -208,9 +218,9 @@ function render() {
     ctx.drawImage(dark, 0, 0);
   }
   // 被弾の瞬間は、画面のふちが赤く光る
-  if (dr && G.inv > 28) { const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 380); g.addColorStop(0, "rgba(255,40,40,0)"); g.addColorStop(1, "rgba(255,40,40," + Math.min(0.5, (G.inv - 28) / 24) + ")"); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40); }
+  if (big && G.inv > 28) { const g = ctx.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 380); g.addColorStop(0, "rgba(255,40,40,0)"); g.addColorStop(1, "rgba(255,40,40," + Math.min(0.5, (G.inv - 28) / 24) + ")"); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40); }
   // カットイン: 姿が変わった瞬間だけ(技名のカットインは入れない。Koshin の判断)
-  if (dr && G.formCut != null && G.T < 64) { const nm = SHEETS.forms[G.formCut].name.split(" "); drawCutIn(G.T, 64, nm[1] ? "覚醒 第" + G.formCut + "段階" : "通常の姿", nm[1] || "竜王"); }
+  if (big && G.formCut != null && G.T < 64) { const nm = SHM[G.boss.id].S.forms[G.formCut].name.split(" "); drawCutIn(G.T, 64, nm[1] ? "覚醒 第" + G.formCut + "段階" : "通常の姿", nm[1] || SPEC.bosses.find(b => b.id === G.boss.id).name); }
   // 技の名前と被弾
   if (G.banner) {
     const t = G.banner.t, name = G.pat.card.split(" / ")[G.aw && G.pat.card.includes(" / ") ? 1 : 0];
@@ -231,7 +241,9 @@ function render() {
 const DR = () => G.boss && G.boss.id === "dragon";
 const mk = (w, h, o) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", o)]; };
 const [fxc, fx] = mk(W, H);
-const FXC = [["#7a1408", "#f0541e", "#ffb428", "#fff4c8"], ["#0a2a6a", "#1e78f0", "#5ad2ff", "#f0fcff"], ["#3c0a50", "#aa28a0", "#ff5adc", "#ffe6fa"], ["#a06414", "#ffc83c", "#fff0aa", "#ffffff"]];   // 姿ごと: 濃い・中・明るい・白
+const FXCS = { dragon: [["#7a1408", "#f0541e", "#ffb428", "#fff4c8"], ["#0a2a6a", "#1e78f0", "#5ad2ff", "#f0fcff"], ["#3c0a50", "#aa28a0", "#ff5adc", "#ffe6fa"], ["#a06414", "#ffc83c", "#fff0aa", "#ffffff"]],   // 姿ごと: 濃い・中・明るい・白
+  sheep: [["#aa6822", "#ecac3a", "#ffe282", "#fffaf0"], ["#28328c", "#5a8cf0", "#a4d2ff", "#f0fcff"], ["#700e48", "#d22c9a", "#ff82dc", "#ffe6fa"], ["#c88c28", "#ffc83c", "#fff0aa", "#ffffff"]] };
+let FXC = FXCS.dragon;      // いまのボスの色(pickBoss で入れ替える)
 // 炎の色(冷たい → 熱い)の7段: 煙・濃い・赤・橙・黄・うすい黄・白
 const RAMP = [["#2e0e12", "#7a1408", "#d23a12", "#f0741e", "#ffb428", "#ffe07a", "#fff8dc"], ["#0e1634", "#0a2a6a", "#1450c8", "#1e8cf0", "#5ad2ff", "#b4f0ff", "#f4feff"],
   ["#220c30", "#3c0a50", "#7a1a8c", "#c832b4", "#ff5adc", "#ffb4f4", "#fff0fc"], ["#402808", "#8c5010", "#d28c1e", "#ffb428", "#ffd250", "#ffec96", "#fffbe6"]];
@@ -354,9 +366,9 @@ function drawFire() {
 // ---------- 背景(ドラゴンのときだけ): 姿ごとの空・流れる雲・火の粉。覚醒2は稲妻、覚醒3は天からの光 ----------
 const BGC = [["#12040a", "#3a0a0c", "#ff5a1e", [120, 30, 24]], ["#03081c", "#0a2048", "#3ca0ff", [30, 70, 150]], ["#0a0316", "#2a0a44", "#e650e6", [96, 36, 130]], ["#05051a", "#1c1638", "#ffdc78", [70, 62, 120]]];
 const CLOUD = [], GLOW = {};
-function cloudTex(lv) {
+function cloudTex(lv, rgb) {
   if (CLOUD[lv]) return CLOUD[lv];
-  const [c, x] = mk(256, 256), d = x.createImageData(256, 256), q = new Uint32Array(d.data.buffer), col = BGC[lv][3];
+  const [c, x] = mk(256, 256), d = x.createImageData(256, 256), q = new Uint32Array(d.data.buffer), col = rgb || BGC[lv][3];
   for (let y = 0; y < 256; y++) for (let i = 0; i < 256; i++) { const n = NOISE[(i >> 1) + ((y >> 1) << 7)], a = n < 128 ? 0 : n < 152 ? 40 : n < 180 ? 70 : 105; q[y * 256 + i] = (a << 24) | (col[2] << 16) | (col[1] << 8) | col[0]; }
   x.putImageData(d, 0, 0); return CLOUD[lv] = c;
 }
@@ -408,9 +420,9 @@ function drawBossAura(bf) {      // ボスのうしろの光と、速く動い�
   ctx.drawImage(glowSpr(C[1]), G.B.x - r, G.B.y - r * 0.8 + 10, r * 2, r * 1.6);
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.imageSmoothingEnabled = false;
   if (bf && bf.c) {
-    if (BH.length && bSpd > 2.2) BH.forEach((h, i) => { if (i % 2) return; ctx.globalAlpha = 0.07 + 0.2 * i / BH.length; ctx.drawImage(h.c, h.sx, h.sy, h.w, h.h, Math.round(h.x - bw), Math.round(h.y - bh), bw * 2, bh * 2); });
+    if (BH.length && bSpd > 2.2) BH.forEach((h, i) => { if (i % 2) return; ctx.globalAlpha = 0.07 + 0.2 * i / BH.length; ctx.drawImage(h.c, h.sx, h.sy, h.w, h.h, Math.round(h.x - bw * h.bs), Math.round(h.y - bh * h.bs), bw * 2 * h.bs, bh * 2 * h.bs); });
     ctx.globalAlpha = 1;
-    if (!BH.length || BH[BH.length - 1].T !== G.T) { BH.push({ c: bf.c, sx: bf.x, sy: bf.y, w: bf.w, h: bf.h, x: G.B.x, y: G.B.y, T: G.T }); if (BH.length > 8) BH.shift(); }
+    if (!BH.length || BH[BH.length - 1].T !== G.T) { BH.push({ c: bf.c, sx: bf.x, sy: bf.y, w: bf.w, h: bf.h, x: G.B.x, y: G.B.y, T: G.T, bs: G.bscale || 1 }); if (BH.length > 8) BH.shift(); }
   }
 }
 // ---------- ドラゴンの弾(大きさに合わせて、細かいドットで描く) ----------
@@ -477,6 +489,192 @@ function drawHalos() {       // 大きい弾のまわりの光
   }
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.imageSmoothingEnabled = false;
 }
+// ---------- 羊王の演出(背景・弾・予告・雲・富士・初日の出) ----------
+const SP = () => G.boss && G.boss.id === "sheep";
+const SBG = [["#070a22", "#231a48", "#ff9a50", [90, 96, 170]], ["#03051a", "#101c4c", "#5aa0ff", [40, 60, 140]], ["#0c0214", "#30083a", "#ff50c8", [110, 30, 110]], ["#1e0c1a", "#5a2430", "#ffd070", [200, 120, 90]]];
+function drawSheepBg() {
+  const lv = G.lv, B = SBG[lv], C = FXC[lv], T = G.T, slow = G.dream ? 0.15 + 0.85 * G.dt : 1;
+  drawSheepBg.t = (drawSheepBg.t || 0) + (G.T !== drawSheepBg.last ? slow : 0); drawSheepBg.last = G.T; const t = drawSheepBg.t;      // 夢の時間の間は、空もゆっくり流れる
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, B[0]); g.addColorStop(1, B[1]); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40);
+  for (let i = 0; i < 70; i++) { const x = hs(i, 1) * W, y = (hs(i, 2) * H + t * (0.12 + hs(i, 3) * 0.25)) % H, tw = (T + i * 13) % 90 < 70; if (!tw && i % 3) continue;
+    ctx.fillStyle = i % 9 === 0 ? C[3] : i % 4 === 0 ? C[2] : "#6a64a0"; const s = i % 11 === 0 ? 2 : 1; ctx.fillRect(x | 0, y | 0, s, s); if (i % 23 === 0 && tw) { ctx.fillRect((x | 0) - 2, y | 0, 5, 1); ctx.fillRect(x | 0, (y | 0) - 2, 1, 5); } }
+  const ct = cloudTex("s" + lv, B[3]);       // ひつじ雲が流れる
+  for (const [sc, sp, al, ox] of [[1.6, 0.22, 0.5, 30], [2.6, 0.5, 0.42, 150]]) { ctx.globalAlpha = al; const S = 256 * sc, off = (t * sp) % S, dx = sin(t * 0.003 + sc) * 40 + ox;
+    for (let y = off - S; y < H; y += S) for (let x = -S + (dx % S); x < W; x += S) ctx.drawImage(ct, Math.round(x), Math.round(y), S, S); }
+  ctx.globalAlpha = 1;
+  const g2 = ctx.createLinearGradient(0, H * 0.55, 0, H); g2.addColorStop(0, B[2] + "00"); g2.addColorStop(1, B[2] + (lv === 3 ? "58" : "38")); ctx.fillStyle = g2; ctx.fillRect(0, H * 0.55, W, H * 0.45);
+  if (G.phase) { ctx.fillStyle = "rgba(4,6,40,0.42)"; ctx.fillRect(-20, -20, W + 40, H + 40); }       // 夜(逆夢)
+  let dim = 0; for (const z of G.zones) if (z.dawn && z.t <= z.warn) dim = Math.max(dim, 0.35 * z.t / z.warn);
+  if (dim > 0) { ctx.fillStyle = "rgba(0,0,0," + dim + ")"; ctx.fillRect(-20, -20, W + 40, H + 40); }
+}
+// 羊王の弾: 大きさに合わせてその場で描いて覚える(ふちはぼかさない)
+const SS_ = {};
+function sspr(type, lv, r, v) {
+  const key = type + lv + ":" + r + ":" + (v || 0); if (SS_[key]) return SS_[key];
+  const p = PALS[type][lv], S = type === "lamb" ? 40 : Math.ceil(r * (type === "taka" ? 3.4 : 2.2)) * 2 + 6, [c, x] = mk(S, S, { willReadFrequently: true }), m = S / 2;
+  const circ = (cx, cy, rr, col) => { x.fillStyle = col; x.beginPath(); x.arc(cx, cy, Math.max(0.3, rr), 0, TAU); x.fill(); };
+  const ell = (cx, cy, rx, ry, col, rot) => { x.fillStyle = col; x.beginPath(); x.ellipse(cx, cy, rx, ry, rot || 0, 0, TAU); x.fill(); };
+  const puff = (cx, cy, R, n, W_, S_, o_) => { const P = []; for (let i = 0; i < n; i++) { const a = i * TAU / n + 0.4; P.push([cx + cos(a) * R * 0.52, cy + sin(a) * R * 0.46, R * 0.56]); } P.push([cx, cy, R * 0.7]);
+    for (const q of P) circ(q[0], q[1], q[2] + 1.2, o_); for (const q of P) circ(q[0], q[1], q[2], S_); for (const q of P) circ(q[0] - R * 0.12, q[1] - R * 0.16, q[2] * 0.8, W_); };
+  if (type === "wool" || type === "fluff" || type === "fleece") { const q = type === "fleece" ? { W: p.L, S: p.Y, o: p.o } : p; puff(m, m, r * 1.25, type === "fluff" ? 4 : 6, q.W, q.S, q.o); }
+  else if (type === "lamb") {       // 子羊(右向き)のドット絵。v: 0・1 = 走る足、2 = 跳ぶ。+4 で黒い羊(跳ばない)
+    const blk = v >= 4, f = v & 3, col = blk ? { o: "#ff5078", W: "#4a3c64", S: "#2a2040", K: "#f4e6f0", Y: "#ff3246" } : { o: p.o, W: p.W, S: p.S, K: p.k, Y: p.Y };
+    const body = ["....ooooooo.....", "..ooWWWWWWWoo.K.", ".oWWWWWWWWWWWoKK", "oWWWWWWWWWWWWKKK", "oWWWWWWWWWWWKKYK", "oWWWWWWWWWWWWKKK", "oSWWWWWWWWWWSoKK", ".oSSWWWWWWSSo...", "..ooSSSSSSoo...."];
+    const legs = [["..K..K...K..K...", ".K..K.....K..K.."], ["...K.K...K.K....", "....KK...KK....."], [".KK..........KK.", "K..............K"]][f];
+    const rows = body.concat(legs), k = 2, ox = Math.round(m - 16), oy = Math.round(m - 11);
+    rows.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (col[row[i]]) { x.fillStyle = col[row[i]]; x.fillRect(ox + i * k, oy + j * k, k, k); } });
+  }
+  else if (type === "nmare") { for (const [s, col] of [[1.3, p.k], [1.1, p.P]]) { x.fillStyle = col; x.beginPath(); x.arc(m, m - r * 0.2, r * s, PI, 0); for (let i = 0; i <= 6; i++) x.lineTo(m + r * s - i * r * s / 3, m + r * (i % 2 ? 0.7 : 1.3) * s); x.fill(); }
+    x.fillStyle = p.R; x.fillRect(Math.round(m - r * 0.55), Math.round(m - r * 0.3), 3, 2); x.fillRect(Math.round(m + r * 0.25), Math.round(m - r * 0.3), 3, 2); }
+  else if (type === "day") { x.fillStyle = p.Y; for (let i = 0; i < 8; i++) { const a = i * PI / 4, l = r * (i % 2 ? 1.5 : 1.9); x.beginPath(); x.moveTo(m + cos(a) * l, m + sin(a) * l); x.lineTo(m + cos(a + 0.4) * r * 0.9, m + sin(a + 0.4) * r * 0.9); x.lineTo(m + cos(a - 0.4) * r * 0.9, m + sin(a - 0.4) * r * 0.9); x.fill(); } circ(m, m, r * 1.05, p.Y); circ(m, m, r * 0.72, p.W); }
+  else if (type === "night") { circ(m, m, r * 1.35, p.N); circ(m, m, r * 1.1, p.n); x.globalCompositeOperation = "destination-out"; circ(m + r * 0.62, m - r * 0.3, r * 1.05, "#000"); x.globalCompositeOperation = "source-over"; x.fillStyle = p.n; x.fillRect(Math.round(m + r * 0.7), Math.round(m - r * 0.2), 2, 2); }
+  else if (type === "taka") {       // 鷹(上向き)。翼をたたんで急降下
+    const tri = (pts, col) => { x.fillStyle = col; x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(m + q[0] * r, m + q[1] * r) : x.moveTo(m + q[0] * r, m + q[1] * r)); x.fill(); };
+    tri([[0, -2.6], [0.9, -0.6], [2.5, 1.6], [0.9, 0.9], [0.5, 2.6], [0, 1.6], [-0.5, 2.6], [-0.9, 0.9], [-2.5, 1.6], [-0.9, -0.6]], p.k);
+    tri([[0, -2.2], [0.7, -0.5], [2.0, 1.2], [0.7, 0.6], [0, 1.2], [-0.7, 0.6], [-2.0, 1.2], [-0.7, -0.5]], p.B);
+    tri([[0, -2.2], [0.5, -1.0], [0, -0.2], [-0.5, -1.0]], p.W); tri([[0, -2.6], [0.22, -2.0], [-0.22, -2.0]], p.Y); tri([[0.9, 0.2], [2.0, 1.2], [1.0, 0.7]], p.W); tri([[-0.9, 0.2], [-2.0, 1.2], [-1.0, 0.7]], p.W);
+  }
+  else if (type === "nasu") { ell(m + r * 0.1, m + r * 0.25, r * 1.0, r * 1.3, p.P, 0.5); ell(m - r * 0.1, m + r * 0.1, r * 0.3, r * 0.6, p.p, 0.5); ell(m - r * 0.55, m - r * 0.85, r * 0.6, r * 0.38, p.G, 0.5); x.fillStyle = p.G; x.fillRect(Math.round(m - r * 1.0), Math.round(m - r * 1.5), 3, Math.round(r * 0.6)); }
+  else if (type === "kuji") { x.fillStyle = p.o; x.fillRect(m - r * 1.0, m - r * 2.2, r * 2.0, r * 4.4); x.fillStyle = p.W; x.fillRect(m - r * 0.7, m - r * 1.9, r * 1.4, r * 3.8); x.fillStyle = p.R; x.fillRect(m - 1, m - r * 1.4, 2, r * 0.9); x.fillRect(m - 1, m - r * 0.1, 2, r * 0.6); x.fillRect(m - 1, m + r * 0.9, 2, r * 0.7); }
+  else if (type === "koban") { ell(m, m, r * 0.95, r * 1.35, p.k); ell(m, m, r * 0.75, r * 1.15, p.Y); ell(m - r * 0.15, m - r * 0.2, r * 0.4, r * 0.75, p.L); x.fillStyle = p.k; for (const dy of [-0.5, 0, 0.5]) x.fillRect(Math.round(m - r * 0.35), Math.round(m + dy * r), Math.round(r * 0.7), 1); }
+  else if (type === "mochi") { ell(m, m, r * 1.2 + 1.2, r * 1.0 + 1.2, p.o); ell(m, m, r * 1.2, r * 1.0, p.S); ell(m - r * 0.12, m - r * 0.14, r * 1.0, r * 0.8, p.W); }
+  else if (type === "koma") {       // 独楽(真上から)。v = 回っている向き(0〜7)
+    circ(m, m, r * 1.12, p.o); circ(m, m, r, p.R); circ(m, m, r * 0.74, p.W); circ(m, m, r * 0.52, p.B); circ(m, m, r * 0.2, p.Y);
+    x.fillStyle = p.W; for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + (v || 0) * TAU / 24; x.beginPath(); x.moveTo(m, m); x.arc(m, m, r, a, a + 0.5); x.fill(); } circ(m, m, r * 0.52, p.B);
+    x.fillStyle = p.Y; for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + (v || 0) * TAU / 24 + 1; x.beginPath(); x.moveTo(m, m); x.arc(m, m, r * 0.52, a, a + 0.6); x.fill(); } circ(m, m, r * 0.2, p.Y); circ(m - r * 0.05, m - r * 0.05, r * 0.09, "#fff");
+  }
+  else if (type === "kospark") { x.fillStyle = p.Y; for (const [a, l] of [[0, 2.0], [PI / 2, 2.0], [PI / 4, 1.1], [3 * PI / 4, 1.1]]) { x.save(); x.translate(m, m); x.rotate(a); x.fillRect(-r * l, -1, r * l * 2, 2); x.restore(); } circ(m, m, r * 0.7, p.W); }
+  const d = x.getImageData(0, 0, S, S), q = d.data; for (let i = 3; i < q.length; i += 4) q[i] = q[i] >= 110 ? 255 : 0; x.putImageData(d, 0, 0);
+  return SS_[key] = c;
+}
+function drawSBullet(b, a) {       // 羊王の弾なら描いて true
+  const t = b.type; if (!PALS[t] || !MAPS[t] || !["lamb", "wool", "nmare", "day", "night", "fluff", "taka", "nasu", "kuji", "koban", "mochi", "koma", "kospark", "fleece"].includes(t)) return false;
+  const lv = G.lv, r = Math.round(b.r * 2) / 2;
+  let v = 0, yo = 0, sc = 1, al = 1, rot = a || 0, fx_ = 1;
+  if (t === "lamb") { v = (b.air > 0 ? 2 : (b.t >> 3) & 1) + (b.black ? 4 : 0); yo = -b.air * 18; sc = 1 + b.air * 0.25; rot = 0; fx_ = b.dir;
+    if (b.air > 0) { ctx.fillStyle = "rgba(0,0,0,0.4)"; ctx.beginPath(); ctx.ellipse(b.x, b.y + 11, 12 * (1 - b.air * 0.4), 3.5, 0, 0, TAU); ctx.fill(); } }
+  else if (t === "koma") { v = (b.t >> 1) % 8; rot = 0; if (b.fall) { const u = (b.t - b.fall) / 46; al = 1 - u; rot = u * 1.2; sc = 1 - u * 0.3; } }
+  else if (t === "nasu") rot = b.t * 0.12 * (b.vx < 0 ? -1 : 1);
+  else if (t === "mochi") { sc = 1 + 0.08 * sin(b.t * 0.3); rot = 0; }
+  else if (t === "wool" || t === "fluff" || t === "fleece") rot = 0;
+  else if (t === "nmare") { rot = 0; yo = sin(b.t * 0.2) * 2; }
+  else if (t === "day") rot = b.t * 0.03; else if (t === "night") rot = 0;
+  if (b.pol !== undefined && b.pol !== G.phase) al = G.flipIn > 0 && G.flipIn < 46 ? ((G.flipIn >> 2) % 2 ? 0.75 : 0.3) : 0.26;      // いま当たらない色は薄い。入れ替わる直前は点滅して知らせる
+  if (b.dream && G.dt < 0.15) al *= 0.82;
+  const s = sspr(t, lv, r, v), w = s.width * sc, h = s.height * sc;
+  ctx.save(); ctx.globalAlpha = al; ctx.translate(Math.round(b.x), Math.round(b.y + yo)); if (rot) ctx.rotate(rot); if (fx_ < 0) ctx.scale(-1, 1);
+  ctx.drawImage(s, -w / 2, -h / 2, w, h); ctx.restore(); ctx.globalAlpha = 1;
+  if (t === "lamb" && b.black && (b.t >> 3) % 2) { ctx.fillStyle = "#ff3246"; ctx.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 15, 3, 5); ctx.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 8, 3, 2); }      // 黒い羊は跳ばない(「!」の印)
+  return true;
+}
+const DFONT = () => getComputedStyle(document.body).getPropertyValue("--display");
+function drawSMark(m) {       // 羊王の予告の印
+  const C = FXC[G.lv], blink = (m.t >> 2) % 2;
+  if (m.k === "fence") {      // 柵: 木の柵と、跳び越えてもらえる安全な帯。上に「羊が n 匹」
+    const dim = m.wait && m.t < m.wait, hw = m.j - 11, e = Math.min(1, m.t / 8, (m.life - m.t) / 8);
+    ctx.globalAlpha = (dim ? 0.3 : 0.75) * e; ctx.fillStyle = "#000"; ctx.fillRect(m.x - hw, 204, hw * 2, H - 204);
+    ctx.globalAlpha = (dim ? 0.12 : 0.22 + 0.08 * blink) * e; ctx.fillStyle = C[2]; ctx.fillRect(m.x - hw, 204, hw * 2, H - 204);
+    ctx.globalAlpha = (dim ? 0.4 : 1) * e; ctx.fillStyle = blink && !dim ? "#fff" : C[2]; ctx.fillRect(m.x - hw - 1, 204, 2, H - 204); ctx.fillRect(m.x + hw - 1, 204, 2, H - 204);
+    for (let y = 214; y < H; y += 26) { ctx.fillStyle = "#6e4628"; ctx.fillRect(m.x - 4, y, 8, 3); ctx.fillRect(m.x - 4, y + 9, 8, 3); ctx.fillStyle = "#c8965a"; ctx.fillRect(m.x - 2, y - 4, 4, 20); ctx.fillStyle = "#f0c88c"; ctx.fillRect(m.x - 2, y - 4, 1, 20); }
+    ctx.fillStyle = C[3]; for (let i = 0; i < 3; i++) { const y = 240 + ((m.t * 2 + i * 120) % 340), d = m.dir; ctx.beginPath(); ctx.moveTo(m.x - d * hw * 0.7, y + 6); ctx.quadraticCurveTo(m.x, y - 14, m.x + d * hw * 0.7, y + 6); ctx.lineTo(m.x + d * hw * 0.7 - d * 5, y); ctx.moveTo(m.x + d * hw * 0.7, y + 6); ctx.lineTo(m.x + d * hw * 0.7 - d, y - 2); ctx.strokeStyle = C[3]; ctx.lineWidth = 1; ctx.stroke(); }      // 跳ぶ向きの弧
+    const txt = "羊が" + m.n + "匹"; ctx.font = "13px " + DFONT(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; const tw = ctx.measureText(txt).width + 12, tx = clamp(m.x, tw / 2 + 2, W - tw / 2 - 2);
+    ctx.fillStyle = "rgba(10,8,28,.9)"; ctx.fillRect(tx - tw / 2, 207, tw, 20); ctx.fillStyle = C[2]; ctx.fillRect(tx - tw / 2, 207, tw, 1); ctx.fillRect(tx - tw / 2, 226, tw, 1); ctx.fillStyle = "#fff"; ctx.fillText(txt, tx, 217.5);
+    ctx.textAlign = "left"; ctx.globalAlpha = 1; return true;
+  }
+  if (m.k === "kuji") {      // おみくじ: 4本のくじ。表 → 伏せて入れ替え → 列を選ぶ → 引いたくじが大きく出る
+    const f = DFONT(), y0 = 250, ink = ["#e8a020", "#e83840", "#5a4a78", "#1e1428"], bgc = ["#fff6d0", "#fffaf4", "#e6e0f0", "#b8a8c8"];
+    if (m.pick) { const lane = clamp(Math.floor(G.P.x / m.lw), 0, 3);
+      for (let i = 0; i < 4; i++) { ctx.fillStyle = i === lane ? C[2] : "#000"; ctx.globalAlpha = i === lane ? 0.16 + 0.06 * blink : 0.2; ctx.fillRect(i * m.lw, 284, m.lw, H - 284); }
+      ctx.globalAlpha = 0.7; ctx.fillStyle = C[2]; for (let i = 1; i < 4; i++) ctx.fillRect(i * m.lw - 1, 284, 1, H - 284);
+      ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.fillRect(0, 282, W * (1 - m.pt), 3); ctx.fillStyle = C[2]; ctx.fillRect(0, 285, W * (1 - m.pt), 1); }
+    for (const q of m.slips) {
+      const got = m.got === q, show = m.open, dimd = m.got && !got, x = Math.round(q.x), y = Math.round(y0 - q.arc * 22), w = 34, h = 54;
+      ctx.globalAlpha = dimd ? 0.35 : 1;
+      ctx.fillStyle = "#3c1420"; ctx.fillRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4); ctx.fillStyle = show ? bgc[q.f] : "#fffaf4"; ctx.fillRect(x - w / 2, y - h / 2, w, h);
+      ctx.fillStyle = "#e83840"; ctx.fillRect(x - w / 2, y - h / 2, w, 4); ctx.fillRect(x - w / 2, y + h / 2 - 4, w, 4);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (show) { const tx = FORTUNE[q.f]; ctx.fillStyle = ink[q.f]; ctx.font = "bold 17px " + f; if (tx.length === 1) ctx.fillText(tx, x, y + 1); else { ctx.fillText(tx[0], x, y - 9); ctx.fillText(tx[1], x, y + 11); } }
+      else { ctx.fillStyle = "#e83840"; ctx.font = "bold 20px " + f; ctx.fillText("?", x, y + 1); }
+    }
+    ctx.globalAlpha = 1;
+    if (m.got) { const u = Math.min(1, (G.T - m.gT) / 10), tx = FORTUNE[m.got.f], bad = m.got.f >= 2, a = Math.max(0, 1 - Math.max(0, G.T - m.gT - 60) / 20);      // 引いたくじ
+      if (a > 0) { ctx.globalAlpha = a; ctx.font = "bold " + Math.round(30 + 26 * u) + "px " + f; ctx.lineJoin = "round"; ctx.strokeStyle = bad ? "#fff" : "#3c1420"; ctx.lineWidth = 6; ctx.strokeText(tx, 180, 372); ctx.fillStyle = bad ? "#1e1428" : m.got.f ? "#e83840" : "#ffc83c"; ctx.fillText(tx, 180, 372); ctx.globalAlpha = 1; } }
+    ctx.textAlign = "left"; return true;
+  }
+  if (m.k === "path") {      // 大玉の進む先: 点線と、当たる壁の所の玉の影
+    const dx = m.x2 - m.x1, dy = m.y2 - m.y1, l = hypot(dx, dy) || 1, ux = dx / l, uy = dy / l;
+    ctx.strokeStyle = blink ? "#fff" : C[2]; ctx.lineWidth = 2; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -m.t * 2; ctx.beginPath(); ctx.moveTo(m.x1, m.y1); ctx.lineTo(m.x2, m.y2); ctx.stroke();
+    ctx.lineWidth = 1; ctx.strokeStyle = C[1]; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(m.x1 - uy * s * m.r, m.y1 + ux * s * m.r); ctx.lineTo(m.x2 - uy * s * m.r, m.y2 + ux * s * m.r); ctx.stroke(); }
+    ctx.setLineDash([]); ctx.strokeStyle = blink ? "#fff" : C[3]; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x2, m.y2, m.r, 0, TAU); ctx.stroke(); ctx.fillStyle = C[1]; ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1;
+    return true;
+  }
+  return false;
+}
+function drawFuji(z) {       // 富士: 予告のあいだに足元からせり上がり、消える前に沈む。山の中は当たる
+  const f = z.fuji, on = z.t > z.warn, left = z.warn + z.dur - z.t, k = on ? Math.min(1, left / 26) : Math.min(1, z.t / z.warn) ** 1.6, C = FXC[G.lv];
+  const pal = [["#5078dc", "#324ba8", "#fffaf4", "#aac8ff"], ["#3c50b4", "#1e2878", "#e6f0ff", "#8caaff"], ["#78288c", "#3c0f50", "#ffdcf5", "#ff78dc"], ["#dc5a50", "#96283c", "#fffae6", "#ffd28c"]][G.lv];
+  const top = H - f.hh * k, hw = f.bw / 2, px = y => hw * (y - (H - f.hh * k)) / (f.hh * k || 1);
+  if (!on) { ctx.strokeStyle = (z.t >> 2) % 2 ? "#fff" : pal[3]; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.beginPath(); ctx.moveTo(f.cx - hw, H); ctx.lineTo(f.cx, H - f.hh); ctx.lineTo(f.cx + hw, H); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = pal[3]; ctx.globalAlpha = 0.12 + 0.1 * z.t / z.warn; ctx.beginPath(); ctx.moveTo(f.cx - hw, H); ctx.lineTo(f.cx, H - f.hh); ctx.lineTo(f.cx + hw, H); ctx.fill(); ctx.globalAlpha = on ? 1 : 0.8; }
+  const tri = (y0, col, inset) => { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(f.cx - px(H) + inset, H); ctx.lineTo(f.cx - px(y0) + inset * 0.3, y0); ctx.lineTo(f.cx + px(y0) - inset * 0.3, y0); ctx.lineTo(f.cx + px(H) - inset, H); ctx.fill(); };
+  tri(top, pal[1], 0); ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.moveTo(f.cx - px(H) + 5, H); ctx.lineTo(f.cx, top + 3); ctx.lineTo(f.cx + px(H) * 0.25, H); ctx.fill();       // 左の斜面が明るい
+  const sy = top + f.hh * k * 0.3; ctx.fillStyle = pal[2]; ctx.beginPath(); ctx.moveTo(f.cx, top); ctx.lineTo(f.cx - px(sy), sy);       // 雪(ぎざぎざ)
+  for (let i = 1; i <= 7; i++) { const u = i / 7; ctx.lineTo(f.cx - px(sy) + 2 * px(sy) * (u - 0.07), sy + (i % 2 ? 12 : 22) * k); ctx.lineTo(f.cx - px(sy) + 2 * px(sy) * u, sy); } ctx.fill();
+  ctx.strokeStyle = pal[3]; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.cx - px(H), H); ctx.lineTo(f.cx, top); ctx.lineTo(f.cx + px(H), H); ctx.stroke(); ctx.globalAlpha = 1;
+  if (!on && z.t > 4) for (let i = 0; i < 2; i++) spark(f.cx + (rand() - 0.5) * f.bw * k, H - 4, 1, 3, { a: -PI / 2, spread: 1.4, life: 20, s: 2, k: 1 });
+}
+function drawDawn(z, front) {       // 初日の出: 羊王のうしろの太陽と、画面じゅうの光。羊王の影(扇形)の中だけ暗い
+  const s = z.dawn, on = z.t > z.warn, k = on ? Math.min(1, (z.t - z.warn) / 10, (z.warn + z.dur - z.t) / 20) : Math.min(1, z.t / z.warn), C = FXC[G.lv];
+  if (!front) {       // 太陽(本体のうしろ)
+    const r = 54 + 4 * sin(z.t * 0.1), x = s.sun.x, y = s.sun.y + (on ? 0 : 40 * (1 - k));
+    ctx.imageSmoothingEnabled = true; ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.5 + 0.4 * k; ctx.drawImage(glowSpr(C[1]), x - r * 3, y - r * 3, r * 6, r * 6); ctx.globalCompositeOperation = "source-over"; ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1;
+    ctx.fillStyle = C[1]; for (let i = 0; i < 16; i++) { const a = i * TAU / 16 + z.t * 0.01, l = r * (i % 2 ? 2.4 : 3.2) * (0.6 + 0.4 * k); ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(x + cos(a - 0.05) * r, y + sin(a - 0.05) * r); ctx.lineTo(x + cos(a) * l, y + sin(a) * l); ctx.lineTo(x + cos(a + 0.05) * r, y + sin(a + 0.05) * r); ctx.fill(); }
+    ctx.globalAlpha = 1; for (const [q, col] of [[1, C[1]], [0.86, C[2]], [0.66, C[3]], [0.4, "#fff"]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), r * q, 0, TAU); ctx.fill(); }
+    return;
+  }
+  fxBegin();
+  const wedge = () => { fx.beginPath(); fx.moveTo(s.piv.x, s.piv.y); const a0 = PI / 2 - s.th - s.al, a1 = PI / 2 - s.th + s.al; fx.lineTo(s.piv.x + cos(a0) * 900, s.piv.y + sin(a0) * 900); fx.lineTo(s.piv.x + cos(a1) * 900, s.piv.y + sin(a1) * 900); fx.closePath(); };
+  fx.fillStyle = C[2]; fx.globalAlpha = on ? 0.4 * k + 0.05 * sin(z.t * 0.5) : 0.1 * k; fx.fillRect(0, 0, W, H);
+  if (on) { fx.strokeStyle = "#fff"; fx.lineWidth = 1; fx.globalAlpha = 0.5 * k; for (let i = 0; i < 26; i++) { const a = PI / 2 - s.th + (hs(i, 1) - 0.5) * 3 + sin(z.t * 0.02 + i) * 0.05, d0 = 120 + ((z.t * 9 + hs(i, 2) * 700) % 700); fx.beginPath(); fx.moveTo(s.sun.x + cos(a) * d0, s.sun.y + sin(a) * d0); fx.lineTo(s.sun.x + cos(a) * (d0 + 40), s.sun.y + sin(a) * (d0 + 40)); fx.stroke(); } }
+  fx.globalAlpha = 1; fx.globalCompositeOperation = "destination-out"; fx.fillStyle = "#000"; wedge(); fx.fill(); fx.globalCompositeOperation = "source-over";
+  fx.fillStyle = "#04020c"; fx.globalAlpha = on ? 0.5 : 0.3 * k; wedge(); fx.fill();
+  fx.globalAlpha = on ? 1 : 0.5 + 0.5 * ((z.t >> 2) % 2); fx.strokeStyle = on ? "#fff" : C[3]; fx.lineWidth = 2; if (!on) fx.setLineDash([8, 6]); wedge(); fx.stroke(); fx.setLineDash([]);
+  if (!on) { fx.fillStyle = C[3]; fx.globalAlpha = 1; fx.fillRect(s.piv.x - 60, 210, 120 * (1 - k), 3); }
+  fx.globalAlpha = 1; fxEnd();
+}
+function drawMochi(L, o) {       // のびた餅: のびるほど細くなり、切れると両端へ縮む
+  const p = SW[G.lv], th = L.stub ? 7 : Math.max(5, 12 - 7 * (L.thin || 0)), x2 = o.x + cos(L.a) * L.len, y2 = o.y + sin(L.a) * L.len, fly = L.t <= L.warn;
+  if (L.len < 1) return;
+  ctx.lineCap = "round"; ctx.globalAlpha = fly ? 0.5 : 1;
+  for (const [w, c] of [[th + 3, p.o], [th, p.S], [th - 3, p.W]]) { ctx.strokeStyle = c; ctx.lineWidth = Math.max(1, w); ctx.beginPath(); ctx.moveTo(o.x, o.y);
+    const mx = (o.x + x2) / 2, my = (o.y + y2) / 2 + (L.stub ? 0 : (10 - 10 * (L.thin || 0)) * (fly ? 0.3 : 1)); ctx.quadraticCurveTo(mx, my, x2, y2); ctx.stroke(); }      // のびる前は、たるんでいる
+  if (!L.stub && L.thin > 0.75 && (L.t >> 1) % 2) { ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; const mx = (o.x + x2) / 2, my = (o.y + y2) / 2; ctx.beginPath(); ctx.arc(mx, my, 9, 0, TAU); ctx.stroke(); }      // 切れる直前
+  ctx.lineCap = "butt"; ctx.globalAlpha = 1;
+}
+const CLD = {};
+function drawClouds() {       // ひつじ雲(弾の上に描いて、弾をかくす。自機は雲の上に描く)
+  const p = SW[G.lv];
+  for (const c of G.clouds) {
+    const key = (c.seed * 1000 | 0) + ":" + G.lv + ":" + c.w; let s = CLD[key];
+    if (!s) { const [cv2, x] = mk(c.w + 40, c.h + 40, { willReadFrequently: true }), P = [], n = 11;
+      for (let i = 0; i < n; i++) { const u = i / (n - 1); P.push([20 + c.w * (0.12 + 0.76 * u), 20 + c.h * (0.5 + 0.16 * sin(u * 9 + c.seed)), c.h * (0.3 + 0.2 * sin(PI * u) + 0.08 * hs(i, c.seed))]); }
+      for (let i = 0; i < 6; i++) P.push([20 + c.w * (0.25 + 0.1 * i), 20 + c.h * 0.28, c.h * (0.2 + 0.1 * hs(i, c.seed + 3))]);
+      const circ = (q, dr, dx, dy, col) => { x.fillStyle = col; x.beginPath(); x.arc(q[0] + dx, q[1] + dy, Math.max(1, q[2] + dr), 0, TAU); x.fill(); };
+      for (const q of P) circ(q, 2, 0, 0, p.o); for (const q of P) circ(q, 0, 0, 0, p.S); for (const q of P) circ(q, -q[2] * 0.22, -3, -q[2] * 0.2, p.W);
+      const d = x.getImageData(0, 0, cv2.width, cv2.height), q = d.data; for (let i = 3; i < q.length; i += 4) q[i] = q[i] >= 110 ? 255 : 0; x.putImageData(d, 0, 0); s = CLD[key] = cv2; }
+    ctx.globalAlpha = c.a; ctx.drawImage(s, Math.round(c.x - s.width / 2), Math.round(c.y - s.height / 2 + sin(G.T * 0.03 + c.seed) * 3));
+  }
+  ctx.globalAlpha = 1;
+}
+function drawSheepHud() {       // 夢の時間・昼夜の知らせ
+  const C = FXC[G.lv], f = DFONT();
+  if (G.dream) { const still = G.dt < 0.15, g = ctx.createRadialGradient(W / 2, H / 2, 170, W / 2, H / 2, 400); g.addColorStop(0, "rgba(60,40,140,0)"); g.addColorStop(1, "rgba(60,40,140," + (still ? 0.6 : 0.3) + ")"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.font = "12px " + f; ctx.textBaseline = "middle"; ctx.fillStyle = "rgba(10,8,28,.85)"; ctx.fillRect(8, H - 28, 148, 20); ctx.fillStyle = still ? C[2] : "#fff"; ctx.fillText(still ? "■ 夢の時間: 止まっている" : "▶ 夢の時間: 動いた分だけ進む", 14, H - 17.5); }
+  if (G.flipIn > 0) { const warn = G.flipIn < 46, blink = (G.flipIn >> 2) % 2, day = !G.phase;
+    ctx.fillStyle = "rgba(10,8,28,.85)"; ctx.fillRect(8, 204, 110, 20); ctx.font = "12px " + f; ctx.textBaseline = "middle"; ctx.fillStyle = day ? "#ffc83c" : "#96aaff"; ctx.fillText(day ? "昼: 日の弾が当たる" : "夜: 月の弾が当たる", 14, 214.5);
+    ctx.fillStyle = "#2a2342"; ctx.fillRect(122, 211, 110, 5); ctx.fillStyle = warn && blink ? "#fff" : day ? "#ffc83c" : "#96aaff"; ctx.fillRect(122, 211, 110 * Math.min(1, G.flipIn / 150), 5);
+    if (warn) { ctx.strokeStyle = day ? "#96aaff" : "#ffc83c"; ctx.lineWidth = 4; ctx.globalAlpha = blink ? 0.9 : 0.3; ctx.strokeRect(2, 2, W - 4, H - 4); ctx.globalAlpha = 1; } }
+}
 // ---------- 光・衝撃(くっきり描く部分) ----------
 function fxBegin() { fx.setTransform(1, 0, 0, 1, 0, 0); fx.globalAlpha = 1; fx.globalCompositeOperation = "source-over"; fx.clearRect(0, 0, W, H); }
 function fxEnd(add) { ctx.globalCompositeOperation = add ? "lighter" : "source-over"; ctx.drawImage(fxc, 0, 0); ctx.globalCompositeOperation = "source-over"; }
@@ -538,7 +736,7 @@ function drawParticles() {
   }
   fxEnd(true);
 }
-const FC = k => { const c = SHEETS.forms[G.lv].colors[k] || SHEETS.forms[0].colors[k]; return "rgb(" + c + ")"; };
+const FC = k => { const F = SHM.dragon.S.forms, c = F[G.lv].colors[k] || F[0].colors[k]; return "rgb(" + c + ")"; };
 function drawTail(z, C) {       // 尻尾の薙ぎ払い: うろこのある太い尻尾が、しなりながら横切る
   const d = z.sweep, tip = tailTip(z), cy = z.y + z.h / 2, hh = z.h * 0.36, n = Math.round(TAIL_LEN / 13);       // 先の位置は engine.js の tailTip(当たり判定と同じ)
   fx.fillStyle = C[1]; fx.globalAlpha = 0.22; fx.fillRect(z.x, z.y, z.w, z.h); fx.globalAlpha = 1;
@@ -557,8 +755,10 @@ function drawTail(z, C) {       // 尻尾の薙ぎ払い: うろこのある太�
 function drawZones(front) {
   if (!G.zones.length) return;
   const C = FXC[G.lv];
+  for (const z of G.zones) { if (z.fuji && z.fuji !== 1 && !front) drawFuji(z); if (z.dawn) drawDawn(z, front); }
   fxBegin();
   for (const z of G.zones) {
+    if (z.fuji || z.dawn) continue;
     const on = z.t > z.warn, k = Math.min(1, z.t / Math.max(1, z.warn)), blink = (z.t >> 2) % 2;
     if (z.shape === "ring") {       // 咆哮の衝撃波: 太い輪 + 白い先頭 + うしろに薄い輪。外へ光のとげ
       if (!front) continue;
@@ -656,7 +856,7 @@ function drawCutIn(t, len, small, big) {      // カットイン: 画面を横�
   ctx.fillStyle = C[0]; ctx.globalAlpha = 0.55; ctx.fillRect(0, y0, W, h); ctx.globalAlpha = 1;
   for (let i = 0; i < 18; i++) { const yy = y0 + hs(i, 1) * h, l = 40 + hs(i, 2) * 120, x = W - ((t * (14 + hs(i, 3) * 16) + hs(i, 4) * 500) % (W + 200)); ctx.fillStyle = i % 3 ? C[1] : C[3]; ctx.globalAlpha = 0.5; ctx.fillRect(x, yy | 0, l, 1); }
   ctx.globalAlpha = 1;
-  const bf = bossFrame(); if (bf && bf.c && !G.pose) ctx.drawImage(bf.c, bf.x + 84, bf.y + 40, 88, 44, W - 186 + (1 - e) * 140 - t * 0.3, 318 - 44, 176, 88);
+  const bf = bossFrame(), cut = G.boss.id === "sheep" ? [75, 79] : [84, 40]; if (bf && bf.c && !G.pose) ctx.drawImage(bf.c, bf.x + cut[0], bf.y + cut[1], 88, 44, W - 186 + (1 - e) * 140 - t * 0.3, 318 - 44, 176, 88);
   ctx.restore();
   ctx.fillStyle = "#fff"; ctx.fillRect(0, y0 - 2, W, 2); ctx.fillRect(0, y0 + h, W, 2); ctx.fillStyle = C[2]; ctx.fillRect(0, y0 - 4, W, 1); ctx.fillRect(0, y0 + h + 3, W, 1);
   if (e > 0.6) { const f = getComputedStyle(document.body).getPropertyValue("--display"), x = 14 - (1 - e) * 80 + t * 0.25; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
@@ -672,7 +872,7 @@ const bossesEl = document.getElementById("bosses"), formEl = document.getElement
 SPEC.bosses.forEach(b => {
   const ic = el("img", { src: b.forms ? "" : FRAMES[b.id]["normal:idle"][0], alt: "" });
   if (b.forms) {        // ドラゴン: 色の番号の絵から、待機の最初のコマを作って使う
-    const im = SH.img.idle, mk = () => { const c = sheetFor(0, "idle"); if (!c) return; const t = document.createElement("canvas"); t.width = b.w; t.height = b.h; t.getContext("2d").drawImage(c, 0, 0, b.w, b.h, 0, 0, b.w, b.h); ic.src = t.toDataURL(); };
+    const im = SHM[b.id].img.idle, mk = () => { const c = sheetFor(0, "idle", b.id); if (!c) return; const t = document.createElement("canvas"); t.width = b.w; t.height = b.h; t.getContext("2d").drawImage(c, 0, 0, b.w, b.h, 0, 0, b.w, b.h); ic.src = t.toDataURL(); };
     if (im.complete) mk(); else im.addEventListener("load", mk);
   }
   const bt = el("button", { type: "button", "data-v": b.id }, ic, el("span", {}, b.name));
@@ -688,7 +888,7 @@ function bulletIcon(type) {
 }
 function pickBoss(id) {
   const b = SPEC.bosses.find(x => x.id === id);
-  G.boss = { id, w: b.w, h: b.h, ms: b.ms };
+  G.boss = { id, w: b.w, h: b.h, ms: b.ms }; FXC = FXCS[id] || FXCS.dragon;
   if (!b.forms && G.lv > 1) G.lv = 1;
   setForms(b);
   press(bossesEl, id);

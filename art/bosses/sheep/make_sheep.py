@@ -7,7 +7,7 @@
   sheets/<動き>.png   色の番号の絵を並べたもの(赤の値 = 番号 × 6。1行8コマ)。試射場・ボス図鑑はこれと forms.json から4つの姿を作る
   forms.json / anim.json   色の表 / コマ数・大きさ・速さ・発射位置
   sheep_<状態>_<コマ>.png  ほかのボスと同じ名前の絵(通常と覚醒1。構え・技中・硬直は「数える」の動き)
-  gif/                      確認用
+  gif/                      確認用(待機だけ。技ごとの動きは _raw/gif/ にできる)
 要るもの: pip の playwright、model/ で npm install(three.js)。下描き(3Dの出力)は _raw/ に覚えておく(model/ を直すと作り直す)"""
 import sys, os, json, math, time
 import numpy as np
@@ -265,7 +265,7 @@ def export():
     pal0 = K.palette(FORMS[0])
     for m in moves:
         seq = frames[m['id'] + '_windup'] + frames[m['id'] + '_attack'] * 3 + frames[m['id'] + '_recover'] + frames['idle'][:12]
-        gif(os.path.join(HERE, 'gif', f"move_{m['id']}.gif"), seq, pal0)
+        os.makedirs(os.path.join(HERE, '_raw', 'gif'), exist_ok=True); gif(os.path.join(HERE, '_raw', 'gif', f"move_{m['id']}.gif"), seq, pal0)      # 技ごとの確認用は、大きいので git に入れない
     total = sum(counts.values())
     open(os.path.join(HERE, 'README.txt'), 'w').write('\n'.join([
         '羊王(sheep) のドット絵 — 未年(2027年)の期間限定ボス', '',
@@ -277,7 +277,7 @@ def export():
         '  覚醒の姿だけで見える光(体のふちの点滅 32、うしろの光の輪 33・34、星と光の粒 35)も同じ絵に入っていて、通常の色の表では透明になる',
         f'- {ID}_<状態>_<コマ>.png: ほかのボスと同じ名前の絵(通常と、_awakened = 覚醒1)。構え・技中・硬直は「数える」の動き',
         '- anim.json: コマ数・大きさ・速さ・発射位置(origins。待機の最初のコマでの、口・鼻・胸・橙・角の先・前足・日輪などの位置)',
-        '- gif/: 確認用(4つの姿の待機、技ごとの 構え → 技中×3 → 硬直)', '',
+        '- gif/: 確認用(4つの姿の待機)。技ごとの 構え → 技中×3 → 硬直 は _raw/gif/ にできる(git には入れない)', '',
         '作り方: 元絵は無く、3Dモデル(model/sheep3d.js、three.js)を動かして1コマずつドット絵にしている。',
         '描き直すとき: cd model && npm install(最初だけ) → python3 make_sheep.py(形は model/sheep3d.js、動きは model/moves.js、色・ふち・目・光は sheepkit.py と make_sheep.py)']) + '\n')
     if _stage: _stage[0].close()

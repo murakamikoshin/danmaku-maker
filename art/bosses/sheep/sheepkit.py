@@ -98,7 +98,23 @@ def pixelize(mat, sh, dep, part, mk, pose=None):
     e2 = edge_lit & np.isin(mat, (2, 3, 14))
     if e2.any(): lab[e2] = np.vectorize(lambda c: NEXT.get(c, c), otypes=[np.uint8])(lab[e2])
     lab = despeckle(lab, keep=(10, 11, 25))
+    lab = fill_notches(lab)
     draw_eyes(lab, mat, mk, pose)
+    return lab
+
+def notches(lab):
+    """透明な切れ込み: 上下か左右を色にはさまれた透明なドット(日輪の細い線のとなりは数えない)"""
+    up, dn, lf, rt = _nb(lab); solid = lambda a: (a > 0) & (a != 23) & (a != 24) & (a < 29)
+    return (lab == 0) & ((solid(up) & solid(dn)) | (solid(lf) & solid(rt)))
+def fill_notches(lab):
+    """1ドットの透明な切れ込みを、となりの色で埋める(動かしたときに、すき間の線がちらつかないように)"""
+    for _ in range(2):
+        m = notches(lab)
+        if not m.any(): break
+        up, dn, lf, rt = _nb(lab); out = lab.copy()
+        v = m & (up > 0) & (dn > 0) & (up < 29) & (up != 23) & (up != 24); out[v] = dn[v]
+        h = m & ~v; out[h] = rt[h]
+        lab = out
     return lab
 
 def despeckle(lab, keep=()):

@@ -1,4 +1,4 @@
-"""試射場のページを開いて、ドラゴンの技の画面を撮る(見た目の確認用)。Playwright が要る。
+"""試射場のページを開いて、竜王・羊王の技の画面を撮る(見た目の確認用)。Playwright が要る。羊王は環境変数 BOSS=sheep を付ける。
 使い方:
   python3 art/bosses/patterns/build.py /tmp/out/boss_patterns.html      # 先にページを作る
   python3 shots.py /tmp/out/boss_patterns.html sheet <姿0-3> <出力.png> [ms,ms,...] [技ID,技ID,...]
@@ -18,7 +18,7 @@ async def main():
         b = await p.chromium.launch(**kw); pg = await b.new_page(viewport={'width': 1100, 'height': 1300}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto('file://' + page); await pg.wait_for_timeout(1000)
-        await pg.click('#bosses button[data-v="dragon"]'); await pg.wait_for_timeout(1200)
+        await pg.click(f'#bosses button[data-v="{os.environ.get("BOSS", "dragon")}"]'); await pg.wait_for_timeout(1200)
         tmp = os.path.join(tempfile.gettempdir(), 'danmaku_shot.png')
         async def snap():
             await pg.locator('#field').screenshot(path=tmp); return Image.open(tmp).convert('RGB').copy()
