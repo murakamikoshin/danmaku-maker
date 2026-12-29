@@ -39,6 +39,8 @@ node devtools/sim.js --boss sheep                       # 自動で避ける自�
 BOSS=sheep python3 devtools/shots.py /tmp/out/boss_patterns.html sheet 0 /tmp/out/s0.png   # 全技の画面を並べて撮る
 ```
 
+- claude.ai のページ(試射場 `https://claude.ai/artifact/RdmxhYGYPwetheCUJxB9TC`、ボス図鑑 `https://claude.ai/artifact/AE4AFUWgP65WRKLovrRVPn`)は、2026-12-29 に羊王入りへ更新した。claude.ai のセッションからしか上書きできない(作業フォルダの外の /tmp にあるファイルは渡せないので、/home/claude の下へ写してから)
+
 ## 技の作り(本体に入れるときに読む)
 ほかのボス・本体のパターンと仕組みが被らないように作ってある。**本体に新しく要る仕組みは2つだけ**:
 1. `dream`(まどろみの刻): この印の弾は「このフレームに自機が動いた距離 ÷ 3.3(0〜1)」だけ進む。弾を出す間隔も同じ時間で数える
