@@ -183,6 +183,14 @@ enum DragonArt {
     }
     """)
 
+    /// 羊王用: 白く光らせるのは半分まで(体が大きくて白いので、真っ白にすると、撃っている間ずっと白い影に見える)
+    static let softFlashShader = SKShader(source: """
+    void main() {
+        vec4 c = texture2D(u_texture, v_tex_coord);
+        gl_FragColor = vec4(mix(c.rgb, vec3(c.a), 0.38), c.a);
+    }
+    """)
+
     // MARK: 技ごとの動き(試射場 spec.py の anim / windup)
 
     /// 技中の動き

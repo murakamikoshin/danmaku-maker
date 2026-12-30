@@ -52,8 +52,15 @@
 Apple のいまの説明では、販売から削除しても、買った人は使い続けられ、取引は StoreKit から取れる。ただし古い説明には「復元できない」と書いたページも残っている。**本番で止める前に、サンドボックスで「買う → 販売から削除 → 復元」を一度試す**。
 不安が残るなら、ASC では止めず、アプリの売り場から消すだけにする手もある(売り場に出ていなければ、買う入口はない)。
 
+## 2体目: 羊王(1.8.0。2027年・未年のお正月)
+- `BossCharacter.sheep`(番号 15)、商品 `com.koshin.danmakumaker.boss.sheep`、**¥800**。竜王と同じ「大物」(技10個・姿4つ。`isGiant`)。無料チケットではもらえない。
+- 期間は `SaleSeason.newyear`。Remote Config は `newyear_boss_on_sale`、条件 `newyear_sale_2027`(2026-12-31 0:00 〜 **2027-02-14 17:00** 日本時間。旧正月(春節 2/6)の少し先まで)。
+- パック(まとめ売り)は無い(`SaleSeason.hasPack` が false)。売り場には羊王のカードだけが出る。ホームのお知らせも出る。
+- 順番: **サーバーの関数(羊王の計算・検証・所持)を先に本番へ出してから**、Remote Config を出す。逆にすると、買った人が公開できない時間ができる。
+- 関数が古いままアプリだけ出た場合: 売り場には出ない(Remote Config が無いので)。永久買い切りパックの人だけは羊王を選べるが、公開するとサーバーに断られる。
+
 ## 新しい期間限定のボスを足すとき
-- `SaleSeason` に期間を足す(Remote Config のキーは `<名前>_boss_on_sale`)、`BossCharacter.season` で結びつける。
+- `SaleSeason` に期間を足す(Remote Config のキーは `<名前>_boss_on_sale`)、`BossCharacter.season` で結びつける。まとめ売りが無い期間は `hasPack` を false に。
 - サーバー: `ownership.ts` の `BOSS_BY_LOOK`・`SEASONAL_BOSSES`・`PAID_ONLY_BOSSES`(チケットでもらえないなら)。`NOT_IN_LIFETIME` には入れない。
 - 永久買い切りパックの説明(`lifetime.item.5`)は季節を書いていないので、直さなくてよい。
 

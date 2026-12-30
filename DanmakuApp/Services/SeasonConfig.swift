@@ -35,6 +35,8 @@ final class SeasonConfig: ObservableObject {
         #if DEBUG
         // 画面確認用: -season-on は全部の期間を販売中に、-season-off は全部を期間外にする
         let args = ProcessInfo.processInfo.arguments
+        // -season-only <名前> は、その期間だけを販売中にする(例: -season-only newyear)
+        if let i = args.firstIndex(of: "-season-only"), args.indices.contains(i + 1), let one = SaleSeason(rawValue: args[i + 1]) { open = [one]; return }
         if args.contains("-season-on") { open = Set(SaleSeason.allCases); return }
         if args.contains("-season-off") { open = []; return }
         #endif

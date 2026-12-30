@@ -1248,7 +1248,7 @@ final class GameScene: SKScene {
                 // 羊王の大玉: 丸まって小さくなり、壁に当たるたびに大きくなる
                 let ball = who == .sheep ? sim.dragon.sheep.bscale : 1
                 bossNode.size = CGSize(width: ds.width * sim.bossScale * ball, height: ds.height * sim.bossScale * ball)
-                bossNode.shader = sim.flash > 0 ? DragonArt.flashShader : nil
+                bossNode.shader = sim.flash > 0 ? (who == .sheep ? DragonArt.softFlashShader : DragonArt.flashShader) : nil
                 bossNode.zRotation = 0
                 // 竜王の演出は毎回絵を作り直すので重い。120コマ/秒の画面でも、60コマ/秒ぶんだけ描き直す
                 if tick60 { d.render(sim, boss: bossNode) }

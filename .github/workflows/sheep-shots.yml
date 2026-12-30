@@ -45,33 +45,16 @@ jobs:
           snap() { xcrun simctl io "$UDID" screenshot "shots/$1.png"; }
           # 最初の1回は、起動に時間がかかる(初回の準備)。捨てる
           launch; sleep 25
-          # 画面まわり: ホームのお知らせ・ショップの羊王のカード・エディタ
-          launch; sleep 14; snap ui_home
-          launch -open-shop -shop-focus boss.sheep; sleep 16; snap ui_shop
-          launch -demo170-edit 140; sleep 16; snap ui_editor
-          names=(count doze flip clouds omen kuji mochi koma roll dawn)
-          # 技ごと(通常の姿): 始まってから 4 回撮る
-          for mv in 0 1 2 3 4 5 6 7 8 9; do
-            launch -demo170 $((100 + mv * 4))
-            sleep 10; snap "m${mv}_${names[$mv]}_f0_a"
-            sleep 3;  snap "m${mv}_${names[$mv]}_f0_b"
-            sleep 3;  snap "m${mv}_${names[$mv]}_f0_c"
-            sleep 4;  snap "m${mv}_${names[$mv]}_f0_d"
+          # 画面まわり(お正月だけを販売中にして): ホームのお知らせ・ショップの羊王のカード(商品の審査用の画像にも使う)
+          launch -season-only newyear; sleep 14; snap ui_home
+          launch -season-only newyear -open-shop -shop-focus boss.sheep; sleep 18; snap ui_shop
+          # 技を少しだけ(白く光る強さの確認)
+          for id in 100 112 133 143; do
+            launch -demo170 $id
+            sleep 12; snap "g${id}_a"
+            sleep 2;  snap "g${id}_b"
+            sleep 2;  snap "g${id}_c"
           done
-          # 姿ごと(宵闇・悪夢・金羊毛): 技ごとに 2 回ずつ
-          for f in 1 2 3; do
-            for mv in 0 1 2 3 4 5 6 7 8 9; do
-              launch -demo170 $((100 + mv * 4 + f))
-              sleep 12; snap "m${mv}_${names[$mv]}_f${f}_a"
-              sleep 5;  snap "m${mv}_${names[$mv]}_f${f}_b"
-            done
-          done
-          # 技10個を続けて(動画。金羊毛)
-          launch -demo170 143
-          xcrun simctl io "$UDID" recordVideo --codec h264 shots/all_f3.mp4 &
-          REC=$!
-          sleep 75
-          kill -INT $REC; wait $REC || true
           xcrun simctl shutdown "$UDID" || true
       - uses: actions/upload-artifact@v4
         if: always()
