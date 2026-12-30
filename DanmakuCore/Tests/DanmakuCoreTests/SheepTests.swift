@@ -292,7 +292,9 @@ final class SheepTests: XCTestCase {
             var m = Move.zero
             if let d = sim.dragon.sheep.dawn {
                 let tx = d.piv.x + sin(d.th) * 250, ty = d.piv.y + cos(d.th) * 250
-                m = Move(dx: Int8(max(-16, min(16, ((tx - sim.player.x) * 4).rounded()))), dy: Int8(max(-16, min(16, ((ty - sim.player.y) * 4).rounded()))))
+                let mx: Double = max(-16, min(16, ((tx - sim.player.x) * 4).rounded()))
+                let my: Double = max(-16, min(16, ((ty - sim.player.y) * 4).rounded()))
+                m = Move(dx: Int8(mx), dy: Int8(my))
             }
             let before = sim.lifeLeft
             sim.step(m)

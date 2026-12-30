@@ -99,14 +99,20 @@ final class CustomPathTests: XCTestCase {
             XCTAssertEqual(b.heading.x / l, d.0, accuracy: 1e-9); XCTAssertEqual(b.heading.y / l, d.1, accuracy: 1e-9)
         }
         // 曲がる軌道でも、毎回の動きと同じほうを向く。逆再生も、最後の点を過ぎたあとも
-        let curve = (0..<20).flatMap { i in [60 * sin(Double(i) * 0.2), 60 - 60 * cos(Double(i) * 0.2)] }
+        var curve: [Double] = []
+        for i in 0..<20 {
+            let t: Double = Double(i) * 0.2
+            curve.append(60 * sin(t)); curve.append(60 - 60 * cos(t))
+        }
         for reverse in [false, true] {
             var b = shoot(curve, reverse: reverse)[0]
             for _ in 0..<(reverse ? 100 : 180) {
                 let h = b.heading, x = b.x, y = b.y
                 guard b.advance(dt: 1.0 / 60, width: 360, playerX: 0, playerY: 0) == .alive else { break }
                 let dx = b.x - x, dy = b.y - y
-                let cosine = (h.x * dx + h.y * dy) / ((h.x * h.x + h.y * h.y) * (dx * dx + dy * dy)).squareRoot()
+                let dot: Double = h.x * dx + h.y * dy
+                let hh: Double = h.x * h.x + h.y * h.y, dd: Double = dx * dx + dy * dy
+                let cosine: Double = dot / (hh * dd).squareRoot()
                 XCTAssertGreaterThan(cosine, 0.95, "reverse=\(reverse) age=\(b.age)")
             }
         }
