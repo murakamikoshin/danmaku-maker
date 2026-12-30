@@ -71,5 +71,5 @@ BOSS=sheep python3 devtools/shots.py /tmp/out/boss_patterns.html sheet 0 /tmp/ou
 5. 子羊の壁は、子羊どうしが重なって1匹ずつは見えにくい(すき間を抜けられないようにするため)
 6. 弾の小さい絵(`engine.js` の MAPS)は説明のチップ用。試射場の弾は `template.html` の `sspr` が描いている。本体に入れるときは、こちらを元にドット絵を起こす
 7. 専用の BGM は無い
-8. **ゲーム本体には、まだ何も入っていない**
+8. ゲーム本体には、1.8.0(ブランチ newyear-180)で入れた。2026-12-31 に審査へ提出(ビルド141)。本体側の覚え書きは、そのブランチの `HANDOFF.md` と `docs/SEASONAL_BOSS.md`。本体の計算は `DanmakuCore/Sources/DanmakuCore/Sheep.swift`、演出は `DanmakuApp/Game/SheepLayer.swift`(ここの `engine.js`・`template.html` の移植。**ここを直しても本体は変わらない**)
 9. スマホ(iPhone の Safari)での重さは未確認
