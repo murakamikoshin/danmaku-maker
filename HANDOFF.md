@@ -1,3 +1,15 @@
+# 1.8.0(2026-12-30。ブランチ newyear-180): 2027年・未年のお正月の期間限定ボス「羊王」
+- 羊王 = `BossCharacter.sheep`(番号 15)。竜王と同じ大物(技10個・姿4つ。`isGiant`)。商品 `boss.sheep` **¥800**(Koshin の決定)。無料チケットではもらえない。販売は公開日〜**2027-02-14 17:00**(日本時間)。細かい決まりは `docs/SEASONAL_BOSS.md` の「2体目: 羊王」。
+- 計算: `DanmakuCore/Sources/DanmakuCore/Sheep.swift`(竜王と同じ、60回/秒の状態機械)。サーバーの写しは `firebase/functions/src/sheep.ts` と `sheepstate.ts`。**片方を直したら、もう片方も同じに直す**(1行ずつ対応させてある)。`contentLevel` は 17。
+- 絵と演出: `DanmakuApp/Game/SheepLayer.swift`(試射場 `art/bosses/patterns/template.html` の「羊王の演出」の移植)。絵は `DanmakuApp/Resources/Bosses/Sheep/`。元は swipe-mode-spec ブランチの `art/bosses/sheep/`。
+- 当たったときの白い光は、羊王だけ弱い(`DragonArt.softFlashShader`)。竜王と同じ真っ白だと、撃っている間ずっと白い影に見えた。
+- 文言は `tools/add_newyear_strings.py`(10言語。何度流しても同じ)。
+- 画面の確認: `.github/workflows/sheep-shots.yml`(このファイルを変えて push すると、シミュレーターで撮って成果物 `sheep-shots` に置く)。起動引数 `-demo170 <100 + 技×4 + 姿>` で技ごとの見本、`-season-only newyear` でお正月だけ販売中。
+- `tools/gen_bullet_art.mjs` は**流さない**(古くて、手で足した針・ノエル・羊王の弾の絵が消える)。羊王の弾14種は `BulletArtData.swift` に手で足してある。
+- 確かめたこと: Swift のテスト 613本 0失敗(手元)。サーバーの計算は、配信中の版の照合データ 6,487件と全部一致。羊王の照合 576件(技10×姿4×撃ち方・動き方)は Swift とサーバーで全部一致。
+- GitHub の Mac は、同時に1つしか取れないことがある(2つ目は15分待って取り消される)。順番に流す。
+- **Koshin の Mac でやること**(この順番で): ① `firebase deploy --only functions`(羊王の計算・検証・所持)→ ② 本番の Remote Config といまのひな形を見比べてから `firebase deploy --only remoteconfig`(`newyear_boss_on_sale`)。①より先に②を出さない。RevenueCat の商品登録は、無くても買える(買われたら自動で作られる)。一覧をそろえたければ `tools/rc_create_products.mjs` に足して流す。
+
 # 1.7.4(2026-12-27。ブランチ requests-174。未プッシュ・未ビルド): 「かんたん」の発射台カードの一番下に「もっと細かく設定する」(押すと「くわしく」に切り替わる)。弾幕作成モードで描いた軌道の弾は vx, vy が 0 のままなので、棒の形・回すじぶんの画像の向きを `Bullet.heading`(軌道から出す)で決める。見た目だけで、サーバーの計算は変えていない
 
 # 1.7.3(2026-12-25): 通知の許可の前に、何が届くか(限定キャラ・セール・イベント/毎日のごほうび/反応)を見せて聞く画面。「受け取る」→ OS で許可した人は全種類オン。もう許可している人にも、起動時に1回だけ聞く(勝手にオンにしない。Apple の規定 4.5.4)。サーバーの宣伝の通知は events がオンの端末だけに送る。notifyNoelOnce(12/25 19:00 に1回)は、済んだら消してよい
