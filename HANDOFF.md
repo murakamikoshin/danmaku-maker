@@ -9,6 +9,7 @@
 - 画面の確認: シミュレーターで撮る仕組み(`sheep-shots.yml`)を使った。**作業ブランチに新しいワークフローがあると、Core tests が照合データを push できない**(権限で断られる)ので消した。また使うときは `git show 5225d70:.github/workflows/sheep-shots.yml`。起動引数 `-demo170 <100 + 技×4 + 姿>` で技ごとの見本、`-season-only newyear` でお正月だけ販売中。
 - `tools/gen_bullet_art.mjs` は**流さない**(古くて、手で足した針・ノエル・羊王の弾の絵が消える)。羊王の弾14種は `BulletArtData.swift` に手で足してある。
 - 確かめたこと: Swift のテスト 613本 0失敗(手元)。サーバーの計算は、配信中の版の照合データ 6,487件と全部一致。羊王の照合 576件(技10×姿4×撃ち方・動き方)は Swift とサーバーで全部一致。
+- 照合データは Mac の Core tests(run 13)で作り直して取り込み済み: 7,200件(羊王 720件を足した)。途中に羊王の件が入って乱数の種がずれるので、後ろの件は入力が変わる(計算が変わったわけではない。入力が同じ 3,996件は、前回と結果が同じ)。
 - GitHub の Mac は、同時に1つしか取れないことがある(2つ目は15分待って取り消される)。順番に流す。
 - **Koshin の Mac でやること**(この順番で): ① `firebase deploy --only functions`(羊王の計算・検証・所持)→ ② 本番の Remote Config といまのひな形を見比べてから `firebase deploy --only remoteconfig`(`newyear_boss_on_sale`)。①より先に②を出さない。RevenueCat の商品登録は、無くても買える(買われたら自動で作られる)。一覧をそろえたければ `tools/rc_create_products.mjs` に足して流す。
 
