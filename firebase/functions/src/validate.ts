@@ -27,7 +27,9 @@ export const PATTERNS = ["ring", "spiral", "aim", "rain", "sweep", "sideL", "sid
   // 弾幕パック4(1.6.0)
   "zoneRain", "encircle", "slideLaser", "uprising", "pinball", "wrapShot", "trailDrop", "stepShot", "pendulum", "constellation", "proximity",
   // 弾幕パック5(1.7.0)
-  "needleRing", "needleRain", "needleChase", "needleSpiral", "wideBeam", "twinBeam", "spinBeam", "fanBeam"] as const;
+  "needleRing", "needleRain", "needleChase", "needleSpiral", "wideBeam", "twinBeam", "spinBeam", "fanBeam",
+  // 羊王(2027 年のお正月の期間限定のボス、1.8.0)
+  "sheepCount", "sheepDoze", "sheepFlip", "sheepClouds", "sheepOmen", "sheepKuji", "sheepMochi", "sheepKoma", "sheepRoll", "sheepDawn"] as const;
 export type Pattern = (typeof PATTERNS)[number];
 export type Mode = "survive" | "boss" | "damage" | "sequence";
 export type WaveKind = "survive" | "boss";
@@ -339,7 +341,11 @@ function homeVal(v: unknown, lo: number, hi: number, std: number): { ok: boolean
 }
 
 /** ボスの見た目の最大の番号(0〜4 は図形、5 は堕天使、6 は九尾の巫女、7 は雪の女王)。アプリの BossCharacter.maxLook と同じ */
-export const BOSS_LOOK_MAX = 14;
+export const BOSS_LOOK_MAX = 15;
+/** 羊王(2027 年のお正月の期間限定で売るボス)の見た目の番号。1.8.0 から。竜王と同じ作り(技で本体が動く・段階ごとに姿を選ぶ) */
+export const SHEEP_LOOK = 15;
+/** 竜王と同じ作りの、大きなボスか(アプリの BossCharacter.isGiant) */
+export const isGiantLook = (look: number | undefined): boolean => look === 13 || look === SHEEP_LOOK;
 /** サンタ娘(期間限定で売るボス)の見た目の番号。1.5.0 から */
 export const SANTA_LOOK = 14;
 /** 竜王の見た目の番号(技で本体が動く・段階ごとに姿を選ぶ)。1.4.0 から */
@@ -367,8 +373,10 @@ export const PUNI_PATTERNS = ["puniPoyon", "puniShower", "puniKorokoro", "puniPu
 export const DRAGON_PATTERNS = ["dragonBreath", "dragonRaid", "dragonGale", "dragonInhale", "dragonGlide", "dragonRoar", "dragonQuake", "dragonTail", "dragonRampage", "dragonEnd"] as const;
 /** 竜王の、数・速さ・向きを自由に決められる技(1.4.0)。これも竜王(bossLook 13)のボスにだけ置ける */
 export const DRAGON_FREE_PATTERNS = ["dragonWings", "dragonGeyser", "dragonClaw", "dragonTwister", "dragonJaws"] as const;
+/** 羊王だけが使える技。羊王(bossLook 15)のボスの場面にだけ置ける。竜王の大技と同じく、弾の設定は使わない */
+export const SHEEP_PATTERNS = ["sheepCount", "sheepDoze", "sheepFlip", "sheepClouds", "sheepOmen", "sheepKuji", "sheepMochi", "sheepKoma", "sheepRoll", "sheepDawn"] as const;
 /** ボスのキャラクター専用の技と、持ち主の見た目の番号(堕天使 5、九尾 6、雪の女王 7、死神 8、魔女 9、機神 10、ぷにまる 11)。アプリの Pattern.moves(of:) と同じ */
-const MOVE_OWNERS: ReadonlyArray<readonly [readonly string[], number]> = [[FALLEN_ANGEL_PATTERNS, 5], [KITSUNE_PATTERNS, 6], [ICE_QUEEN_PATTERNS, 7], [REAPER_PATTERNS, 8], [WITCH_PATTERNS, 9], [MECH_PATTERNS, 10], [PUNI_PATTERNS, 11], [HIRE_PATTERNS, 12], [DRAGON_PATTERNS, 13], [DRAGON_FREE_PATTERNS, 13], [SANTA_PATTERNS, 14]];
+const MOVE_OWNERS: ReadonlyArray<readonly [readonly string[], number]> = [[FALLEN_ANGEL_PATTERNS, 5], [KITSUNE_PATTERNS, 6], [ICE_QUEEN_PATTERNS, 7], [REAPER_PATTERNS, 8], [WITCH_PATTERNS, 9], [MECH_PATTERNS, 10], [PUNI_PATTERNS, 11], [HIRE_PATTERNS, 12], [DRAGON_PATTERNS, 13], [DRAGON_FREE_PATTERNS, 13], [SANTA_PATTERNS, 14], [SHEEP_PATTERNS, 15]];
 /** ボスのキャラクター専用の技を、持ち主でない見た目のボスに置いていないか(true なら不正) */
 const wrongBossPattern = (list: Emitter[], look: number | undefined): boolean =>
   list.some((m) => MOVE_OWNERS.some(([moves, owner]) => moves.includes(m.t) && look !== owner));
@@ -559,7 +567,7 @@ function validateEmitters(raw: unknown, opts: { survive: boolean; limit: number;
     const bf = item.bf === undefined || item.bf === null ? 0 : tenths(item.bf, 0.1, 3);
     if (bc === null || bf === null) return { ok: false, error: "emitter-range" };
     // 逆再生・発射台の動き(1.5.4)。竜王の大技には付けない。動きは、決めた場所から撃つ発射台だけ(ボスの場面は p = 1 のときだけ)
-    const bigDragon = (DRAGON_PATTERNS as readonly string[]).includes(item.t as string);
+    const bigDragon = (DRAGON_PATTERNS as readonly string[]).includes(item.t as string) || (SHEEP_PATTERNS as readonly string[]).includes(item.t as string);
     const rv = item.rv === undefined || item.rv === null ? 0 : item.rv === 1 && !bigDragon ? 1 : null;
     const mv = item.mv === undefined || item.mv === null ? 0 : int(item.mv, 1, MOVE_KINDS);
     if (rv === null || mv === null) return { ok: false, error: "emitter-range" };
@@ -724,7 +732,7 @@ function validateWaves(raw: unknown): { ok: true; list: Wave[]; total: number } 
     const wBody = (w as { bodyHit?: unknown }).bodyHit;
     if (wBody !== undefined && wBody !== null && wBody !== true && wBody !== false) return { ok: false, error: "wave-look" };
     if (wBody === true && kind !== "boss") return { ok: false, error: "wave-look" };
-    const wDragon = kind === "boss" && wBossLook.v === DRAGON_LOOK;
+    const wDragon = kind === "boss" && isGiantLook(wBossLook.v);
     const wForms = formsVal((w as { forms?: unknown }).forms, wN, wDragon);
     // 竜王は、覚醒の代わりに段階ごとの姿を選ぶ(覚醒は使わない)
     if (!wForms.ok || (wDragon && wAwaken.v !== undefined)) return { ok: false, error: "wave-look" };
@@ -897,7 +905,7 @@ export function validatePublish(input: unknown): Validated {
   const bBody = (input as { bodyHit?: unknown }).bodyHit;
   if (bBody !== undefined && bBody !== null && bBody !== true && bBody !== false) return { ok: false, error: "look" };
   if (bBody === true && mode !== "boss" && mode !== "damage") return { ok: false, error: "look" };
-  const bDragon = (mode === "boss" || mode === "damage") && bBossLook.v === DRAGON_LOOK;
+  const bDragon = (mode === "boss" || mode === "damage") && isGiantLook(bBossLook.v);
   const bForms = formsVal((input as { forms?: unknown }).forms, bN, bDragon);
   if (!bForms.ok || (bDragon && bAwaken.v !== undefined)) return { ok: false, error: "look" };
   const bCut = (input as { noCutIn?: unknown }).noCutIn;
@@ -956,7 +964,9 @@ export function validatePublish(input: unknown): Validated {
   // 段階ごとのボスの位置・ボス戦の撃ち始め・首ふり扇の向き・上の端の反射・光線の太さ・弾に載る発射台・弾幕パック5(1.7.0〜)は 16
   const uses170 = allEms.some((m) => isPack5Pattern(m.t) || m.bs !== undefined || m.ub !== undefined || m.bw !== undefined || m.cr !== undefined || (m.t === "sweep" && (m.a ?? 0) !== 0))
     || bHomes.v !== undefined || (waves ?? []).some((w) => w.hx !== undefined);
-  const needs = uses170 ? 16 : uses163 ? 15 : uses160 ? 14 : usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
+  // 羊王(1.8.0〜)は 17(古い版は、この番号のボスも技も知らない)
+  const usesSheep = bBossLook.v === SHEEP_LOOK || (waves ?? []).some((w) => w.bossLook === SHEEP_LOOK);
+  const needs = usesSheep ? 17 : uses170 ? 16 : uses163 ? 15 : uses160 ? 14 : usesStill ? 13 : uses154 ? 12 : uses152 ? 11 : uses151 ? 10 : usesSanta ? 9 : usesDark ? 8 : uses142 ? 7 : manyEmitters ? 6 : usesDragon ? 5 : uses130 ? 4 : bBody === true || multiPhase || (waves ?? []).some((w) => w.bodyHit === true) ? 3
     : contentLevelOf(bBossLook.v, waves, bSize.v, { bossMove, bossX: bHx.v, bossY: bHy.v, ...(input.mooksBreakable === true && bMooks.v !== undefined ? { mooksBreakable: true as const } : {}) });
   // 自機の絵の ID(形だけ確かめる)
   const skinRaw = (input as { shipSkin?: unknown }).shipSkin;

@@ -52,7 +52,7 @@ describe("期間限定のボス(サンタ娘)", () => {
   it("番号 14 が santa。永久買い切りパックに含み、無料チケットではもらえない", () => {
     expect(BOSS_BY_LOOK[14]).toBe("santa");
     expect(BOSS_KEYS).toContain("santa");
-    expect(SEASONAL_BOSSES).toEqual(["santa"]);
+    expect(SEASONAL_BOSSES).toEqual(["santa", "sheep"]);   // 羊王は 1.8.0(2027 年のお正月)
     expect(NOT_IN_LIFETIME).not.toContain("santa");
     expect(PAID_ONLY_BOSSES).toContain("santa");
     expect(PAID_ONLY_BOSSES).toContain("puni");
@@ -114,8 +114,45 @@ describe("期間限定のボス(サンタ娘)", () => {
     expect(cond.expression).toMatch(/^dateTime >= dateTime\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', 'Asia\/Tokyo'\) && dateTime < dateTime\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', 'Asia\/Tokyo'\)$/);
   });
 
-  it("範囲外の番号(15)は、まだ受け付けない", () => {
-    const r = validatePublish({ name: "x", authorName: "Koshin", clearReplay: "AQIDBAUGBwg=", mode: "boss", durationSec: 60, bossHp: 300, bossMove: 0, bossLook: 15,
+  it("お正月(羊王)の売り場の値も、既定がオフで、日時の条件(2027/2/14 17:00 まで)のときだけオン", () => {
+    const t = JSON.parse(readFileSync(new URL("../../remoteconfig.template.json", import.meta.url), "utf8")) as {
+      conditions: { name: string; expression: string }[];
+      parameters: Record<string, { defaultValue: { value: string }; conditionalValues?: Record<string, { value: string }>; valueType: string }>;
+    };
+    const p = t.parameters["newyear_boss_on_sale"]!;
+    expect(p.valueType).toBe("BOOLEAN");
+    expect(p.defaultValue.value).toBe("false");
+    const on = Object.entries(p.conditionalValues ?? {}).filter(([, v]) => v.value === "true").map(([k]) => k);
+    expect(on).toEqual(["newyear_sale_2027"]);
+    const cond = t.conditions.find((c) => c.name === on[0])!;
+    expect(cond.expression).toMatch(/^dateTime >= dateTime\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d', 'Asia\/Tokyo'\) && dateTime < dateTime\('2027-02-14T17:00:00', 'Asia\/Tokyo'\)$/);
+  });
+
+  it("番号 15 が sheep(羊王)。永久買い切りパックに含み、無料チケットではもらえない。竜王と同じく、段階ごとの姿を選べる", () => {
+    expect(BOSS_BY_LOOK[15]).toBe("sheep");
+    expect(PAID_ONLY_BOSSES).toContain("sheep");
+    expect(NOT_IN_LIFETIME).not.toContain("sheep");
+    const p = "com.koshin.danmakumaker.";
+    expect(missingBosses({ bossLook: 15 }, [], new Set([p + "lifetime"]))).toEqual([]);
+    expect(missingBosses({ bossLook: 15 }, [], new Set([p + "boss.sheep"]))).toEqual([]);
+    expect(missingBosses({ bossLook: 15 }, [], new Set([p + "boss.santa", p + "pack.xmas"]))).toEqual(["sheep"]);
+    const base = { name: "x", authorName: "Koshin", clearReplay: "AQIDBAUGBwg=", mode: "boss", durationSec: 60, bossHp: 300, bossMove: 0 };
+    const sheep = validatePublish({ ...base, bossLook: 15, forms: [0, 2, 3],
+      emitters: [{ t: "sheepCount", x: 0.5, y: 0.2, s: 0, e: 60, i: 1, c: 1, v: 1, r: 0, k: 0, ph: 0 }] });
+    expect(sheep.ok).toBe(true);
+    if (sheep.ok) {
+      expect(sheep.stage.needs).toBe(17);   // 古い版(1.7.4 まで)には遊ばせない
+      expect(sheep.stage.forms).toEqual([0, 2, 3]);
+    }
+    // 羊王の技は、羊王にしか置けない。竜王の技は、羊王には置けない
+    expect(validatePublish({ ...base, bossLook: 14, emitters: [{ t: "sheepDawn", x: 0.5, y: 0.2, s: 0, e: 60, i: 1, c: 1, v: 1, r: 0, k: 0, ph: 0 }] }).ok).toBe(false);
+    expect(validatePublish({ ...base, bossLook: 15, emitters: [{ t: "dragonBreath", x: 0.5, y: 0.2, s: 0, e: 60, i: 1, c: 1, v: 1, r: 0, k: 0, ph: 0 }] }).ok).toBe(false);
+    // 覚醒の設定は使わない(姿で決める)
+    expect(validatePublish({ ...base, bossLook: 15, awaken: 2, emitters: [{ t: "sheepCount", x: 0.5, y: 0.2, s: 0, e: 60, i: 1, c: 1, v: 1, r: 0, k: 0, ph: 0 }] }).ok).toBe(false);
+  });
+
+  it("範囲外の番号(16)は、まだ受け付けない", () => {
+    const r = validatePublish({ name: "x", authorName: "Koshin", clearReplay: "AQIDBAUGBwg=", mode: "boss", durationSec: 60, bossHp: 300, bossMove: 0, bossLook: 16,
       emitters: [{ t: "ring", x: 0.5, y: 0.2, s: 0, e: 20, i: 1, c: 16, v: 2, r: 6, k: 0, ph: 0 }] });
     expect(r).toEqual({ ok: false, error: "look" });
   });

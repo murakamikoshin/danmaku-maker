@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 
 /** ボスの見た目の番号 → 商品名(アプリの BossCharacter.productKey と同じ) */
 export const BOSS_BY_LOOK: Readonly<Record<number, string>> = {
-  5: "fallen_angel", 6: "kitsune", 7: "ice_queen", 8: "reaper", 9: "witch", 10: "mech", 11: "puni", 12: "hire", 13: "dragon", 14: "santa",
+  5: "fallen_angel", 6: "kitsune", 7: "ice_queen", 8: "reaper", 9: "witch", 10: "mech", 11: "puni", 12: "hire", 13: "dragon", 14: "santa", 15: "sheep",
 };
 /** 永久買い切りパックでも手に入らないボス(招待限定。アプリの BossCharacter.purchasable が false のもの) */
 export const NOT_IN_LIFETIME: readonly string[] = ["puni"];
@@ -16,11 +16,11 @@ export const NOT_IN_LIFETIME: readonly string[] = ["puni"];
  * 期間が終わって売り場から消えても、買った人・永久買い切りパックの人(期間のあとに買った人も)は公開できる。
  * だから NOT_IN_LIFETIME には入れない(入れると、永久買い切りパックの「これから追加される課金コンテンツも全部」の約束を破る)
  */
-export const SEASONAL_BOSSES: readonly string[] = ["santa"];
+export const SEASONAL_BOSSES: readonly string[] = ["santa", "sheep"];
 /** ボスの商品名の一覧(アプリの BossCharacter.productKey と同じ) */
 export const BOSS_KEYS: readonly string[] = Object.values(BOSS_BY_LOOK);
-/** 無料チケットでは手に入らないボス(アプリの BossCharacter.ticketEligible が false のもの)。招待限定のぷにまると、期間限定のサンタ娘 */
-export const PAID_ONLY_BOSSES: readonly string[] = ["puni", "santa"];
+/** 無料チケットでは手に入らないボス(アプリの BossCharacter.ticketEligible が false のもの)。招待限定のぷにまると、期間限定のサンタ娘・羊王 */
+export const PAID_ONLY_BOSSES: readonly string[] = ["puni", "santa", "sheep"];
 export const PRODUCT_PREFIX = "com.koshin.danmakumaker.";
 
 /**
@@ -32,7 +32,8 @@ export const MOOK_PACKS: Readonly<Record<string, { from: number; to: number; sea
 };
 /** mookLook に入れられる最大の番号(アプリの DanmakuConfig.mookLooks - 1) */
 export const MOOK_LOOK_MAX = Math.max(4, ...Object.values(MOOK_PACKS).map((p) => p.to));
-/** 期間限定のボスの、期間の名前(アプリの BossCharacter.season)。その期間の全部入り(pack.<期間>)でも手に入る */
+/** 期間限定のボスの、期間の名前(アプリの BossCharacter.season)。その期間の全部入り(pack.<期間>)でも手に入る。
+ * 羊王(お正月)には全部入りの商品が無い(アプリの SaleSeason.hasPack が false)ので、ここには入れない */
 export const BOSS_SEASON: Readonly<Record<string, string>> = { santa: "xmas" };
 
 type LookPart = { bossLook?: number; mooks?: number; mookLook?: number };

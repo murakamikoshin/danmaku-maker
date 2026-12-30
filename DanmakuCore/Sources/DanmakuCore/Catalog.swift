@@ -180,7 +180,7 @@ public enum Product: Hashable, Sendable {
         if id.hasPrefix(Product.idPrefix + "ship."), let s = PaidShip(rawValue: String(id.dropFirst((Product.idPrefix + "ship.").count))) {
             self = .ship(s); return
         }
-        if id.hasPrefix(Product.idPrefix + "pack."), let s = SaleSeason(rawValue: String(id.dropFirst((Product.idPrefix + "pack.").count))) {
+        if id.hasPrefix(Product.idPrefix + "pack."), let s = SaleSeason(rawValue: String(id.dropFirst((Product.idPrefix + "pack.").count))), s.hasPack {
             self = .seasonPack(s); return
         }
         if id.hasPrefix(Product.idPrefix + "pattern."), let p = Pattern(rawValue: String(id.dropFirst((Product.idPrefix + "pattern.").count))), p.isPaid, !p.isPack5, p != .homing {
@@ -221,7 +221,7 @@ public enum Product: Hashable, Sendable {
         case .emitterPack: return 1200
         case .move: return 100
         case .movePack: return 300
-        case .boss(let b): return b == .dragon ? 1200 : 400
+        case .boss(let b): return b == .dragon ? 1200 : b == .sheep ? 800 : 400
         case .mooks: return 200
         case .ship: return 100
         case .seasonPack: return 600
@@ -264,7 +264,7 @@ public enum Product: Hashable, Sendable {
         // 期間限定のセット・全部入りも、期間に関係なく入れる(同じ理由)
         for m in MookPack.allCases { list.append(.mooks(m)) }
         for s in PaidShip.allCases { list.append(.ship(s)) }
-        for s in SaleSeason.allCases { list.append(.seasonPack(s)) }
+        for s in SaleSeason.allCases where s.hasPack { list.append(.seasonPack(s)) }
         list.append(.lifetime)
         return list
     }
@@ -330,7 +330,7 @@ public struct Ownership: Equatable, Sendable {
     /// その期間の全部入りを持っているか(season が nil = 期間限定でないものは false)
     private func hasSeasonPack(_ season: SaleSeason?) -> Bool {
         guard let season else { return false }
-        return owned.contains(.seasonPack(season))
+        return season.hasPack && owned.contains(.seasonPack(season))
     }
 
     /// その雑魚の見た目のセットを、公開するステージで使えるか(エディタで置いて試すだけなら、持っていなくてもできる)。
@@ -425,7 +425,7 @@ public struct Ownership: Equatable, Sendable {
         case .boss(let b): return !has(b)
         case .mooks(let m): return !has(m)
         case .ship(let s): return !has(s)
-        case .seasonPack(let s): return !hasAll(of: s)
+        case .seasonPack(let s): return s.hasPack && !hasAll(of: s)
         case .lifetime: return !hasLifetime
         }
     }

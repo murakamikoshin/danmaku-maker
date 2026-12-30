@@ -6,6 +6,7 @@ import { CHARACTER_MOVE_Y_OFFSET, CURVE_SCRIPT, HOLD_SCRIPT, HOOK_SCRIPT, KAIYU_
 import { WARP_SCRIPT, emitPuni, isPuniPattern } from "./puni.js";
 import { emitHire, isHirePattern } from "./hire.js";
 import { emitSanta, isSantaPattern } from "./santa.js";
+import { SHEEP_LOOK, SHEEP_POL, SHEEP_RADIUS, isSheepPersistent, lambInAir, sheepMoveIndex, sheepStart, sheepStep, stepSheepBullet, strandHits } from "./sheep.js";
 import { emitDragonFree, isDragonFreePattern, setDragonLv } from "./dragonfree.js";
 import { emitMech, isMechPattern } from "./mech.js";
 import { emitWitch, isWitchPattern } from "./witch.js";
@@ -43,7 +44,8 @@ const GIANT_HIT_R2 = 400;
 /** ボス専用の弾の、種類ごとの体の半径(番号 = (look - 16) / 2)。アプリの SpecialBulletLook と同じ */
 export const BULLET_BODY_R = [3, 3, 2.5, 4, 6, 3, 3, 2, 3, 3, 2.5, 3, 3, 2.5, 3.5, 4, 2.5, 2.5, 3, 4, 2.5, 2.5,
   3, 4, 4, 5, 4, 2.5, 5, 2, 2, 2.5,
-  4, 2.5, 3, 2.5];
+  4, 2.5, 3, 2.5,
+  8, 6, 6, 4, 4, 3, 6, 7, 3, 4, 9, 13, 2.5, 4];
 /** 画面の外に出た弾を消す距離。竜王の自由な技の弾は、画面の外(翼の先・飛び去った本体・自機から離れた爪あと)から入ってくるので広く取る(アプリの Bullet.offscreenMargin と同じ) */
 export function offscreenMargin(b: { script: number; wc?: boolean }): number {
   const m = baseOffscreenMargin(b);
@@ -132,7 +134,9 @@ export function jitterOffset(m: Emitter, shot: number, radius: number): { dx: nu
   return { dx: (u * 2 - 1) * radius, dy: (v * 2 - 1) * radius };
 }
 /** 専用の絵を持つボス(キャラクター)の見た目の番号か */
-const isCharacterLook = (look: number): boolean => look === FALLEN_ANGEL_LOOK || look === KITSUNE_LOOK || look === ICE_QUEEN_LOOK || look === REAPER_LOOK || look === WITCH_LOOK || look === MECH_LOOK || look === PUNI_LOOK || look === HIRE_LOOK || look === DRAGON_LOOK || look === SANTA_LOOK;
+const isCharacterLook = (look: number): boolean => look === FALLEN_ANGEL_LOOK || look === KITSUNE_LOOK || look === ICE_QUEEN_LOOK || look === REAPER_LOOK || look === WITCH_LOOK || look === MECH_LOOK || look === PUNI_LOOK || look === HIRE_LOOK || look === DRAGON_LOOK || look === SANTA_LOOK || look === SHEEP_LOOK;
+/** 竜王と同じ作りの、大きなボスか(技は 1 つずつ・本体が動く・段階ごとに姿を選ぶ。アプリの BossCharacter.isGiant) */
+const isGiantLook = (look: number): boolean => look === DRAGON_LOOK || look === SHEEP_LOOK;
 const BOSS_MOVES = [{ a: 0, w: 0 }, { a: 0.25, w: 0.6 }, { a: 0.32, w: 1.3 }] as const;
 /** ボスの動き(Swift の Simulation.bossPoint と同じ式) */
 const WARP_POINTS = [[0.5, 0.18], [0.22, 0.26], [0.78, 0.16], [0.35, 0.12], [0.68, 0.30], [0.5, 0.22]] as const;
@@ -621,8 +625,8 @@ function emitCore(m: Emitter, k: number, cx: number, cy: number, px: number, py:
       break;
     }
     default: {
-      // 竜王の技は、弾を出すだけではない(本体の動き・範囲攻撃)。createSim が dragon.ts で動かす
-      if (dragonMoveIndex(m.t) >= 0) break;
+      // 竜王・羊王の技は、弾を出すだけではない(本体の動き・範囲攻撃)。createSim が dragon.ts・sheep.ts で動かす
+      if (dragonMoveIndex(m.t) >= 0 || sheepMoveIndex(m.t) >= 0) break;
       if (isPack3Pattern(m.t)) { emitPack3(m, k, cx, cy, px, py, rng, out, MAX_BULLETS); break; }
       if (isPack4Pattern(m.t)) { emitPack4(m, k, cx, cy, px, py, rng, out, MAX_BULLETS); break; }
       if (isPack5Pattern(m.t)) { emitPack5(m, k, cx, cy, px, py, rng, out, MAX_BULLETS); break; }
@@ -752,7 +756,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     }
     // キャラクターのボス: 動きの指定がなければ定位置のゆれ。指定があれば、図形のボスと同じ動きを、キャラクターの高さで
     let base: { x: number; y: number };
-    if (move === 0) base = { x: W / 2 + Math.sin(wt * 60 * 0.012) * (sp.look === DRAGON_LOOK ? 12 : 30), y: 128 + Math.sin(wt * 60 * 0.02) * 5 };
+    if (move === 0) base = { x: W / 2 + Math.sin(wt * 60 * 0.012) * (isGiantLook(sp.look) ? 12 : 30), y: (sp.look === SHEEP_LOOK ? 120 : 128) + Math.sin(wt * 60 * 0.02) * 5 };
     else { const q = bossPoint(move, wt); base = { x: q.x + cdx, y: q.y + CHARACTER_MOVE_Y_OFFSET }; }
     return move === 0 && home.x === 0 && home.y === 0 ? base
       : { x: Math.min(Math.max(base.x + home.x, 40), W - 40), y: Math.min(Math.max(base.y + home.y, 60), H * 0.5) };
@@ -983,6 +987,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     tick += 1;
     t += dt;
     // 竜王のバインド中は、動けない(入力を使わない)
+    const pxBefore = px, pyBefore = py;
     if (dragon.bind === 0) {
       px = clamp(px + dx0 * MOVE_UNIT, 6, W - 6);
       py = clamp(py + dy0 * MOVE_UNIT, 6, H - 6);
@@ -1026,7 +1031,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         let q: { x: number; y: number };
         if (sp.boss && m.p !== 1) {
           q = bossBaseOf(sp);
-          if (sp.look === DRAGON_LOOK && (dragon.boffX !== 0 || dragon.boffY !== 0)) q = { x: q.x + dragon.boffX, y: q.y + dragon.boffY };
+          if (isGiantLook(sp.look) && (dragon.boffX !== 0 || dragon.boffY !== 0)) q = { x: q.x + dragon.boffX, y: q.y + dragon.boffY };
         } else q = emitterPoint(idx);
         const prev = anchorPrev[idx];
         if (prev) delta.set(idx, { dx: q.x - prev.x, dy: q.y - prev.y });
@@ -1043,11 +1048,11 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     const angel = isCharacterLook(sp.look);
     let bp = sp.boss ? bossBaseOf(sp) : { x: 0, y: 0 };
     // 竜王は、技で本体が動く(アプリの bossPosition と同じく、ずれを足す)
-    if (sp.boss && sp.look === DRAGON_LOOK && (dragon.boffX !== 0 || dragon.boffY !== 0)) bp = { x: bp.x + dragon.boffX, y: bp.y + dragon.boffY };
+    if (sp.boss && isGiantLook(sp.look) && (dragon.boffX !== 0 || dragon.boffY !== 0)) bp = { x: bp.x + dragon.boffX, y: bp.y + dragon.boffY };
     const bx = !sp.boss ? 0 : bp.x;
     const by = !sp.boss ? 0 : bp.y;
     const charScale = angel ? characterScaleOf(sp.size) : 1;
-    const bossRadius = angel ? (sp.look === DRAGON_LOOK ? DRAGON_RADIUS : FALLEN_ANGEL_RADIUS) * charScale : bossRadiusOf(sp.size);
+    const bossRadius = angel ? (sp.look === DRAGON_LOOK ? DRAGON_RADIUS : sp.look === SHEEP_LOOK ? SHEEP_RADIUS : FALLEN_ANGEL_RADIUS) * charScale : bossRadiusOf(sp.size);
     if (sp.boss) {
       const ph = phaseOf(waveT);
       if (ph !== phase) {
@@ -1060,7 +1065,7 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         holdUntil = Math.max(0, waveT) + (ph > 1 ? PHASE_BANNER_SECONDS : 0) + holdInPhase(sp, ph);
         if (ph > 1) {
           // 段階が変わっても弾を消さない(1.6.0)。竜王の弾は消す(アプリと同じ)
-          if (!sp.keepBullets || sp.look === DRAGON_LOOK) bullets = [];
+          if (!sp.keepBullets || isGiantLook(sp.look)) bullets = [];
           banner = PHASE_BANNER_SECONDS; abortDragon(dragon);
         }
       }
@@ -1149,9 +1154,10 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         // 竜王の技は 1 つずつ。時間が来ている技のうち、いちばん長く待っているもの(next が小さい。同じなら前のもの)を出す(アプリと同じ)
         if (sp.boss && banner > 0) phaseReadyT = waveT;
         let dragonPick = -1;
-        if (sp.boss && banner <= 0 && sp.look === DRAGON_LOOK && dragon.stage === DStage.Idle) {
+        const sheepBoss = sp.look === SHEEP_LOOK;
+        if (sp.boss && banner <= 0 && isGiantLook(sp.look) && dragon.stage === DStage.Idle) {
           sp.emitters.forEach((m, idx) => {
-            if (dragonMoveIndex(m.t) < 0 || mookDestroyed(idx) || !firesInPhase(m.ph, phase) || waitsForStart(m, waveT) || !(waveT >= next[idx]!)) return;
+            if ((sheepBoss ? sheepMoveIndex(m.t) : dragonMoveIndex(m.t)) < 0 || mookDestroyed(idx) || !firesInPhase(m.ph, phase) || waitsForStart(m, waveT) || !(waveT >= next[idx]!)) return;
             if (dragonPick < 0 || next[idx]! < next[dragonPick]!) dragonPick = idx;
           });
         }
@@ -1160,11 +1166,11 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
           if (m.cr !== undefined) return;   // 弾に載った発射台(1.7.0)は、下の fireRiders で撃つ
           if (sp.boss) {
             if (!firesInPhase(m.ph, phase) || banner > 0 || waitsForStart(m, waveT)) { next[idx] = waveT; return; }
-            const dm = dragonMoveIndex(m.t);
-            if (dm >= 0) {
-              // 竜王の技: 本体が動くので 1 つずつ。ほかの技の途中なら、終わるまで待つ(アプリと同じ)
+            const dm = dragonMoveIndex(m.t), sm = sheepMoveIndex(m.t);
+            if (dm >= 0 || sm >= 0) {
+              // 竜王・羊王の技: 本体が動くので 1 つずつ。ほかの技の途中なら、終わるまで待つ(アプリと同じ)
               if (idx === dragonPick) {
-                dragonStart(dragon, dm, dragonForm());
+                if (dm >= 0) dragonStart(dragon, dm, dragonForm()); else sheepStart(denv, sm, dragonForm());
                 shotCount[idx]!++;
                 next[idx] = waveT + Math.max(0.05, m.i);
               }
@@ -1213,6 +1219,9 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       const bx2 = dragon.boffX === 0 && dragon.boffY === 0 ? b0.x : bpx, by2 = dragon.boffX === 0 && dragon.boffY === 0 ? b0.y : bpy;
       const sc = characterScaleOf(sp.size);
       for (const q of bullets) if (q.script === DRAGON_BODY) { q.x = bx2; q.y = by2 + 10 * sc; }
+    } else if (sp.boss && sp.look === SHEEP_LOOK && waveT >= 0) {
+      // 羊王も 60Hz(偶数ステップ)で進める。夢の時間・餅・独楽・本体の当たり判定は、毎ステップ合わせる(アプリの sheepStep)
+      sheepStep(denv, tick, px - pxBefore, py - pyBefore);
     }
 
     let w = 0;
@@ -1234,14 +1243,15 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
         } else { b.x += b.vx * dt; b.y += b.vy * dt; }
         rvm = "alive";
       }
-      const dm2 = rvm ?? (b.script >= 30 ? stepDragonBullet(b, dt) : null);
+      const dm2 = rvm ?? (b.script >= 60 ? stepSheepBullet(b, dt, px, py) : b.script >= 30 ? stepDragonBullet(b, dt) : null);
       if (dm2 === "gone") continue;
-      if (dm2 === "alive" && isDragonPersistent(b)) {
+      if (dm2 === "alive" && (isDragonPersistent(b) || isSheepPersistent(b))) {
         if (growScale(b, dt)) continue;
         // 竜王の本体・竜巻・大火球: 当たっても消えない(アプリと同じ)
         if (b.script !== DRAGON_BODY && (b.x < -60 || b.x > W + 60 || b.y < -80 || b.y > H + 60)) continue;
         const ex = b.x - px, ey = b.y - py;
-        if (ex * ex + ey * ey < hitDistanceSquared(b, legacyHit)) {
+        // 柵を跳び越えている子羊は、当たらない
+        if (ex * ex + ey * ey < hitDistanceSquared(b, legacyHit) && !lambInAir(b)) {
           if (dragonHit(b.script === DRAGON_TORNADO ? Math.trunc(b.homeLeft) : 0, false)) { died = true; break; }
         }
         bullets[w++] = b;
@@ -1462,6 +1472,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
       // 竜王の自由な技の弾は、画面の外で待つ・曲がって入ってくる間は消さない(アプリと同じ)
       const cull = offscreenMargin(b);
       if (b.script !== RING_SCRIPT && (b.x < -cull || b.x > W + cull || b.y < -cull || b.y > H + cull)) continue;
+      // 昼の弾・夜の弾(羊王の「正夢・逆夢」): いまの時間と違う色は、当たらない(かすりにも数えない)
+      if (b.script === SHEEP_POL && Math.trunc(b.u0 ?? 0) !== dragon.sheep.phase) { bullets[w++] = b; continue; }
       const dx = b.x - px, dy = b.y - py;
       if (b.hl) {
         // 回復の弾(1.6.0): 触れたら消えて回復する(最初の数まで)。かすりには数えない(アプリと同じ)
@@ -1490,6 +1502,8 @@ export function createSim(stage: SimStage, shotType: ShotType = "standard", obse
     if (dragon.zones.length > 0) {
       for (const z of dragon.zones) if (zoneHits(z, px, py) && dragonHit(z.bind, z.kill)) return;
     }
+    // 羊王の、のびた餅
+    if (dragon.sheep.pairs.length > 0 && strandHits(denv) && dragonHit(0, false)) return;
     observe?.(tick, bullets, { x: px, y: py });
     if (waveT >= sp.limit) {
       if (wi + 1 < specs.length) {

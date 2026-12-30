@@ -10,10 +10,13 @@ interface Fixture {
   steps: number;
   expect: { outcome: string; tick: number; hp: number; damage: number; lifeLeft: number; wave: number; defeats: number; bulletCount: number; bulletHash: number; bulletHashCoarse: number };
 }
-const fixtures: Fixture[] = JSON.parse(readFileSync(new URL("./fixtures/sim_fixtures.json", import.meta.url), "utf8"));
+// 手元で一部だけ確かめるとき: SIM_FIXTURES に、アプリ側で書き出したファイル(EXPORT_SIM_ONLY で絞ったもの)の場所を渡す
+const partial = process.env.SIM_FIXTURES;
+const fixtures: Fixture[] = JSON.parse(readFileSync(partial ?? new URL("./fixtures/sim_fixtures.json", import.meta.url), "utf8"));
 
 describe("サーバーのゲーム計算は、アプリ(Swift)の計算と同じ結果になる", () => {
   it("正解データが十分にある", () => {
+    if (partial) return;
     expect(fixtures.length).toBeGreaterThan(390);
     expect(fixtures.filter((f) => f.name.startsWith("seq-")).length).toBeGreaterThan(30);
     expect(fixtures.filter((f) => f.expect.outcome === "cleared").length).toBeGreaterThan(10);

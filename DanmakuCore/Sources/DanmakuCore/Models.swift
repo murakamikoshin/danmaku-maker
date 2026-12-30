@@ -10,7 +10,8 @@ public enum DanmakuConfig {
     /// 11=1.5.2〜の耐久の段階・8色目と9色目の弾、12=1.5.4〜の逆再生・発射台の動き・1より遅い弾、13=1.5.6〜のボスの「動かない」)。
     /// サーバーが、これより高いレベルのステージに needs を付けたら、遊ばせずにアップデートを案内する
     /// 16=1.7.0〜の段階ごとのボスの位置・ボス戦の撃ち始め・首ふり扇の向き・上の端の反射・光線の太さ・弾に載る発射台・弾幕パック5
-    public static let contentLevel = 16
+    /// 17=1.8.0〜の羊王(2027 年のお正月の期間限定のボス)
+    public static let contentLevel = 17
     public static let width = 360.0
     public static let height = 540.0
     /// 固定ステップ（秒）。描画フレームとは無関係に、必ずこの刻みで進める
@@ -297,6 +298,27 @@ public enum Pattern: String, Codable, CaseIterable, Sendable {
     case spinBeam
     /// 扇ビーム: 扇の端から順に、光線を撃つ
     case fanBeam
+    // ここから下は、羊王(1.8.0。2027 年のお正月の期間限定)だけの技。竜王の大技と同じく、弾を出すだけではない(Sheep.swift。サーバーは sheep.ts)。**必ずいちばん後ろに足す**
+    /// 初夢「羊が一匹、羊が二匹」: 子羊の壁が横から走ってくる。柵の所だけ跳び越える
+    case sheepCount
+    /// 微睡「まどろみの刻」: 毛玉の弾は、自機が動いた分だけ進む。悪夢だけはいつも追ってくる
+    case sheepDoze
+    /// 夢現「正夢・逆夢」: 昼の弾と夜の弾。当たるのは、いまの時間の色だけ
+    case sheepFlip
+    /// 雲隠「もこもこ雲海」: ひつじ雲の下を通る弾が見えなくなる
+    case sheepClouds
+    /// 縁起「一富士二鷹三茄子」: 富士がせり上がり、鷹が急降下、茄子が斜面を転がる
+    case sheepOmen
+    /// 運試し「おみくじ」: 伏せて入れ替えたくじのうち、自機がいた列のくじで弾幕が決まる
+    case sheepKuji
+    /// 餅つき「のびる餅」: 2 つに分かれた餅のあいだに、のびた餅(線)が張る
+    case sheepMochi
+    /// 独楽「喧嘩独楽」: 大きな独楽が壁と独楽どうしではね返る
+    case sheepKoma
+    /// 毛玉「金羊毛の大玉」: 本体が丸まって、壁から壁へ転がる
+    case sheepRoll
+    /// 元旦「初日の出」: 羊王の影の中だけが安全
+    case sheepDawn
 
     var index: Int32 { Int32(Pattern.allCases.firstIndex(of: self)!) }
 
@@ -346,6 +368,7 @@ public enum Pattern: String, Codable, CaseIterable, Sendable {
         case .hire: return hire
         case .dragon: return dragon + dragonFree
         case .santa: return santa
+        case .sheep: return sheep
         }
     }
     /// 九尾の巫女だけが使える技(並びは、出す順)
@@ -535,7 +558,7 @@ public struct Wave: Codable, Equatable, Sendable {
     /// 覚醒する段階(2〜段階の数)。それ以外は覚醒しない
     /// 竜王の段階ごとの姿。竜王でなければ nil。段階の数にそろえ(足りなければ最後の姿で埋める)、0〜3 に収める。全部 0(通常)なら nil
     static func sanitizedForms(_ v: [Int]?, phases: Int, look: Int?) -> [Int]? {
-        guard look == BossCharacter.dragon.rawValue, let v, !v.isEmpty else { return nil }
+        guard BossCharacter.isGiant(look: look), let v, !v.isEmpty else { return nil }
         // 段階を増やして足りない分は、直前の段階の姿を引き継ぐ(エディタの表示と同じ)
         let f = (0..<phases).map { i in min(max(i < v.count ? v[i] : v[v.count - 1], 0), 3) }
         return f.allSatisfy { $0 == 0 } ? nil : f
@@ -654,11 +677,11 @@ public struct Wave: Codable, Equatable, Sendable {
         if isBoss, let q = Wave.sanitizedPhaseHomes(hx, hy, phases: nPh, baseX: out.bossX, baseY: out.bossY) { out.hx = q.x; out.hy = q.y }
         out.bmo = isBoss ? EnemyMotion.sanitized(bmo) : nil
         out.mmo = out.mooks == nil ? nil : EnemyMotion.sanitized(mmo)
-        out.noCutIn = (isBoss && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
+        out.noCutIn = (isBoss && BossCharacter.isGiant(look: look) && noCutIn == true) ? true : nil
         out.kb = isBoss && kb == true ? true : nil
         out.talk = isBoss ? TalkLine.sanitized(talk) : nil
         out.dtalk = isBoss ? TalkLine.sanitized(dtalk) : nil
-        if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
+        if out.forms != nil || BossCharacter.isGiant(look: look) { out.awaken = nil }
         return out
     }
 }
@@ -871,7 +894,7 @@ public struct Emitter: Codable, Equatable, Sendable {
         self.aim = aim
         self.yr = yr
         // 竜王の大技は、弾の設定を使わない。位置を使わないパターンは、ずらさない(どちらも、入れても効かないので入れない)
-        let free = t.dragonMove == nil
+        let free = !t.isGiantMove
         self.sz = free ? Emitter.sanitizedSize(sz) : nil
         self.om = free && om == 1 ? 1 : nil
         self.jr = free && !Emitter.positionless.contains(t) ? Emitter.sanitizedJitter(jr) : nil
@@ -924,9 +947,9 @@ public struct Emitter: Codable, Equatable, Sendable {
         return r == 100 ? nil : r
     }
     /// 弾に載せられるパターンか(画面の端から出るもの・竜王の大技は、載せても場所が変わらないので除く)
-    public static func canRide(_ t: Pattern) -> Bool { t.dragonMove == nil && !positionless.contains(t) }
+    public static func canRide(_ t: Pattern) -> Bool { !t.isGiantMove && !positionless.contains(t) }
     /// ほかの発射台を載せられるパターンか(光線・爆風のように、飛んでいかないものは除く)
-    public static func canCarry(_ t: Pattern) -> Bool { t.dragonMove == nil && !beamPatterns.contains(t) && t.bossCharacter != .dragon && ![.meteor, .carpetBomb, .mine].contains(t) }
+    public static func canCarry(_ t: Pattern) -> Bool { !t.isGiantMove && !beamPatterns.contains(t) && t.bossCharacter != .dragon && ![.meteor, .carpetBomb, .mine].contains(t) }
     /// 場面の発射台を並べて、弾に載る設定を整える: 範囲の外・自分自身・載せられない発射台・載っている発射台に載るもの・段階や場所を持つ設定は外す
     static func fixedRiders(_ list: [Emitter]) -> [Emitter] {
         list.enumerated().map { i, m in
@@ -1113,7 +1136,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// 光線を撃つパターン(予告・照射の秒数を決められるもの)。一度だけ、実際に撃たせて調べる
     public static let beamPatterns: Set<Pattern> = {
         var found: Set<Pattern> = []
-        for t in Pattern.allCases where t.dragonMove == nil && t != .custom {
+        for t in Pattern.allCases where !t.isGiantMove && t != .custom {
             let m = Emitter(t: t, c: 8)
             search: for awakened in [false, true] {
                 for shot in 0..<8 {
@@ -1128,7 +1151,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// 回復の弾にできるパターン(光線・爆風・地雷・閉じる輪・竜王の技など、ふつうの弾でないものを出すパターンは除く)。一度だけ、実際に撃たせて調べる
     public static let healPatterns: Set<Pattern> = {
         var found: Set<Pattern> = []
-        for t in Pattern.allCases where t.dragonMove == nil && t.bossCharacter == nil {
+        for t in Pattern.allCases where !t.isGiantMove && t.bossCharacter == nil {
             if t == .custom { found.insert(t); continue }
             let m = Emitter(t: t, c: 8)
             var ok = true
@@ -1147,7 +1170,7 @@ public struct Emitter: Codable, Equatable, Sendable {
     /// はね返る弾を出すパターン(下の端でもはね返る設定を出すもの)。一度だけ、実際に撃たせて調べる
     public static let bouncePatterns: Set<Pattern> = {
         var found: Set<Pattern> = []
-        for t in Pattern.allCases where t.dragonMove == nil && t != .custom {
+        for t in Pattern.allCases where !t.isGiantMove && t != .custom {
             let m = Emitter(t: t, c: 8)
             search: for awakened in [false, true] {
                 for shot in 0..<8 {
@@ -1925,11 +1948,11 @@ public struct Stage: Codable, Equatable, Sendable {
         if isBossMode, let q = Wave.sanitizedPhaseHomes(hx, hy, phases: nPh, baseX: out.bossX, baseY: out.bossY) { out.hx = q.x; out.hy = q.y }
         out.bmo = isBossMode ? EnemyMotion.sanitized(bmo) : nil
         out.mmo = out.mooks == nil ? nil : EnemyMotion.sanitized(mmo)
-        out.noCutIn = (isBossMode && look == BossCharacter.dragon.rawValue && noCutIn == true) ? true : nil
+        out.noCutIn = (isBossMode && BossCharacter.isGiant(look: look) && noCutIn == true) ? true : nil
         out.kb = isBossMode && kb == true ? true : nil
         out.talk = isBossMode ? TalkLine.sanitized(talk) : nil
         out.dtalk = mode == .boss ? TalkLine.sanitized(dtalk) : nil
-        if out.forms != nil || look == BossCharacter.dragon.rawValue { out.awaken = nil }
+        if out.forms != nil || BossCharacter.isGiant(look: look) { out.awaken = nil }
         return out
     }
 }

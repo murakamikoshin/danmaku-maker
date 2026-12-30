@@ -415,6 +415,7 @@ extension Bullet {
             y = u1 + sin(ang) * maxSpeed * e * 0.8
             return .alive
         }
+        if script >= Bullet.sheepLambScript, let m = advanceSheepScript(dt: dt, playerX: playerX, playerY: playerY) { return m }
         if script >= Bullet.markScript, let m = advancePack4Script(dt: dt, playerX: playerX, playerY: playerY) { return m }
         if script >= Bullet.dashScript, let m = advancePack3Script(dt: dt) { return m }
         if script >= Bullet.dragonPlainScript, let m = advanceDragonScript(dt: dt) { return m }
@@ -731,7 +732,8 @@ public enum Emit {
                                       follow: PathFollow(ref: ref, ox: cx, oy: cy, cosR: cos(a), sinR: sin(a), scale: m.v / 2)))
                 }
             }
-        case .dragonBreath, .dragonRaid, .dragonGale, .dragonInhale, .dragonGlide, .dragonRoar, .dragonQuake, .dragonTail, .dragonRampage, .dragonEnd:
+        case .dragonBreath, .dragonRaid, .dragonGale, .dragonInhale, .dragonGlide, .dragonRoar, .dragonQuake, .dragonTail, .dragonRampage, .dragonEnd,
+             .sheepCount, .sheepDoze, .sheepFlip, .sheepClouds, .sheepOmen, .sheepKuji, .sheepMochi, .sheepKoma, .sheepRoll, .sheepDawn:
             // 竜王の技は、弾を出すだけではない(本体の動き・範囲攻撃)。Simulation が DragonState で動かす(Dragon.swift)
             break
         case .dragonWings, .dragonGeyser, .dragonClaw, .dragonTwister, .dragonJaws:
@@ -1402,6 +1404,7 @@ public struct Simulation {
         t += dt
         if hitFlash > 0 { hitFlash = max(0, hitFlash - dt) }
         // 竜王のバインド中は、動けない(入力を使わない)
+        let playerBefore = player
         if dragon.bind == 0 {
             player.x = Simulation.clamp(player.x + Double(move.dx) * Move.unit, 6, W - 6)
             player.y = Simulation.clamp(player.y + Double(move.dy) * Move.unit, 6, H - 6)
@@ -1441,7 +1444,7 @@ public struct Simulation {
                 holdUntil = max(0, waveT) + (ph > 1 ? Simulation.phaseBannerSeconds : 0) + Double(spec.hold(inPhase: ph))
                 if ph > 1 {
                     // 段階が変わっても弾を消さない(1.6.0)。竜王の弾は、技が終わるので消す
-                    if !spec.keepBullets || spec.character == .dragon { bullets.removeAll(keepingCapacity: true) }
+                    if !spec.keepBullets || (spec.character?.isGiant ?? false) { bullets.removeAll(keepingCapacity: true) }
                     banner = Simulation.phaseBannerSeconds; dragon.abort()
                 }
             }
@@ -1543,7 +1546,8 @@ public struct Simulation {
             if isBoss && banner > 0 { phaseReadyT = waveT }
             var dragonPick = -1
             if isBoss && banner <= 0 && dragonReady {
-                for (idx, m) in spec.emitters.enumerated() where m.t.dragonMove != nil && !mookDestroyed(idx) && m.fires(inPhase: phase) && !waitsForStart(m) && waveT >= next[idx] {
+                let sheepBoss = spec.character == .sheep
+                for (idx, m) in spec.emitters.enumerated() where (sheepBoss ? m.t.sheepMove != nil : m.t.dragonMove != nil) && !mookDestroyed(idx) && m.fires(inPhase: phase) && !waitsForStart(m) && waveT >= next[idx] {
                     if dragonPick < 0 || next[idx] < next[dragonPick] { dragonPick = idx }
                 }
             }
@@ -1552,10 +1556,10 @@ public struct Simulation {
                 if m.cr != nil { continue }   // 弾に載った発射台(1.7.0)は、下の fireRiders で撃つ
                 if isBoss {
                     if !m.fires(inPhase: phase) || banner > 0 || waitsForStart(m) { next[idx] = waveT; continue }
-                    if let dm = m.t.dragonMove {
-                        // 竜王の技: 本体が動くので 1 つずつ。ほかの技の途中なら、終わるまで待つ(間隔は「最短の間隔」)
+                    if m.t.isGiantMove {
+                        // 竜王・羊王の技: 本体が動くので 1 つずつ。ほかの技の途中なら、終わるまで待つ(間隔は「最短の間隔」)
                         if idx == dragonPick {
-                            dragonStart(dm)
+                            if let dm = m.t.dragonMove { dragonStart(dm) } else if let sm = m.t.sheepMove { sheepStart(sm) }
                             shotCount[idx] += 1
                             next[idx] = waveT + max(0.05, m.i)
                             lastShotWaveT = waveT
@@ -1598,6 +1602,9 @@ public struct Simulation {
             for i in bullets.indices where bullets[i].script == Bullet.dragonBodyScript {
                 bullets[i].x = bp.x; bullets[i].y = bp.y + 10 * bossScale
             }
+        } else if spec.character == .sheep && isBoss && waveT >= 0 {
+            // 羊王も 60Hz(偶数ステップ)で進める。夢の時間・餅・独楽・本体の当たり判定は、毎ステップ合わせる(Sheep.swift)
+            sheepStep(movedX: player.x - playerBefore.x, movedY: player.y - playerBefore.y)
         }
 
         var w = 0
@@ -1620,11 +1627,12 @@ public struct Simulation {
                 bullets[w] = b; w += 1
                 continue
             }
-            if b.dragonPersistent {
-                // 竜王の本体・竜巻・大火球: 当たっても消えない(当たったあと少しの間は、竜王の攻撃が当たらない)
+            if b.dragonPersistent || b.sheepPersistent {
+                // 竜王の本体・竜巻・大火球、羊王の子羊・悪夢・餅・独楽: 当たっても消えない(当たったあと少しの間は、竜王・羊王の攻撃が当たらない)
                 if !b.isHiddenBody && (b.x < -60 || b.x > W + 60 || b.y < -80 || b.y > H + 60) { continue }
                 let dx = b.x - player.x, dy = b.y - player.y
-                if dx * dx + dy * dy < b.hitDistanceSquared {
+                // 柵を跳び越えている子羊は、当たらない
+                if dx * dx + dy * dy < b.hitDistanceSquared && !b.lambInAir {
                     if dragonHit(bind: b.script == Bullet.dragonTornadoScript ? Int(b.homeLeft) : 0, kill: false) { return }
                 }
                 bullets[w] = b; w += 1
@@ -1649,6 +1657,8 @@ public struct Simulation {
             }
             let cull = b.offscreenMargin
             if !b.isRing && (b.x < -cull || b.x > W + cull || b.y < -cull || b.y > H + cull) { continue }
+            // 昼の弾・夜の弾(羊王の「正夢・逆夢」): いまの時間と違う色は、当たらない(かすりにも数えない)
+            if b.script == Bullet.sheepPolScript && Int(b.u0) != dragon.sheep.phase { bullets[w] = b; w += 1; continue }
             let dx = b.x - player.x, dy = b.y - player.y
             let d2 = dx * dx + dy * dy
             if b.heal {
@@ -1683,6 +1693,10 @@ public struct Simulation {
             for z in dragon.zones where dragonZoneHits(z) {
                 if dragonHit(bind: z.bind, kill: z.kill) { return }
             }
+        }
+        // 羊王の、のびた餅
+        if !dragon.sheep.pairs.isEmpty && sheepStrandHits() {
+            if dragonHit(bind: 0, kill: false) { return }
         }
         if waveT >= spec.limit {
             if waveIndex + 1 < specs.count {

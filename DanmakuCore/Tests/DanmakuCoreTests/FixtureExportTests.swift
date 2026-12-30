@@ -804,10 +804,44 @@ final class FixtureExportTests: XCTestCase {
             Emitter(t: .homing, i: 2.5, c: 3, v: 1, r: 40), Emitter(t: .ring, i: 0.8, c: 5, v: 1.6, r: 17, ph: 12, gz: 150, cr: 1, fx: 45), Emitter(t: .aim, i: 0.9, c: 2, v: 2, r: 20, k: 3, ph: 3, bs: 2, cr: 1),
         ], lifeMode: .hp, lifeCount: 18, bossLook: 6, awaken: 2).sanitized()))
 
+        // 1.8.0: 羊王(子羊の壁・夢の時間・昼と夜の弾・富士・おみくじ・のびる餅・独楽・大玉・初日の出)。ここより前の並びは変えない
+        do {
+            func sheep(_ moves: [DanmakuCore.Pattern], i: Double, forms: [Int]?, phases: Int? = nil, mode: DanmakuCore.Mode = .boss,
+                       life: LifeMode = .hp, count: Int = 20, hp: Int = 300, move: Int? = nil, size: Int? = nil) -> Stage {
+                let ems = moves.enumerated().map { idx, t in Emitter(t: t, x: 0.5, y: 0.2, s: Double(idx) * 0.5, e: 60, i: i, c: 1, v: 1, r: 0, k: idx % 5) }
+                var st = Stage(name: "y", mode: mode, durationSec: 60, bossHp: mode == .boss ? hp : nil, bossMove: move, emitters: ems,
+                               lifeMode: life, lifeCount: count, bossSize: size, bossLook: BossCharacter.sheep.rawValue)
+                st.phases = phases
+                st.forms = forms
+                return st.sanitized()
+            }
+            let yAll = DanmakuCore.Pattern.sheep
+            // 技を 1 つだけ置いたステージを、10 技 × 4 つの姿で(どの技も必ず照合する)
+            for (mi, mv) in yAll.enumerated() {
+                for f in 0..<4 { stages.append(("sheep-one-\(mi)-f\(f)", sheep([mv], i: 0.5, forms: [f, f, f]))) }
+            }
+            stages.append(("sheep-all-normal", sheep(yAll, i: 0.5, forms: nil)))
+            stages.append(("sheep-all-forms-0123", sheep(yAll, i: 0.5, forms: [0, 1, 2, 3], phases: 4, hp: 150)))
+            stages.append(("sheep-damage-forms", sheep(yAll, i: 0.5, forms: [1, 2, 3], mode: .damage)))
+            stages.append(("sheep-lives-gold", sheep(yAll, i: 0.5, forms: [3, 3, 3], life: .lives, count: 3)))
+            stages.append(("sheep-moved-big", sheep(Array(yAll.suffix(5)), i: 1.0, forms: [0, 2, 3], move: 4, size: 60)))
+            stages.append(("sheep-home-small", moved(sheep([.sheepRoll, .sheepKoma, .sheepDawn, .sheepMochi], i: 0.3, forms: [2, 3, 3]), move: 2, size: 28, x: 0.7, y: 0.3)))
+            stages.append(("sheep-doze-flip-count", sheep([.sheepDoze, .sheepFlip, .sheepCount], i: 0.3, forms: [1, 2, 3], life: .lives, count: 5)))
+            var w1 = Wave(kind: .boss, durationSec: 40, bossHp: 150, bossMove: 0, emitters: yAll.prefix(5).map { Emitter(t: $0, x: 0.5, y: 0.2, s: 0, e: 40, i: 0.5, c: 1, v: 1, r: 0, k: 0) },
+                          bossLook: BossCharacter.sheep.rawValue)
+            w1.forms = [0, 1, 2]
+            let w2 = Wave(kind: .boss, durationSec: 40, bossHp: 150, bossMove: 1, emitters: yAll.suffix(5).map { Emitter(t: $0, x: 0.5, y: 0.2, s: 0, e: 40, i: 0.5, c: 1, v: 1, r: 0, k: 0) },
+                          bossLook: BossCharacter.sheep.rawValue)
+            stages.append(("sheep-sequence", Stage(name: "ys", mode: .sequence, durationSec: 0, emitters: [], lifeMode: .hp, lifeCount: 20, waves: [w1, w2]).sanitized()))
+        }
+
+        // 手元で一部だけ確かめるとき: EXPORT_SIM_ONLY に名前の頭を渡すと、その名前のステージだけ書き出す(種は全部のときと同じ。CI では使わない)
+        let only = ProcessInfo.processInfo.environment["EXPORT_SIM_ONLY"]
         var cases: [Case] = []
         var seed: UInt64 = 1
         let exportStart = Date()
         for (name, st) in stages {
+            if let only, !name.hasPrefix(only) { seed += UInt64(ShotType.allCases.count * (name.hasPrefix("bodyhit") ? 5 : 4)); continue }
             print("fixture stage \(name) at \(Int(Date().timeIntervalSince(exportStart)))s")   // 進み具合(遅いときに、どこで止まっているかわかるように)
             for shot in ShotType.allCases {
                 for style in (name.hasPrefix("bodyhit") ? Array(0..<5) : Array(0..<4)) {
@@ -831,8 +865,10 @@ final class FixtureExportTests: XCTestCase {
         // 偏りがないか(クリア・被弾・時間切れ)
         let counts = Dictionary(grouping: cases, by: { $0.expect.outcome }).mapValues(\.count)
         print("fixture outcomes:", counts, "total", cases.count)
-        XCTAssertGreaterThan(counts["cleared"] ?? 0, 10)
-        XCTAssertGreaterThan(counts["hit"] ?? 0, 10)
+        if only == nil {
+            XCTAssertGreaterThan(counts["cleared"] ?? 0, 10)
+            XCTAssertGreaterThan(counts["hit"] ?? 0, 10)
+        }
         let enc = JSONEncoder()
         enc.outputFormatting = [.sortedKeys]
         try enc.encode(cases).write(to: URL(fileURLWithPath: path))

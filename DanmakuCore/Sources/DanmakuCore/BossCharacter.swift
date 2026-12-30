@@ -3,8 +3,12 @@ import Foundation
 /// 期間限定の販売の名前。販売中かどうかは端末の時計では決めず、Remote Config の `<rawValue>_boss_on_sale` をサーバー側で切り替える
 public enum SaleSeason: String, CaseIterable, Sendable {
     case xmas
+    /// お正月(2027 年・未年。羊王)
+    case newyear
     /// Remote Config のキー
     public var configKey: String { rawValue + "_boss_on_sale" }
+    /// その期間の「全部入り」の商品(pack.<rawValue>)があるか。お正月は羊王だけなので、全部入りは無い
+    public var hasPack: Bool { self == .xmas }
 }
 
 /// 専用の絵と動き・当たり判定を持つボス(ドット絵のキャラクター)。
@@ -31,6 +35,8 @@ public enum BossCharacter: Int, CaseIterable, Sendable {
     case dragon = 13
     /// サンタ娘(クリスマスの期間限定で売るボス。1.5.0)。売り場に出すのは期間中だけ。持っている人・永久買い切りパックの人は、いつでも使える
     case santa = 14
+    /// 羊王(2027 年・未年のお正月の期間限定で売るボス。1.8.0)。竜王と同じ作り(技で本体が動く・範囲攻撃・段階ごとに姿を選ぶ。Sheep.swift)
+    case sheep = 15
 
     /// 図形のボスの数(0〜4)。bossLook がこれ以上ならキャラクター
     public static let firstCharacterLook = 5
@@ -53,6 +59,7 @@ public enum BossCharacter: Int, CaseIterable, Sendable {
         case .hire: return "hire"
         case .dragon: return "dragon"
         case .santa: return "santa"
+        case .sheep: return "sheep"
         }
     }
 
@@ -60,7 +67,7 @@ public enum BossCharacter: Int, CaseIterable, Sendable {
     public var ticketEligible: Bool {
         switch self {
         case .fallenAngel, .kitsune, .iceQueen, .reaper, .witch, .mech, .hire, .dragon: return true
-        case .puni, .santa: return false
+        case .puni, .santa, .sheep: return false
         }
     }
 
@@ -75,7 +82,11 @@ public enum BossCharacter: Int, CaseIterable, Sendable {
     public var purchasable: Bool { !inviteLimited }
 
     /// 期間限定で売るボスの、販売期間の名前(Remote Config の `<これ>_boss_on_sale` で切り替える)。nil は、いつでも売っているボス
-    public var season: SaleSeason? { self == .santa ? .xmas : nil }
+    public var season: SaleSeason? { self == .santa ? .xmas : self == .sheep ? .newyear : nil }
+
+    /// 竜王と同じ作りの、大きなボスか(技は 1 つずつ・本体が動く・範囲攻撃・段階ごとに 4 つの姿から選ぶ。覚醒の設定は使わない)
+    public var isGiant: Bool { self == .dragon || self == .sheep }
+    public static func isGiant(look: Int?) -> Bool { look.flatMap { BossCharacter(rawValue: $0) }?.isGiant ?? false }
 
     /// いま売り場(ショップ)に出すか。期間限定のボスは、その期間の販売がオンのときだけ。
     /// 所持の判定(Ownership.has)には使わない: 売り場から消えても、買った人・永久買い切りパックの人は使える
@@ -91,7 +102,7 @@ public enum BossCharacter: Int, CaseIterable, Sendable {
     public var hitRadius: Double {
         switch self {
         case .fallenAngel, .kitsune, .iceQueen, .reaper, .witch, .mech, .puni, .hire, .santa: return 40
-        case .dragon: return 56
+        case .dragon, .sheep: return 56
         }
     }
 
@@ -107,6 +118,10 @@ public enum BossCharacter: Int, CaseIterable, Sendable {
             // 竜王は大きいので、横の揺れを小さく(試射場と同じ)
             return Point(x: DanmakuConfig.width / 2 + sin(t * 60 * 0.012) * 12,
                          y: 128 + sin(t * 60 * 0.02) * 5)
+        case .sheep:
+            // 羊王も大きい。頭の日輪が画面の上で切れないよう、少しだけ上(試射場と同じ)
+            return Point(x: DanmakuConfig.width / 2 + sin(t * 60 * 0.012) * 12,
+                         y: 120 + sin(t * 60 * 0.02) * 5)
         }
     }
 

@@ -4,6 +4,7 @@
  * 竜王の部分は偶数ステップ(60Hz)だけ進める。速さは px/フレーム(弾は ×60 で px/秒)。
  */
 import type { BossBullet } from "./bossscripts.js";
+import { cloneSheep, newSheep, type SheepState } from "./sheepstate.js";
 
 const W = 360, H = 540;
 export const DRAGON_LOOK = 13;
@@ -30,7 +31,7 @@ export interface Zone {
   warn: number; dur: number; t: number; bind: number; kill: boolean; sweep: number;
   vr: number; th: number; gapA: number; gapW: number; a: number; track: number; len: number; safe: Safe[];
 }
-const zoneOf = (shape: Shape, o: Partial<Zone>): Zone => ({
+export const zoneOf = (shape: Shape, o: Partial<Zone>): Zone => ({
   id: 0, shape, x: 0, y: 0, r: 0, w: 0, h: 0, warn: 0, dur: 0, t: 0, bind: 0, kill: false, sweep: 0,
   vr: 0, th: 0, gapA: 0, gapW: 0, a: 0, track: 0, len: 900, safe: [], ...o,
 });
@@ -44,15 +45,17 @@ export interface DragonState {
   pc: number; resumeAt: number; nextZoneID: number;
   c0: number; c1: number; c2: number; c3: number; d0: number; d1: number;
   cracks: { x: number; y: number }[][]; glide: Glide | null;
+  /** 羊王だけの状態(sheep.ts) */
+  sheep: SheepState;
 }
 export const newDragon = (): DragonState => ({
   stage: Stage.Idle, move: -1, lv: 0, frame: 0, stageStart: 0, boffX: 0, boffY: 0, pose: 0, windX: 0, windY: 0, pull: 0, pullForce: 0,
   absorbing: false, eaten: 0, bind: 0, inv: 0, zones: [], pc: 0, resumeAt: 0, nextZoneID: 1,
-  c0: 0, c1: 0, c2: 0, c3: 0, d0: 0, d1: 0, cracks: [], glide: null,
+  c0: 0, c1: 0, c2: 0, c3: 0, d0: 0, d1: 0, cracks: [], glide: null, sheep: newSheep(),
 });
 export const cloneDragon = (d: DragonState): DragonState => ({
   ...d, zones: d.zones.map((z) => ({ ...z, safe: z.safe.map((c) => ({ ...c })) })), cracks: d.cracks.map((p) => p.map((q) => ({ ...q }))),
-  glide: d.glide ? { ...d.glide } : null,
+  glide: d.glide ? { ...d.glide } : null, sheep: cloneSheep(d.sheep),
 });
 
 /** 場面・段階が変わったとき(アプリの DragonState.abort と同じ) */
@@ -60,6 +63,7 @@ export function abortDragon(d: DragonState) {
   d.stage = Stage.Idle; d.stageStart = d.frame; d.pc = 0; d.glide = null;
   d.boffX = 0; d.boffY = 0; d.pose = 0; d.windX = 0; d.windY = 0; d.pull = 0; d.pullForce = 0;
   d.absorbing = false; d.bind = 0; d.zones = []; d.cracks = [];
+  d.sheep = newSheep();
 }
 
 /** シミュレーションとのつなぎ */

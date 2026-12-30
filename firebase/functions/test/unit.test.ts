@@ -526,7 +526,7 @@ describe("撃ち方・ボスの大きさと見た目・雑魚・パターンの�
     expect(validatePublish(good({ bossSize: 2 }))).toEqual({ ok: false, error: "look" });
     expect(validatePublish(good({ bossLook: 2 }))).toEqual({ ok: false, error: "look" });
     expect(validatePublish(boss({ bossSize: 3 }))).toEqual({ ok: false, error: "look" });
-    expect(validatePublish(boss({ bossLook: 15 }))).toEqual({ ok: false, error: "look" });   // 14 はサンタ娘(1.5.0)
+    expect(validatePublish(boss({ bossLook: 16 }))).toEqual({ ok: false, error: "look" });   // 14 はサンタ娘(1.5.0)、15 は羊王(1.8.0)
     expect(validatePublish(good({ mookLook: 2 }))).toEqual({ ok: false, error: "look" });   // 雑魚を出さないのに、見た目だけは付けられない
     // 買うセットの雑魚の見た目(5〜8。1.5.0)は通す。9 以上は通さない。needs は付けない(古い版は標準の見た目で遊べる)
     const x = validatePublish(boss({ mooks: 1, mookLook: 8 }));

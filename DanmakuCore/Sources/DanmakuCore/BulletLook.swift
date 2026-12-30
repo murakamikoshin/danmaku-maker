@@ -16,11 +16,14 @@ public enum BulletLook {
         case needle
         // ノエルの弾(1.5.0): プレゼント箱・キャンディ・鈴・星の飾り
         case gift, candy, bell, star
+        // 羊王の弾(1.8.0。当たる大きさは、弾ごとに Bullet.radius で決める): 子羊・毛玉・悪夢・日・月・雲の粒・鷹・茄子・おみくじ・小判・餅・独楽・独楽の火花・金の毛
+        case lamb, wool, nmare, day, night, fluff, taka, nasu, kuji, koban, mochi, koma, kospark, fleece
     }
     /// 各種類の、弾そのものの半径(px)
     static let bodyRadius: [Double] = [3, 3, 2.5, 4, 6, 3, 3, 2, 3, 3, 2.5, 3, 3, 2.5, 3.5, 4, 2.5, 2.5, 3, 4, 2.5, 2.5,
                                         3, 4, 4, 5, 4, 2.5, 5, 2, 2, 2.5,
-                                        4, 2.5, 3, 2.5]
+                                        4, 2.5, 3, 2.5,
+                                        8, 6, 6, 4, 4, 3, 6, 7, 3, 4, 9, 13, 2.5, 4]
     /// 自機の当たり判定の半径(px)
     static let playerRadius = 2.5
 
@@ -39,7 +42,7 @@ public enum BulletLook {
     /// 進む向きへ回して描く弾か(ほかは回さない)
     public static func isOriented(_ k: Kind) -> Bool {
         switch k {
-        case .fox, .ofuda, .missile, .shell, .icicle, .shard, .soul, .chain, .tooth, .kingyo, .flame, .slash, .spine, .pshot, .gust, .needle: return true
+        case .fox, .ofuda, .missile, .shell, .icicle, .shard, .soul, .chain, .tooth, .kingyo, .flame, .slash, .spine, .pshot, .gust, .needle, .taka, .kuji: return true
         default: return false
         }
     }

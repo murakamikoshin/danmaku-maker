@@ -35,7 +35,9 @@ public enum DragonMove: Int, CaseIterable, Sendable {
 public struct DragonZone: Equatable, Sendable {
     public enum Shape: Int, Sendable { case rect, circle, safe, ring, beam }
     /// 絵の種類(当たり判定には関係しない)
-    public enum Style: Int, Sendable { case plain, claw, boom, pillar, shadow, tail, ring, beam, megido }
+    public enum Style: Int, Sendable { case plain, claw, boom, pillar, shadow, tail, ring, beam, megido
+        /// 羊王: 富士(8 段の四角のうちの 1 段)・初日の出(影の中だけ安全)
+        case fuji, dawn }
     public struct Safe: Equatable, Sendable {
         public var x: Double, y: Double, r: Double, vx: Double
     }
@@ -65,9 +67,13 @@ public struct DragonZone: Equatable, Sendable {
 
 /// 予告の印(絵だけ。当たり判定には関係しない)
 public struct DragonMark: Equatable, Sendable {
-    public enum Kind: Int, Sendable { case target, crack, wind }
+    public enum Kind: Int, Sendable { case target, crack, wind
+        /// 羊王: 柵(x・跳べる幅 r・何匹目 n・走ってくる向き dir。wait フレームたつまでは薄く出す)、線((x, y) から (x2, y2))、大玉の進む先(太さ r)、富士((x, y) が山頂・r がふもとの幅)
+        case fence, line, path, fuji }
     public var kind: Kind
     public var x = 0.0, y = 0.0, r = 0.0
+    public var x2 = 0.0, y2 = 0.0
+    public var n = 0, wait = 0
     public var dir = 0
     public var pts: [Point] = []
     public var t = 0, life = 0
@@ -86,6 +92,10 @@ public struct DragonState: Equatable, Sendable {
     public private(set) var stage = Stage.idle
     /// いま(または最後に)使った技と、その姿(0 通常・1 蒼炎・2 紫電・3 白金)
     public internal(set) var move: DragonMove?
+    /// 羊王の、いま(または最後に)使った技(羊王は move を使わない)
+    public internal(set) var sheepMove: SheepMove?
+    /// 羊王だけの状態(昼夜・夢・雲・餅・独楽・おみくじ・初日の出。Sheep.swift)
+    public internal(set) var sheep = SheepState()
     public internal(set) var lv = 0
     /// 竜王の時計(60Hz のフレーム)
     public internal(set) var frame = 0
@@ -116,7 +126,7 @@ public struct DragonState: Equatable, Sendable {
     var nextZoneID = 1
     /// ループの数え(rep・v・i・k など)と、技の中で覚えておく値
     var c0 = 0, c1 = 0, c2 = 0, c3 = 0
-    var d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0, d4 = 0.0
+    var d0 = 0.0, d1 = 0.0, d2 = 0.0, d3 = 0.0, d4 = 0.0, d5 = 0.0, d6 = 0.0
     var cracks: [[Point]] = []
     /// 本体をなめらかに動かす(glideTo)。n フレームかけて (x0,y0) から (x1,y1) へ
     var glide: Glide?
@@ -135,6 +145,7 @@ public struct DragonState: Equatable, Sendable {
         stage = .idle; stageStart = frame; pc = 0; glide = nil
         boff = Point(x: 0, y: 0); pose = 0; wind = Point(x: 0, y: 0); pull = 0; pullForce = 0
         absorbing = false; bind = 0; zones = []; marks = []; cracks = []
+        sheep.reset()
     }
 }
 
@@ -303,7 +314,7 @@ extension Simulation {
     }
 
     /// 竜王の技を始めてよいか
-    var dragonReady: Bool { spec.character == .dragon && !dragon.busy }
+    var dragonReady: Bool { (spec.character?.isGiant ?? false) && !dragon.busy }
 
     /// いまの段階の姿(0〜3)。作者が段階ごとに選ぶ。選んでいなければ、覚醒していれば蒼炎
     public var dragonForm: Int {
@@ -322,6 +333,7 @@ extension Simulation {
     mutating func dragonFrame() {
         dragon.frame += 1
         let f = dragon.frame
+        dragon.sheep.dreamFrames = dragon.sheep.dreamAcc; dragon.sheep.dreamAcc = 0
         if dragon.inv > 0 { dragon.inv -= 1 }
         if dragon.bind > 0 { dragon.bind -= 1 }
         // 構え・技・硬直・休み
@@ -341,7 +353,12 @@ extension Simulation {
                 dragon.resumeAt = f + 1
                 break
             }
-            if f >= dragon.resumeAt, let m = dragon.move {
+            if f >= dragon.resumeAt, spec.character == .sheep {
+                if let m = dragon.sheepMove, !runSheepMove(m) {
+                    dragon.boff = Point(x: 0, y: 0); dragon.sheep.endMove()
+                    dragon.setStage(.recover)
+                }
+            } else if f >= dragon.resumeAt, let m = dragon.move {
                 if !runDragonMove(m) {
                     dragon.boff = Point(x: 0, y: 0); dragon.wind = Point(x: 0, y: 0); dragon.pull = 0; dragon.pullForce = 0
                     dragon.pose = 0; dragon.absorbing = false
@@ -353,6 +370,7 @@ extension Simulation {
         case .rest:
             if dragon.stageFrames >= DragonState.restFrames { dragon.setStage(.idle) }
         }
+        if spec.character == .sheep { sheepEntities() }
         // 火の粉は口へ吸い込まれる
         if bullets.contains(where: { $0.script == Bullet.dragonEmberScript }) {
             let m = dragonMouth
@@ -515,6 +533,7 @@ extension Simulation {
 
     private var W: Double { DanmakuConfig.width }
     private var H: Double { DanmakuConfig.height }
+    static func clampD(_ v: Double, _ a: Double, _ b: Double) -> Double { max(a, min(b, v)) }
     private static func clamp(_ v: Double, _ a: Double, _ b: Double) -> Double { max(a, min(b, v)) }
     private var lv: Int { dragon.lv }
 
