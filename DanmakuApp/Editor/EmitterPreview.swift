@@ -162,8 +162,8 @@ struct EmitterPreview: View {
     @EnvironmentObject private var cosmetics: CosmeticsStore
 
     var body: some View {
-        if isBoss, BossCharacter.of(look: look.bossLook) == .dragon, emitter.t.bossCharacter == .dragon {
-            // 竜王の技は、ゲーム画面そのもので見せる(絵・炎・範囲攻撃・弾・背景・速さがゲームと同じ)
+        if isBoss, let giant = BossCharacter.of(look: look.bossLook), giant.isGiant, emitter.t.bossCharacter == giant {
+            // 竜王・羊王の技は、ゲーム画面そのもので見せる(絵・炎・範囲攻撃・弾・背景・速さがゲームと同じ)
             DragonMovePreview(emitter: emitter, look: look)
         } else {
             patternPreview
@@ -336,7 +336,7 @@ private struct DragonMovePreview: View {
         e.s = 0; e.e = 60; e.ph = 0
         let look = sp.look
         var st = Stage(name: "", mode: .boss, durationSec: 60, bossHp: 9999, bossMove: look.bossMove, emitters: [e], lifeMode: .lives, lifeCount: 9,
-                       bossSize: look.bossSize, bossLook: BossCharacter.dragon.rawValue)
+                       bossSize: look.bossSize, bossLook: BossCharacter.isGiant(look: look.bossLook) ? look.bossLook : BossCharacter.dragon.rawValue)
         st.bossX = look.bossX; st.bossY = look.bossY
         st.forms = [sp.form, sp.form, sp.form]
         var lo = Loadout()

@@ -40,6 +40,21 @@ enum BulletArtData {
         [".oRo.", "oWRWo", "RWWWR", "oWRWo", ".oRo."],
         ["..Y..", ".YLY.", ".YYY.", "YYYYY", "oYYYo", "..k.."],
         ["..Y..", ".YWY.", "YWWWY", ".YWY.", "..Y.."],
+        // 羊王の弾(1.8.0): 子羊・毛玉・悪夢・日・月・雲の粒・鷹・茄子・おみくじ・小判・餅・独楽・独楽の火花・金の毛(art/bosses/patterns/engine.js の MAPS と同じ)
+        ["..ooooo..", ".oWWWWWkk", "oWWWWWkYk", "oWWWWWWk.", ".oSSSSSo.", "..k...k.."],
+        [".ooooo.", "oWWWWWo", "oWWWWWo", "oWWWWSo", "oWWSSSo", ".ooooo."],
+        [".kkkkk.", "kPPPPPk", "kPRPRPk", "kPPPPPk", "kPkPkPk", ".k.k.k."],
+        ["..Y..", ".YWY.", "YWWWY", ".YWY.", "..Y.."],
+        [".NNN.", "NNn..", "Nn...", "NNn..", ".NNN."],
+        [".oo.", "oWWo", "oWWo", ".oo."],
+        ["...k...", "..kBk..", ".kBWBk.", "kBBWBBk", "kB.W.Bk", "k..Y..k"],
+        ["...GG..", "..GG...", ".PPPP..", "PPpPPP.", "PPPPPPP", ".PPPPP.", "..PPP.."],
+        ["ooo", "oWo", "oRo", "oWo", "oRo", "oWo", "ooo"],
+        [".YYY.", "YLYYY", "YYkYY", "YYYLY", ".YYY."],
+        ["..ooo..", ".oWWWo.", "oWWWWWo", "oWWWWSo", ".oSSSo.", "..ooo.."],
+        ["..ooooo..", ".oRRRRRo.", "oRRWWWRRo", "oRWBBBWRo", "oRWBYBWRo", "oRWBBBWRo", "oRRWWWRRo", ".oRRRRRo.", "..ooooo.."],
+        ["..W..", ".WYW.", "WYYYW", ".WYW.", "..W.."],
+        [".ooo.", "oYYLo", "oYYYo", "oyYYo", ".ooo."],
     ]
     /// [種類][0=通常 1=覚醒(竜王の弾は 0〜3 = 姿)] → 文字 → 色(#rrggbb)
     static let palettes: [[[Character: String]]] = [
@@ -80,5 +95,20 @@ enum BulletArtData {
         [["o": "#a01e30", "R": "#ee3c48", "W": "#fff6f0"], ["o": "#16121e", "R": "#3a3048", "W": "#f6f0f4"]],
         [["o": "#b47a1e", "Y": "#ffc83c", "L": "#fff2b4", "k": "#7a4a14"], ["o": "#7a1424", "Y": "#e63a50", "L": "#ffa0a8", "k": "#3a0a14"]],
         [["Y": "#ffc83c", "W": "#fffbe0"], ["Y": "#e63a50", "W": "#ffe4e4"]],
+        // 羊王の弾(姿ごとに4色: 通常の白雲・宵闇・悪夢・金羊毛)
+        [["W": "#fffaf4", "S": "#f0d6dc", "o": "#cda4be", "k": "#3a3870", "Y": "#ffe282"], ["W": "#d6deff", "S": "#9ea8ee", "o": "#686ac4", "k": "#221e4e", "Y": "#f0f8ff"], ["W": "#c896ff", "S": "#8246c8", "o": "#ff5adc", "k": "#f6e8f0", "Y": "#ff82b4"], ["W": "#fff6c4", "S": "#ffd064", "o": "#dc8e2a", "k": "#961c34", "Y": "#ffffff"]],
+        [["W": "#fffaf4", "S": "#f0d6dc", "o": "#cda4be"], ["W": "#d6deff", "S": "#9ea8ee", "o": "#686ac4"], ["W": "#c896ff", "S": "#8246c8", "o": "#ff5adc"], ["W": "#fff6c4", "S": "#ffd064", "o": "#dc8e2a"]],
+        [["k": "#140a28", "P": "#5a3c96", "R": "#ff5078"], ["k": "#080820", "P": "#28328c", "R": "#78f0ff"], ["k": "#28061e", "P": "#8c1450", "R": "#ff3246"], ["k": "#3c0a14", "P": "#b43c28", "R": "#ffe678"]],
+        [["Y": "#ffb428", "W": "#fff4c8"], ["Y": "#78dcff", "W": "#f0fcff"], ["Y": "#ff78dc", "W": "#ffe6fa"], ["Y": "#ffc83c", "W": "#ffffff"]],
+        [["N": "#6e78dc", "n": "#b4bcff"], ["N": "#3c50c8", "n": "#96aaff"], ["N": "#aa3cc8", "n": "#f0a0ff"], ["N": "#dc6e50", "n": "#ffc8a0"]],
+        [["W": "#fffaf4", "S": "#f0d6dc", "o": "#cda4be"], ["W": "#d6deff", "S": "#9ea8ee", "o": "#686ac4"], ["W": "#c896ff", "S": "#8246c8", "o": "#ff5adc"], ["W": "#fff6c4", "S": "#ffd064", "o": "#dc8e2a"]],
+        [["k": "#3c2814", "B": "#a06e3c", "W": "#fff0d2", "Y": "#ffe282"], ["k": "#141e46", "B": "#506eb4", "W": "#e6f0ff", "Y": "#f0f8ff"], ["k": "#280a28", "B": "#963c8c", "W": "#ffdcf5", "Y": "#ff82b4"], ["k": "#5a280a", "B": "#f0aa3c", "W": "#ffffff", "Y": "#ffffff"]],
+        [["G": "#56b260", "P": "#7846b4", "p": "#c8a0f0"], ["G": "#6ec8c8", "P": "#3c50b4", "p": "#aabeff"], ["G": "#c8ff60", "P": "#b41e64", "p": "#ff96c8"], ["G": "#6ec86e", "P": "#c83c50", "p": "#ffb4a0"]],
+        [["o": "#c8a078", "W": "#fffaf0", "R": "#e83840"], ["o": "#8c96dc", "W": "#fffaf0", "R": "#5078ff"], ["o": "#c85ac8", "W": "#fffaf0", "R": "#ff3cc8"], ["o": "#e6aa3c", "W": "#fffaf0", "R": "#e83c3c"]],
+        [["Y": "#ecac3a", "L": "#ffe282", "k": "#aa6822"], ["Y": "#a4bef0", "L": "#f0f8ff", "k": "#5c6cb8"], ["Y": "#d22c74", "L": "#ff82b4", "k": "#700e48"], ["Y": "#ffe8ce", "L": "#ffffff", "k": "#e8a896"]],
+        [["W": "#fffaf4", "S": "#f0d6dc", "o": "#cda4be"], ["W": "#d6deff", "S": "#9ea8ee", "o": "#686ac4"], ["W": "#c896ff", "S": "#8246c8", "o": "#ff5adc"], ["W": "#fff6c4", "S": "#ffd064", "o": "#dc8e2a"]],
+        [["o": "#5a1420", "R": "#e83840", "W": "#fffaf4", "B": "#286ec8", "Y": "#ffe282"], ["o": "#14143c", "R": "#5078ff", "W": "#fffaf4", "B": "#3c2896", "Y": "#f0f8ff"], ["o": "#28061e", "R": "#ff3cc8", "W": "#fffaf4", "B": "#641e96", "Y": "#ff82b4"], ["o": "#780a1e", "R": "#e83c3c", "W": "#fffaf4", "B": "#c8961e", "Y": "#ffffff"]],
+        [["W": "#fff6c8", "Y": "#ffb420"], ["W": "#f0fcff", "Y": "#5ad2ff"], ["W": "#ffe6fa", "Y": "#ff5adc"], ["W": "#ffffff", "Y": "#ffc83c"]],
+        [["o": "#aa6822", "Y": "#ecac3a", "L": "#ffe282", "y": "#aa6822"], ["o": "#5c6cb8", "Y": "#a4bef0", "L": "#f0f8ff", "y": "#5c6cb8"], ["o": "#700e48", "Y": "#d22c74", "L": "#ff82b4", "y": "#700e48"], ["o": "#e8a896", "Y": "#ffe8ce", "L": "#ffffff", "y": "#e8a896"]],
     ]
 }

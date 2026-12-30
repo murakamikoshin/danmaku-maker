@@ -40,7 +40,7 @@ enum BossSprites {
 
     /// 通常の姿と、覚醒した姿の絵。覚醒の絵がないボスは awakened が nil
     static func art(_ c: BossCharacter, awakened: Bool) -> Art? {
-        if c == .dragon { return dragonArt(form: awakened ? 1 : 0) }
+        if let who = c.giantArt { return dragonArt(form: awakened ? 1 : 0, who: who) }
         let name = awakened ? c.awakenedSheet : c.sheet
         guard let name else { return nil }
         if let a = cache[name] { return a }
@@ -87,11 +87,11 @@ enum BossSprites {
     }
     private static var shopCache: [String: ShopArt] = [:]
     static func shopArt(_ c: BossCharacter, awakened: Bool) -> ShopArt? {
-        if c == .dragon {
-            // 竜王: 待機(72 コマ)を色の番号の絵から塗る。覚醒の見本は蒼炎
-            let key = "dragon\(awakened ? 1 : 0)"
+        if let who = c.giantArt {
+            // 竜王・羊王: 待機(竜王 72 コマ・羊王 48 コマ)を色の番号の絵から塗る。覚醒の見本は、2つ目の姿(蒼炎・宵闇)
+            let key = "\(who.rawValue)\(awakened ? 1 : 0)"
             if let a = shopCache[key] { return a }
-            let fr = DragonArt.frames("idle", form: awakened ? 1 : 0)
+            let fr = DragonArt.frames("idle", form: awakened ? 1 : 0, who: who)
             guard let f0 = fr.first else { return nil }
             let a = ShopArt(frames: fr, size: CGSize(width: f0.width, height: f0.height), frameDuration: DragonArt.frameSeconds)
             shopCache[key] = a
@@ -112,10 +112,10 @@ enum BossSprites {
     }
 
     /// 竜王の待機の絵(エディタの見本・プレビュー用)。ゲームの中は DragonArt から、技ごとの動きを使う
-    private static func dragonArt(form: Int) -> Art? {
-        let key = "dragon_art_\(form)"
+    private static func dragonArt(form: Int, who: DragonArt.Who = .dragon) -> Art? {
+        let key = "\(who.rawValue)_art_\(form)"
         if let a = cache[key] { return a }
-        let fr = DragonArt.frames("idle", form: form)
+        let fr = DragonArt.frames("idle", form: form, who: who)
         guard let f0 = fr.first else { return nil }
         let tex = fr.map { cg -> SKTexture in let t = SKTexture(cgImage: cg); t.filteringMode = .nearest; return t }
         var art = Art(frames: tex, flashFrames: tex, still: UIImage(cgImage: f0, scale: 1, orientation: .up), size: DragonArt.drawSize)
@@ -150,6 +150,9 @@ enum BossSprites {
 }
 
 extension BossCharacter {
+    /// 竜王と同じ形の絵(色の番号の絵を、姿ごとに塗る)を使うボスの、絵の名前。ほかのボスは nil
+    var giantArt: DragonArt.Who? { self == .dragon ? .dragon : self == .sheep ? .sheep : nil }
+
     /// 待機の絵のコマ数。ふつうは 8。ノエルは、なめらかに動かすために 16(art/bosses/santa/anim.json)
     var idleFrameCount: Int { self == .santa ? 16 : BossSprites.frameCount }
     /// コマ数の多いボスの、1 コマの長さ(秒)。待機・構え・技中・硬直に同じ値を使う。nil は、ふつうの長さ
@@ -167,7 +170,7 @@ extension BossCharacter {
         case .puni: return "puni_idle_sheet"
         case .hire: return "hire_idle_sheet"
         case .santa: return "santa_idle_sheet"      // 待機 16 コマ(idleFrameCount)
-        case .dragon: return nil      // 竜王は DragonArt(色の番号の絵を姿ごとに塗る)
+        case .dragon, .sheep: return nil      // 竜王・羊王は DragonArt(色の番号の絵を姿ごとに塗る)
         }
     }
     /// 覚醒した姿の画像ファイル名。nil は、姿を変えない
@@ -182,7 +185,7 @@ extension BossCharacter {
         case .puni: return "puni_awakened_idle_sheet"
         case .hire: return "hire_awakened_idle_sheet"
         case .santa: return "santa_awakened_idle_sheet"
-        case .dragon: return nil
+        case .dragon, .sheep: return nil
         }
     }
 }

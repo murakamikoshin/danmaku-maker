@@ -53,13 +53,13 @@ enum BossPatternIcon {
         m.k = 0
         var bullets: [Bullet] = []
         var zones: [DragonZone] = []
-        if let dm = p.dragonMove {
-            // 竜王の技は、本体が動き、範囲攻撃もある。ゲームと同じ計算(Simulation)で少し進めて、そのときの弾と範囲攻撃を描く
+        if p.isGiantMove {
+            // 竜王・羊王の技は、本体が動き、範囲攻撃もある。ゲームと同じ計算(Simulation)で少し進めて、そのときの弾と範囲攻撃を描く
             var st = Stage(name: "", mode: .boss, durationSec: 60, bossHp: 9999, emitters: [m], lifeMode: .lives, lifeCount: 9, bossLook: boss.rawValue)
             st = st.sanitized()
             var sim = Simulation(stage: st)
             sim.invincible = true
-            let frames = DragonArt.iconFrames(dm)
+            let frames = p.dragonMove.map(DragonArt.iconFrames) ?? p.sheepMove.map(DragonArt.sheepIconFrames) ?? 90
             for _ in 0..<Int((DanmakuConfig.readySeconds + Double(frames) / 60) / DanmakuConfig.step) { sim.step(.zero) }
             bullets = sim.bullets.filter { !$0.isHiddenBody }
             zones = sim.dragon.zones

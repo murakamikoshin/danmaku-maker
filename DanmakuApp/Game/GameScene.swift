@@ -168,6 +168,11 @@ final class GameScene: SKScene {
     private let waveLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     /// 竜王の場面の演出(竜王が出るステージだけ)と、画面のゆれ・寄りに使うカメラ
     private var dragonLayer: DragonLayer?
+    /// 羊王の場面の演出(羊王が出るステージだけ。1.8.0)。竜王と同じ仕組みで、場面ごとにどちらかを使う
+    private var sheepLayer: SheepLayer?
+    /// いまの場面で使う絵と演出(竜王か羊王か)
+    private var giantWho: DragonArt.Who = .dragon
+    private var giantLayer: GiantLayer? { giantWho == .sheep ? sheepLayer : dragonLayer }
     /// 竜王の姿のうち、このステージで使うもの(待機の絵を先に塗っておく)
     private var dragonForms: Set<Int> = []
     /// いま塗ってある技の絵の姿と、姿が変わったあと1コマに1つずつ塗る残りの動き
@@ -238,8 +243,9 @@ final class GameScene: SKScene {
         if loadout.customShip { shipAnim = CustomAnimSet(slot: .ship) }
         useCustomMook = loadout.customMook && CustomImageStore.exists(.mook)
         if useCustomMook { mookAnim = CustomAnimSet(slot: .mook) }
-        if stage.usedBosses.contains(.dragon) {
-            dragonLayer = DragonLayer()
+        if stage.usedBosses.contains(.sheep) { sheepLayer = SheepLayer() }
+        if stage.usedBosses.contains(.dragon) { dragonLayer = DragonLayer() }
+        if dragonLayer != nil || sheepLayer != nil {
             // 選ばれた姿(選んでいなければ、通常と覚醒の蒼炎)
             let picked = (stage.forms ?? []) + (stage.waves ?? []).flatMap { $0.forms ?? [] }
             // 見本は姿が変わらないので、通常だけ(使わない蒼炎の絵を塗らない)
@@ -252,7 +258,7 @@ final class GameScene: SKScene {
         super.init(size: CGSize(width: GameScene.W, height: GameScene.H))
         isUserInteractionEnabled = !preview
         if !preview { GameScene.liveScenes.add(self) } else { GameScene.activePreview = self }
-        if dragonLayer != nil { GameScene.dragonScenes += 1 }
+        if dragonLayer != nil || sheepLayer != nil { GameScene.dragonScenes += 1 }
         scaleMode = .aspectFit
         backgroundColor = skin.background
         buildNodes()
@@ -262,7 +268,7 @@ final class GameScene: SKScene {
     required init?(coder aDecoder: NSCoder) { fatalError("init(coder:) is not used") }
 
     deinit {
-        if dragonLayer != nil {
+        if dragonLayer != nil || sheepLayer != nil {
             GameScene.dragonScenes -= 1
             // すぐ捨てると、エディタでスクロールして見本が出入りするたびに塗り直して重いので、少し待つ
             if GameScene.dragonScenes == 0 {
@@ -473,9 +479,9 @@ final class GameScene: SKScene {
         bossNode.zPosition = 2
         bossNode.isHidden = !sim.isBoss
         addChild(bossNode)
-        if let d = dragonLayer {
-            d.root.isHidden = true
-            addChild(d.root)
+        if dragonLayer != nil || sheepLayer != nil {
+            if let d = dragonLayer { d.root.isHidden = true; addChild(d.root) }
+            if let d = sheepLayer { d.root.isHidden = true; addChild(d.root) }
             let cam = SKCameraNode()
             cam.position = CGPoint(x: W / 2, y: H / 2)
             addChild(cam)
@@ -599,15 +605,15 @@ final class GameScene: SKScene {
         banner.back.zPosition = dragonActive ? 2.2 : 2.6
         let style: PhaseBanner.Style = title.special ? (PhaseBanner.Style(rawValue: title.fx) ?? .band) : .band
         // 竜王の姿が変わるカットイン(まん中より少し下の帯)が出ている間は、重ならないよう上にずらす
-        let raised = dragonActive && (dragonLayer?.isCutInShowing ?? false)
+        let raised = dragonActive && (giantLayer?.isCutInShowing ?? false)
         banner.show(title.text, special: title.special, style: style, tag: L("play.special"), elapsed: elapsed, raised: raised) { bannerFace() }
     }
 
     /// 必殺技の演出に出す、いまのボスの顔
     private func bannerFace() -> PhaseBanner.Face? {
-        if sim.bossCharacter == .dragon, dragonLayer != nil {
-            // 竜王: カットインと同じ、顔のアップ(いまの姿の色)
-            guard let cg = DragonArt.face(form: sim.dragonForm) else { return nil }
+        if let who = sim.bossCharacter?.giantArt, (who == .sheep ? sheepLayer != nil : dragonLayer != nil) {
+            // 竜王・羊王: カットインと同じ、顔のアップ(いまの姿の色)
+            guard let cg = DragonArt.face(form: sim.dragonForm, who: who) else { return nil }
             let t = SKTexture(cgImage: cg)
             t.filteringMode = .nearest
             return PhaseBanner.Face(texture: t, size: CGSize(width: CGFloat(cg.width) * 2, height: CGFloat(cg.height) * 2), focus: CGPoint(x: 0.5, y: 0.5))
@@ -637,9 +643,9 @@ final class GameScene: SKScene {
     private func applyEnemyLooks() {
         let bossSize = CGSize(width: EnemyArt.bossPoints(size: sim.bossSizeIndex), height: EnemyArt.bossPoints(size: sim.bossSizeIndex))
         characterNormal = nil; characterAwakened = nil
-        if sim.bossCharacter == .dragon, dragonLayer != nil {
-            // 竜王の絵は DragonArt から毎コマ選ぶ(見本用の BossSprites の絵は作らない。メモリを食うので)
-            if let t = DragonArt.textures("idle", form: sim.dragonForm).first { bossTexture = t; bossFlashTexture = t }
+        if let who = sim.bossCharacter?.giantArt, (who == .sheep ? sheepLayer != nil : dragonLayer != nil) {
+            // 竜王・羊王の絵は DragonArt から毎コマ選ぶ(見本用の BossSprites の絵は作らない。メモリを食うので)
+            if let t = DragonArt.textures("idle", form: sim.dragonForm, who: who).first { bossTexture = t; bossFlashTexture = t }
         } else if let c = sim.bossCharacter, let art = BossSprites.art(c, awakened: false) {
             // 専用の絵を持つボスは、自分の画像への差し替えより優先する(絵・位置・当たり判定が決まっているため)
             characterNormal = art
@@ -770,10 +776,13 @@ final class GameScene: SKScene {
 
     /// 竜王の場面か。竜王の場面では、背景・弾・範囲攻撃を竜王の演出で描き、星は隠す
     private func updateDragonActive() {
-        let on = dragonLayer != nil && sim.isBoss && sim.bossCharacter == .dragon
+        let who = sim.bossCharacter?.giantArt
+        let on = sim.isBoss && (who == .sheep ? sheepLayer != nil : who == .dragon ? dragonLayer != nil : false)
         dragonActive = on
-        if on { dragonLayer?.resetScene() }
-        dragonLayer?.root.isHidden = !on
+        if on, let who { giantWho = who }
+        if on { giantLayer?.resetScene() }
+        dragonLayer?.root.isHidden = !(on && giantWho == .dragon)
+        sheepLayer?.root.isHidden = !(on && giantWho == .sheep)
         for s in starNodes { s.node.isHidden = on }
         if !on {
             bossNode.shader = nil
@@ -782,12 +791,15 @@ final class GameScene: SKScene {
         }
         // 使う動きを先に塗っておく(技の途中で塗ると、一瞬止まるので)
         // 待機の絵は使う姿の全部、技の絵はいまの姿の分(姿が変わったら、1コマに1つずつ塗り直す)
-        let moves = sim.currentEmitters.compactMap { $0.t.dragonMove }
-        dragonMoveAnims = moves.flatMap(DragonArt.anims(for:))
-        for f in dragonForms.union([sim.dragonForm]) { DragonArt.preload(["idle"], form: f) }
+        if giantWho == .sheep {
+            dragonMoveAnims = sim.currentEmitters.compactMap { $0.t.sheepMove }.flatMap(DragonArt.sheepAnims(for:))
+        } else {
+            dragonMoveAnims = sim.currentEmitters.compactMap { $0.t.dragonMove }.flatMap(DragonArt.anims(for:))
+        }
+        for f in dragonForms.union([sim.dragonForm]) { DragonArt.preload(["idle"], form: f, who: giantWho) }
         dragonTexForm = sim.dragonForm
-        DragonArt.keepMoves(of: dragonTexForm)
-        DragonArt.preload(dragonMoveAnims, form: dragonTexForm)
+        DragonArt.keepMoves(of: dragonTexForm, who: giantWho)
+        DragonArt.preload(dragonMoveAnims, form: dragonTexForm, who: giantWho)
         dragonPending = []
     }
 
@@ -991,7 +1003,8 @@ final class GameScene: SKScene {
             accumulator += dt
             while accumulator >= DanmakuConfig.step && sim.outcome == .playing && !stopRequested {
                 accumulator -= DanmakuConfig.step
-                let m = heldMove ?? takeMove()
+                // 羊王の技の見本: 自機が止まったままだと「まどろみの刻」の毛玉が動かないので、ゆっくり左右に動かす
+                let m = heldMove ?? (isPreview && sim.bossCharacter == .sheep ? Move(dx: Int8((sin(Double(sim.tick) / 120 * 1.6) * 5).rounded()), dy: 0) : takeMove())
                 heldMove = nil
                 // やられる直前のせりふ(1.6.0): この1歩でボスを倒すなら、倒す前の画面で止めて、せりふを出す。
                 // せりふのあとで、同じ入力のこの1歩を進める(倒れる・撃破の演出はそこから)。止めている間は時間が進まないので、記録・リプレイは同じ
@@ -1014,7 +1027,7 @@ final class GameScene: SKScene {
                 onStep?(sim)
             }
         }
-        if dragonActive { dragonLayer?.advance(sim) }
+        if dragonActive { giantLayer?.advance(sim) }
         render(currentTime)
         if stopRequested && !finished {
             finished = true
@@ -1092,8 +1105,8 @@ final class GameScene: SKScene {
                     markCount += 1
                     continue
                 }
-                if dragonActive && b.isDragon {
-                    // 竜王の弾は、竜王の演出の絵(DragonLayer)に描く。本体の当たり判定は見えない
+                if dragonActive && (b.isDragon || b.isSheep) {
+                    // 竜王・羊王の弾は、それぞれの演出の絵(DragonLayer・SheepLayer)に描く。本体の当たり判定は見えない
                     n.isHidden = true
                     continue
                 }
@@ -1219,19 +1232,22 @@ final class GameScene: SKScene {
             updateAwaken(at: bp)
             trackBossVelocity(bp)
             animateBossMotion(to: CGPoint(x: bp.x, y: bp.y))
-            if dragonActive, let d = dragonLayer {
-                // 竜王: 技ごとの動き(構え・技中・硬直・横向き)を、段階ごとの姿の色で
-                let fr = DragonArt.frame(for: sim.dragon, waveFrames: Int(max(0, sim.t) * 60))
+            if dragonActive, let d = giantLayer {
+                // 竜王・羊王: 技ごとの動き(構え・技中・硬直・横向き)を、段階ごとの姿の色で
+                let who = giantWho, wf = Int(max(0, sim.t) * 60)
+                let fr = who == .sheep ? DragonArt.sheepFrame(for: sim.dragon, waveFrames: wf) : DragonArt.frame(for: sim.dragon, waveFrames: wf)
                 if sim.dragonForm != dragonTexForm {
                     dragonTexForm = sim.dragonForm
-                    DragonArt.keepMoves(of: dragonTexForm)
-                    dragonPending = dragonMoveAnims.filter { !DragonArt.isLoaded($0, form: dragonTexForm) }
+                    DragonArt.keepMoves(of: dragonTexForm, who: who)
+                    dragonPending = dragonMoveAnims.filter { !DragonArt.isLoaded($0, form: dragonTexForm, who: who) }
                 }
-                if let a = dragonPending.popLast() { _ = DragonArt.textures(a, form: dragonTexForm) }
-                let tex = DragonArt.textures(fr.anim, form: sim.dragonForm)
+                if let a = dragonPending.popLast() { _ = DragonArt.textures(a, form: dragonTexForm, who: who) }
+                let tex = DragonArt.textures(fr.anim, form: sim.dragonForm, who: who)
                 if !tex.isEmpty { bossNode.texture = tex[min(fr.index, tex.count - 1)] }
                 let ds = DragonArt.drawSize
-                bossNode.size = CGSize(width: ds.width * sim.bossScale, height: ds.height * sim.bossScale)
+                // 羊王の大玉: 丸まって小さくなり、壁に当たるたびに大きくなる
+                let ball = who == .sheep ? sim.dragon.sheep.bscale : 1
+                bossNode.size = CGSize(width: ds.width * sim.bossScale * ball, height: ds.height * sim.bossScale * ball)
                 bossNode.shader = sim.flash > 0 ? DragonArt.flashShader : nil
                 bossNode.zRotation = 0
                 // 竜王の演出は毎回絵を作り直すので重い。120コマ/秒の画面でも、60コマ/秒ぶんだけ描き直す

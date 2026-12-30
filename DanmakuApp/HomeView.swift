@@ -886,20 +886,30 @@ struct SeasonPromoBanner: View {
     @State private var showShop = false
     @State private var focus = "bosses"
 
-    /// クリスマスの赤と、文字・ボタンの下に敷く濃い赤(アプリのテーマに関係なく、この札はこの色)
-    private static let red = Color(UIColor(hex: 0xC8263A))
-    private static let shade = Color(UIColor(hex: 0x7A1020))
+    /// 札の色と、文字・ボタンの下に敷く濃い色(アプリのテーマに関係なく、この札はこの色)。クリスマスは赤、お正月は羊王の藍色
+    private var red: Color { Color(UIColor(hex: season == .newyear ? 0x2E2C7C : 0xC8263A)) }
+    private var shade: Color { Color(UIColor(hex: season == .newyear ? 0x14123C : 0x7A1020)) }
 
-    /// いま案内する期間(販売中で、全部入りをまだ買える人)。複数あれば最初の1つ
+    /// その期間で、まだ買えるものが残っているか。全部入りのある期間は全部入り、無い期間(お正月)はボス
+    private func hasSomethingToBuy(_ s: SaleSeason) -> Bool {
+        if s.hasPack { return cosmetics.ownership.canBuy(.seasonPack(s)) }
+        return BossCharacter.allCases.contains { $0.season == s && cosmetics.ownership.canBuy(.boss($0)) }
+    }
+    /// いま案内する期間(販売中で、まだ買えるものがある人)。複数あれば、新しい期間から
     private var season: SaleSeason? {
-        SaleSeason.allCases.first { seasons.open.contains($0) && cosmetics.ownership.canBuy(.seasonPack($0)) }
+        SaleSeason.allCases.reversed().first { seasons.open.contains($0) && hasSomethingToBuy($0) }
+    }
+    /// ショップで開く場所。全部入りのある期間は全部入りのカード、無い期間はボスのカード
+    private func shopFocus(_ s: SaleSeason) -> String {
+        if s.hasPack { return "pack." + s.rawValue }
+        return BossCharacter.allCases.first { $0.season == s }.map { "boss." + $0.productKey } ?? "bosses"
     }
 
     var body: some View {
         if let season {
             Button {
                 gameTap()
-                focus = "pack." + season.rawValue
+                focus = shopFocus(season)
                 showShop = true
             } label: {
                 HStack(spacing: 6) {
@@ -909,7 +919,7 @@ struct SeasonPromoBanner: View {
                             .scaleEffect(1.6)
                             .frame(width: 84, height: 80)
                     } else {
-                        Image(systemName: "snowflake").font(.system(size: 30, weight: .heavy)).foregroundStyle(.white).frame(width: 84, height: 80)
+                        Image(systemName: season == .newyear ? "sun.max.fill" : "snowflake").font(.system(size: 30, weight: .heavy)).foregroundStyle(.white).frame(width: 84, height: 80)
                     }
                     VStack(alignment: .leading, spacing: 3) {
                         Text("shop.boss.seasonal").font(.system(size: 10, weight: .black)).foregroundStyle(Color(UIColor(hex: 0x0A0818)))
@@ -920,7 +930,7 @@ struct SeasonPromoBanner: View {
                             Text(L("home.season.\(season.rawValue).kicker")).font(.display(12)).foregroundStyle(Color.white.opacity(0.92))
                                 .lineLimit(1).minimumScaleFactor(0.7)
                             Text(L("home.season.\(season.rawValue).title")).font(.display(19)).foregroundStyle(.white)
-                                .shadow(color: Self.shade, radius: 0, x: 0, y: 2)
+                                .shadow(color: shade, radius: 0, x: 0, y: 2)
                                 .lineLimit(1).minimumScaleFactor(0.6)
                         }
                         Text(L("home.season.\(season.rawValue).body")).font(.system(size: 11.5, weight: .bold)).foregroundStyle(Color.white.opacity(0.9))
@@ -928,16 +938,16 @@ struct SeasonPromoBanner: View {
                     }
                     Spacer(minLength: 4)
                     // 押せる場所だと分かるように、白いボタンの形にする(札のどこを押しても同じ)
-                    Text("home.season.cta").font(.display(13)).foregroundStyle(Self.red).lineLimit(1).minimumScaleFactor(0.7)
+                    Text("home.season.cta").font(.display(13)).foregroundStyle(red).lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.vertical, 8).padding(.horizontal, 10)
                         .background(Color.white, in: PixelRect(cornerRadius: 10))
-                        .background(PixelRect(cornerRadius: 10).fill(Self.shade).offset(y: 3))
+                        .background(PixelRect(cornerRadius: 10).fill(shade).offset(y: 3))
                         .padding(.bottom, 3)
                 }
                 .padding(.top, 13).padding(.bottom, 8).padding(.leading, 4).padding(.trailing, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background { SeasonBannerBackdrop() }
-                .background(Self.red)
+                .background { SeasonBannerBackdrop(season: season) }
+                .background(red)
                 .clipShape(PixelRect(cornerRadius: 16))
                 .overlay(PixelRect(cornerRadius: 16).strokeBorder(Color.white.opacity(0.92), lineWidth: 2))
                 .hardShadow(radius: 16)
@@ -953,8 +963,32 @@ struct SeasonPromoBanner: View {
 
 /// 期間限定のお知らせの札の飾り: 上のふちに白と緑のしま(キャンディケイン風)、全体に雪の点。動かさない(軽くするため)
 private struct SeasonBannerBackdrop: View {
+    var season: SaleSeason = .xmas
     var body: some View {
         Canvas { ctx, size in
+            if season == .newyear {
+                // お正月: 夜空の星(金と白の点)と、上のふちの紅白のしま(しめ縄の色)。動かさない
+                var seed: UInt64 = 20270101
+                func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 33) / Double(1 << 31) }
+                for i in 0..<40 {
+                    let x = next() * Double(size.width), y = next() * Double(size.height), r = 0.8 + next() * 1.0
+                    let c: Color = i % 3 == 0 ? Color(UIColor(hex: 0xFFE282)) : .white
+                    ctx.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(c.opacity(0.3 + next() * 0.4)))
+                }
+                let h: Double = 7, w: Double = 11
+                ctx.fill(Path(CGRect(x: 0, y: 0, width: Double(size.width), height: h)), with: .color(.white))
+                var x = -h, k = 0
+                while x < Double(size.width) + h {
+                    if k % 2 == 0 {
+                        var p = Path()
+                        p.move(to: CGPoint(x: x, y: h)); p.addLine(to: CGPoint(x: x + h, y: 0))
+                        p.addLine(to: CGPoint(x: x + h + w, y: 0)); p.addLine(to: CGPoint(x: x + w, y: h)); p.closeSubpath()
+                        ctx.fill(p, with: .color(Color(UIColor(hex: 0xE83840))))
+                    }
+                    x += w; k += 1
+                }
+                return
+            }
             // 雪の点(場所は決め打ち。毎回同じ絵になる)
             var seed: UInt64 = 20261225
             func next() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 33) / Double(1 << 31) }

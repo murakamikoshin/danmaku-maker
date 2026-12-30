@@ -574,7 +574,7 @@ private struct EnemyControls: View {
         // 図形のボスには覚醒の欄が無いので、残っていると消せない設定になる。図形にしたら外す
         if BossCharacter.of(look: new) == nil { awaken = nil }
         // 竜王は「覚醒」ではなく、段階ごとに姿を選ぶ。竜王をやめたら姿の設定は外す
-        if BossCharacter.of(look: new) == .dragon { awaken = nil } else if let forms { forms.wrappedValue = nil; dragonCutIn?.wrappedValue = true }
+        if BossCharacter.isGiant(look: new) { awaken = nil } else if let forms { forms.wrappedValue = nil; dragonCutIn?.wrappedValue = true }
     }
 
     /// 選べる見た目。招待限定のボス(ぷにまる)も並べる(持っていなければ鍵つき。選べない)
@@ -630,13 +630,14 @@ private struct EnemyControls: View {
                     .accessibilityIdentifier("editor.boss.trial")
                     .sheet(isPresented: $showBossShop) { ShopView(initialTab: .bosses, focus: seasons.shopFocus(for: b)) }
                 }
-                if BossCharacter.of(look: bossLook) == .dragon, let forms {
-                    // 竜王: 段階ごとに姿を選ぶ(技の強さも姿で変わる)
+                if BossCharacter.isGiant(look: bossLook), let forms {
+                    // 竜王・羊王: 段階ごとに姿を選ぶ(技の強さも姿で変わる)
+                    let sheepBoss = BossCharacter.of(look: bossLook) == .sheep
                     Text("editor.dragon.forms").font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary)
                     ForEach(1...max(1, phaseCount), id: \.self) { p in
                         VStack(alignment: .leading, spacing: 4) {
                             Text(String(format: L("play.phase"), p)).font(.system(size: 11, weight: .heavy)).foregroundStyle(GameStyle.text.opacity(0.8))
-                            ChipGrid(items: (0...3).map { ($0, L("dragon.form.\($0)")) },
+                            ChipGrid(items: (0...3).map { ($0, L((sheepBoss ? "sheep.form." : "dragon.form.") + "\($0)")) },
                                      selection: Binding(get: { let a = forms.wrappedValue ?? []; return a.indices.contains(p - 1) ? a[p - 1] : (a.last ?? 0) },
                                                         set: { v in
                                                             // 段階を増やしたときは、直前の段階の姿を引き継ぐ(急に通常へ戻らない)
@@ -648,7 +649,7 @@ private struct EnemyControls: View {
                                      idPrefix: "editor.dragon.form.\(p)", minimum: 120)
                         }
                     }
-                    Text("editor.dragon.forms.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(sheepBoss ? "editor.sheep.forms.note" : "editor.dragon.forms.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if let dragonCutIn, forms.wrappedValue != nil {
                         // 姿を変える段階があるときだけ(全部「通常」なら、カットインは出ない)
                         // 姿が変わるときのカットイン(帯に、顔と姿の名前)。見た目だけ
@@ -1739,7 +1740,7 @@ struct EmitterListSheet: View {
         var parts: [String] = []
         if m.nm?.isEmpty == false { parts.append(L("pattern." + m.t.rawValue)) }
         parts.append(IntervalScale.label(m.i))
-        if m.t.dragonMove == nil { parts.append("×\(m.c)"); parts.append("→\(String(format: "%.2f", m.v))") }
+        if !m.t.isGiantMove { parts.append("×\(m.c)"); parts.append("→\(String(format: "%.2f", m.v))") }
         let ph = Emitter.phases(of: m.ph).sorted()
         if boss && !ph.isEmpty { parts.append(ph.map { String(format: L("play.phase"), $0) }.joined(separator: ", ")) }
         return parts.joined(separator: "  ")

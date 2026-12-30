@@ -299,7 +299,7 @@ struct EmitterCard: View {
                       typedValue: emitter.i, onType: { emitter.i = IntervalScale.nudged($0, by: 0) }) { _ in IntervalScale.label(emitter.i) }
                 .modifier(lock("i"))
             if isDragonMove {
-                Text("editor.dragon.interval.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(emitter.t.sheepMove != nil ? "editor.sheep.interval.note" : "editor.dragon.interval.note").font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
             SliderRow(label: "editor.count", value: Binding(get: { Double(emitter.c) }, set: { emitter.c = Int($0) }), range: 1...Double(Emitter.maxCount), step: 1,
                       onReset: resetter(emitter.c != defaults.c) { emitter.c = defaults.c }) { String(Int($0)) }
@@ -447,7 +447,7 @@ struct EmitterCard: View {
     private func resetter(_ changed: Bool, _ action: @escaping () -> Void) -> (() -> Void)? { changed ? action : nil }
 
     /// 竜王の技(本体が動く・範囲攻撃。数・速さ・向きなどは使わない)
-    private var isDragonMove: Bool { emitter.t.dragonMove != nil }
+    private var isDragonMove: Bool { emitter.t.isGiantMove }
 
     /// ボス戦の、弾を出す場所(ボスの位置 / 好きな場所)と、好きな場所のときの X・Y・発射台の動き
     @ViewBuilder private var bossOriginSection: some View {

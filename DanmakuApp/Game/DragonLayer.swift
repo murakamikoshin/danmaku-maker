@@ -952,6 +952,8 @@ final class DragonLayer {
             c.setAlpha(0.45); c.setStrokeColor(C[1]); c.setLineWidth(7); c.addLines(between: pts); c.strokePath()
             c.setAlpha(1); c.setStrokeColor(blink ? C[3] : C[2]); c.setLineWidth(3); c.addLines(between: pts); c.strokePath()
             c.setStrokeColor(DragonLayer.white); c.setLineWidth(1); c.addLines(between: pts); c.strokePath()
+        case .fence, .line, .path, .fuji:
+            break      // 羊王の予告の印(SheepLayer が描く)
         }
     }
 

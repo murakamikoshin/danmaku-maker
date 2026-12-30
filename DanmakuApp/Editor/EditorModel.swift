@@ -79,6 +79,9 @@ extension Emitter {
         case .dragonBreath, .dragonRaid, .dragonGale, .dragonInhale, .dragonGlide, .dragonRoar, .dragonQuake, .dragonTail, .dragonRampage, .dragonEnd:
             // 竜王の技は 1 つずつ(ほかの技の途中なら待つ)。間隔は「次に出せるまでの最短の時間」。技が交互に出るよう、長めにしておく
             return Emitter(t: t, e: end, i: 5.0, c: 1, v: 1.0, r: 0)
+        case .sheepCount, .sheepDoze, .sheepFlip, .sheepClouds, .sheepOmen, .sheepKuji, .sheepMochi, .sheepKoma, .sheepRoll, .sheepDawn:
+            // 羊王の技も、竜王と同じく 1 つずつ
+            return Emitter(t: t, e: end, i: 5.0, c: 1, v: 1.0, r: 0)
         default:
             // 広告で解放するパターン: 表の初期値
             let d = t.tableDefaults ?? (i: 1.0, c: 8, v: 2.0, r: 0)
@@ -115,7 +118,7 @@ extension Emitter {
         if old.isLocked("a"), canRotate { a = old.a }
         if old.isLocked("k") { k = old.k }
         if old.isLocked("sh") { sh = old.sh }
-        if old.isLocked("sz"), t.dragonMove == nil { sz = old.sz }
+        if old.isLocked("sz"), !t.isGiantMove { sz = old.sz }
         if old.isLocked("fx") { fx = old.fx }
         if samePattern {
             if old.isLocked("aim") { aim = old.aim }
@@ -135,7 +138,7 @@ extension Emitter {
         if p != .sideL && p != .sideR { yr = nil }
         // 位置を使わないパターンは、発射位置をずらせない。竜王の大技は、弾の設定を使わない
         if Emitter.positionless.contains(p) { jr = nil; mv = nil; mw = nil; mt = nil }
-        if p.dragonMove != nil { sz = nil; om = nil; jr = nil; rv = nil; mv = nil; mw = nil; mt = nil }
+        if p.isGiantMove { sz = nil; om = nil; jr = nil; rv = nil; mv = nil; mw = nil; mt = nil }
         if !Emitter.beamPatterns.contains(p) { bc = nil; bf = nil }   // 光線を撃たないパターンでは使わない
         // 1.6.3: はじける数・曲がり具合・円の広さ・衛星がついていくは、効くパターンでだけ残す。動きを外したら向き・始まりの位置も外す
         if !Emitter.burstPatterns.contains(p) { bk = nil }
@@ -146,7 +149,7 @@ extension Emitter {
         if !Emitter.bouncePatterns.contains(p) { bb = nil; ub = nil }
         if !Emitter.beamPatterns.contains(p) { bw = nil }
         if !Emitter.canRide(p) { cr = nil }
-        if p.dragonMove != nil { fx = nil }
+        if p.isGiantMove { fx = nil }
         if mv == nil || mv == EmitterMove.chase.rawValue { mr = nil; ma = nil }
         // 狙い方が効かないパターンでは外す(雨のように、ランダムだけ効くものは固定を外す)
         switch aimSupport {

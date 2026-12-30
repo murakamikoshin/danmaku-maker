@@ -8,6 +8,13 @@ struct ShopView: View {
     @EnvironmentObject private var purchases: PurchaseService
     @EnvironmentObject private var rewards: RewardStore
     @EnvironmentObject private var seasons: SeasonConfig
+    /// ボスの売り場に並べる順。売り場に出すのは、いま販売中のボスと、持っている期間限定のボス。
+    /// いま販売中で、まだ持っていない期間限定のボスは、いちばん上に(新しい期間から)
+    private var shelfBosses: [BossCharacter] {
+        let all = BossCharacter.allCases.filter { seasons.onShelf($0) || ($0.season != nil && cosmetics.ownership.has($0)) }
+        let limited = all.filter { $0.season != nil && seasons.onShelf($0) && !cosmetics.ownership.has($0) }
+        return Array(limited.reversed()) + all.filter { !limited.contains($0) }
+    }
     @State private var showRemoveAds = false
     @State private var celebrate = false
     @State private var tab: ShopTab
@@ -171,8 +178,10 @@ struct ShopView: View {
         case .bosses:
             // 売り場に出すのは、いま販売中のボスだけ。期間限定のボスは、期間外は出さない(持っている人には「購入済み」として残す)
             // 期間の全部入り(その期間のボス・雑魚の見た目をまとめたもの)は、販売中の期間だけ、いちばん上に出す
-            ForEach(SaleSeason.allCases.filter { seasons.open.contains($0) }, id: \.self) { SeasonPackCard(season: $0).id("pack." + $0.rawValue) }
-            ForEach(BossCharacter.allCases.filter { seasons.onShelf($0) || ($0.season != nil && cosmetics.ownership.has($0)) }, id: \.self) { BossShopCard(boss: $0).id("boss." + $0.productKey) }
+            // (全部入りの商品が無い期間 = お正月は、全部入りのカードを出さない)
+            ForEach(SaleSeason.allCases.filter { seasons.open.contains($0) && $0.hasPack }, id: \.self) { SeasonPackCard(season: $0).id("pack." + $0.rawValue) }
+            // いま販売中の期間限定のボスは、いちばん上に(新しい期間から)。そのあとに、いつも売っているボスと、持っている期間限定のボス
+            ForEach(shelfBosses, id: \.self) { BossShopCard(boss: $0).id("boss." + $0.productKey) }
             // 雑魚の見た目のセットも同じ(販売中か、持っている人にだけ)
             ForEach(MookPack.allCases.filter { seasons.onShelf($0) || ($0.season != nil && cosmetics.ownership.has($0)) }, id: \.self) { MookShopCard(pack: $0).id("mooks." + $0.productKey) }
         case .looks:
@@ -1622,7 +1631,7 @@ private struct BossShopCard: View {
                     if boss.season != nil {
                         // 期間限定: 買えるのは期間中だけ。買ったあとは、ずっと使える。永久買い切りパックにも入っている
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("shop.boss.seasonal", systemImage: "snowflake").font(.system(size: 12, weight: .heavy)).foregroundStyle(GameStyle.cyanColor)
+                            Label("shop.boss.seasonal", systemImage: boss.season == .newyear ? "sun.max.fill" : "snowflake").font(.system(size: 12, weight: .heavy)).foregroundStyle(GameStyle.cyanColor)
                             Text("shop.boss.seasonal.note").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         .accessibilityIdentifier("shop.boss.seasonal")
@@ -1709,7 +1718,7 @@ private struct BossShopCard: View {
     }
 
     private func sprite(awakened: Bool) -> some View {
-        VisibleTimeline(interval: boss == .dragon ? DragonArt.frameSeconds : (boss.smoothFrameDuration ?? BossSprites.frameDuration)) { tl in
+        VisibleTimeline(interval: boss.isGiant ? DragonArt.frameSeconds : (boss.smoothFrameDuration ?? BossSprites.frameDuration)) { tl in
             if let art = BossSprites.shopArt(boss, awakened: awakened) {
                 let i = art.frameIndex(at: tl.date.timeIntervalSinceReferenceDate)
                 Image(decorative: art.frames[i], scale: 1)
