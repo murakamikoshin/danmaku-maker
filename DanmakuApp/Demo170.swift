@@ -73,6 +73,13 @@ enum Demo170 {
             m.changePattern(to: old[n - 20])
             if n % 2 == 0 { m.sh = 1 }
             d.mode = .boss; d.bossHp = 400; d.emitters = [m]
+        case 100..<144:   // 1.8.0: 羊王。100 + 技の番号 × 4 + 姿(0〜3)。140〜143 は、技10個を全部(姿 0〜3)。ダメージ勝負(ボスが倒れない)
+            let k = n - 100, form = k % 4, mv = k / 4
+            d.mode = .damage; d.duration = 120; d.bossMove = 0; d.bossLook = BossCharacter.sheep.rawValue
+            d.lifeMode = .lives; d.lifeCount = 9
+            d.forms = [form, form, form]
+            let moves = mv >= 10 ? DanmakuCore.Pattern.sheep : [DanmakuCore.Pattern.sheep[mv]]
+            d.emitters = moves.map { p in var m = Emitter.make(p, end: 120); m.i = 0.5; return m }
         case 30:  // 必殺技の名前を付けた段階で覚醒する(覚醒の演出のあとに、名前が出る)
             d.mode = .boss; d.bossHp = 1500; d.bossMove = 0; d.bossLook = BossCharacter.fallenAngel.rawValue; d.awaken = 2
             d.phaseInfo = [PhaseInfo(), PhaseInfo(n: "TEST ARTS", sp: true), PhaseInfo()]

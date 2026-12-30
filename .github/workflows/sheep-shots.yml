@@ -1,0 +1,80 @@
+# 羊王(1.8.0)の見た目の確認用: シミュレーターで、技ごと・姿ごとのゲーム画面と、ショップ・ホーム・エディタを撮って、画像を成果物として保存する。
+# 署名もアップロードもしない。このファイルを変えて push したときに回る(手動実行は、main にこのファイルが入るまで使えないため)
+name: Sheep Shots
+on:
+  push:
+    branches: [newyear-180]
+    paths: [".github/workflows/sheep-shots.yml"]
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Restore Firebase config
+        env:
+          PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: echo "$PLIST" | base64 --decode > DanmakuApp/GoogleService-Info.plist
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build for simulator
+        run: |
+          set +e
+          xcodebuild build -project DanmakuMaker.xcodeproj -scheme DanmakuApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build.log" 2>&1
+          rc=$?
+          mkdir -p shots
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" "$RUNNER_TEMP/build.log" | sort -u | head -80 | tee shots/build_errors.txt
+          exit $rc
+      - name: Take screenshots
+        run: |
+          APP=$(ls -d "$RUNNER_TEMP"/dd/Build/Products/Debug-iphonesimulator/*.app | head -1)
+          BID=com.koshin.danmakumaker
+          pick() { xcrun simctl list devices available | grep "$1" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'; }
+          UDID=$(pick "iPhone")
+          echo "device => $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl install "$UDID" "$APP"
+          launch() { xcrun simctl terminate "$UDID" $BID || true; xcrun simctl launch "$UDID" $BID -no-ads -no-audio -no-debug-overlay -no-update-check -uitest-invincible -season-on -AppleLanguages "(ja)" "$@"; }
+          snap() { xcrun simctl io "$UDID" screenshot "shots/$1.png"; }
+          # 最初の1回は、起動に時間がかかる(初回の準備)。捨てる
+          launch; sleep 25
+          # 画面まわり: ホームのお知らせ・ショップの羊王のカード・エディタ
+          launch; sleep 14; snap ui_home
+          launch -open-shop -shop-focus boss.sheep; sleep 16; snap ui_shop
+          launch -demo170-edit 140; sleep 16; snap ui_editor
+          names=(count doze flip clouds omen kuji mochi koma roll dawn)
+          # 技ごと(通常の姿): 始まってから 4 回撮る
+          for mv in 0 1 2 3 4 5 6 7 8 9; do
+            launch -demo170 $((100 + mv * 4))
+            sleep 10; snap "m${mv}_${names[$mv]}_f0_a"
+            sleep 3;  snap "m${mv}_${names[$mv]}_f0_b"
+            sleep 3;  snap "m${mv}_${names[$mv]}_f0_c"
+            sleep 4;  snap "m${mv}_${names[$mv]}_f0_d"
+          done
+          # 姿ごと(宵闇・悪夢・金羊毛): 技ごとに 2 回ずつ
+          for f in 1 2 3; do
+            for mv in 0 1 2 3 4 5 6 7 8 9; do
+              launch -demo170 $((100 + mv * 4 + f))
+              sleep 12; snap "m${mv}_${names[$mv]}_f${f}_a"
+              sleep 5;  snap "m${mv}_${names[$mv]}_f${f}_b"
+            done
+          done
+          # 技10個を続けて(動画。金羊毛)
+          launch -demo170 143
+          xcrun simctl io "$UDID" recordVideo --codec h264 shots/all_f3.mp4 &
+          REC=$!
+          sleep 75
+          kill -INT $REC; wait $REC || true
+          xcrun simctl shutdown "$UDID" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sheep-shots
+          path: shots
