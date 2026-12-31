@@ -25,6 +25,8 @@ for (const [id, name] of [['pattern.zoneRain', 'Alert Downpour Pattern'], ['patt
 for (const [id, name] of [['emitters.1', 'More Emitters 1'], ['emitters.2', 'More Emitters 2'], ['emitters.3', 'More Emitters 3'], ['emitterpack', 'Emitters Up To 40']]) items.push([id, name]);
 // 弾幕パック5・弾の演出・発射台から発射台・動く自作画像(2026-12-23 追加。1.7.0)
 for (const [id, name] of [['patternpack5', 'Pattern Pack 5'], ['bulletfx', 'Bullet Effects Set'], ['carrier', 'Emitter From Emitter'], ['imagemotion', 'Animated Custom Images']]) items.push([id, name]);
+// お正月の限定ボス・羊王(2026-12-31 追加。1.8.0。この1個は管理画面から手で登録済み)
+items.push(['boss.sheep', 'Sheep King Boss']);
 const only = process.argv[2];
 
 const b = await chromium.connectOverCDP('http://127.0.0.1:9222');

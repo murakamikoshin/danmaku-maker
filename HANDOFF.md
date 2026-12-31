@@ -1,6 +1,7 @@
 # 1.8.0(2026-12-30。ブランチ newyear-180): 2027年・未年のお正月の期間限定ボス「羊王」
 - **審査へ提出済み(2026-12-31 0時すぎ)**: 1.8.0 **ビルド141**、配信は自動(AFTER_APPROVAL)。商品 `boss.sheep` も審査待ち。1.7.4(ビルド140)は配信していないので、その中身(「もっと細かく設定する」・棒の向きの直し)は 1.8.0 に入っている。新機能の文にも書いた。
-- **サーバーはまだ古い**(この作業は手元の Mac なしでやった)。下の「Koshin の Mac でやること」が済むまで、本番では羊王は売り場に出ない。
+- **サーバーは本番に反映済み(2026-12-31 17:30ごろ)**: functions 47個を newyear-180(1aafab6)で更新(作成0・削除0。環境変数6個とシークレット2個は前と同じ値のまま)。Remote Config は版 28(`newyear_sale_2027` と `newyear_boss_on_sale` を足しただけ。`update_latest_version` は本番の 1.7.3 のまま)。RevenueCat に `boss.sheep`(Sheep King Boss・Non-consumable)を登録済み。
+- この反映は Claude の作業場から `firebase login --no-localhost`(ログイン画面だけ Koshin の Mac の Chrome)でやった。環境変数は Mac の `.env.danmaku-maker` ではなく、**本番の関数に入っている値をそのまま写して**使った(作業後に消した)。Mac の `.env.danmaku-maker` と本番が同じかは見ていない。
 - 羊王 = `BossCharacter.sheep`(番号 15)。竜王と同じ大物(技10個・姿4つ。`isGiant`)。商品 `boss.sheep` **¥800**(Koshin の決定)。無料チケットではもらえない。販売は公開日〜**2027-02-14 17:00**(日本時間)。細かい決まりは `docs/SEASONAL_BOSS.md` の「2体目: 羊王」。
 - 計算: `DanmakuCore/Sources/DanmakuCore/Sheep.swift`(竜王と同じ、60回/秒の状態機械)。サーバーの写しは `firebase/functions/src/sheep.ts` と `sheepstate.ts`。**片方を直したら、もう片方も同じに直す**(1行ずつ対応させてある)。`contentLevel` は 17。
 - 絵と演出: `DanmakuApp/Game/SheepLayer.swift`(試射場 `art/bosses/patterns/template.html` の「羊王の演出」の移植)。絵は `DanmakuApp/Resources/Bosses/Sheep/`。元は swipe-mode-spec ブランチの `art/bosses/sheep/`。
@@ -11,7 +12,7 @@
 - 確かめたこと: Swift のテスト 613本 0失敗(手元)。サーバーの計算は、配信中の版の照合データ 6,487件と全部一致。羊王の照合 576件(技10×姿4×撃ち方・動き方)は Swift とサーバーで全部一致。
 - 照合データは Mac の Core tests(run 13)で作り直して取り込み済み: 7,200件(羊王 720件を足した)。途中に羊王の件が入って乱数の種がずれるので、後ろの件は入力が変わる(計算が変わったわけではない。入力が同じ 3,996件は、前回と結果が同じ)。
 - GitHub の Mac は、同時に1つしか取れないことがある(2つ目は15分待って取り消される)。順番に流す。
-- **Koshin の Mac でやること**(この順番で): ① `firebase deploy --only functions`(羊王の計算・検証・所持)→ ② 本番の Remote Config といまのひな形を見比べてから `firebase deploy --only remoteconfig`(`newyear_boss_on_sale`)。①より先に②を出さない。RevenueCat の商品登録は、無くても買える(買われたら自動で作られる)。一覧をそろえたければ `tools/rc_create_products.mjs` に足して流す。
+- 次に functions を出すときの順番(覚え書き): 関数 → Remote Config。ひな形の `update_latest_version` は、出す前に必ず本番の値に合わせる(サーバーが自動で書き換えるので、ひな形は古くなる)。
 
 # 1.7.4(2026-12-27。ブランチ requests-174。未プッシュ・未ビルド): 「かんたん」の発射台カードの一番下に「もっと細かく設定する」(押すと「くわしく」に切り替わる)。弾幕作成モードで描いた軌道の弾は vx, vy が 0 のままなので、棒の形・回すじぶんの画像の向きを `Bullet.heading`(軌道から出す)で決める。見た目だけで、サーバーの計算は変えていない
 
