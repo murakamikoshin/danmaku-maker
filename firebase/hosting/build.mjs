@@ -128,10 +128,13 @@ const aasa = JSON.stringify({
 write('.well-known/apple-app-site-association', aasa);
 write('apple-app-site-association', aasa);
 // AdMob のアプリ確認(広告配信の制限解除)用
-// 広告の販売元の一覧。AdMob と、メディエーションで入札する Unity Ads(Organization core ID)。AppLovin は承認後に足す
+// 広告の販売元の一覧。AdMob と、メディエーションで入札する Unity Ads。AppLovin は承認後に足す。
+// Unity Ads の行は app-ads.unity.txt(Unity の管理画面 > Monetization > 設定 > 組織 > App-ads.txt の一覧そのまま。2027-01-02 取得、164 行)。
+// 以前は unity.com の行に Organization core ID を書いていたが、正しい販売者 ID は管理画面の一覧にある別の番号だった
+const unityAds = fs.readFileSync(path.join(here, 'app-ads.unity.txt'), 'utf8').trim();
 const appAds = [
   'google.com, pub-3863314847163872, DIRECT, f08c47fec0942fa0',
-  'unity.com, 15669668771527, DIRECT, 96cabb5fbdde37a7',
+  unityAds,
 ].join('\n') + '\n';
 // ストアの開発者サイト URL が /ja/ /en/ 付きなので、そこにも同じものを置く
 for (const rel of ['app-ads.txt', 'ja/app-ads.txt', 'en/app-ads.txt']) write(rel, appAds);
