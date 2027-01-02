@@ -12,9 +12,7 @@ s = s.replace("  AppsFlyerLib:\n    url: https://github.com/AppsFlyerSDK/AppsFly
 s = s.replace("      - package: AppsFlyerLib\n        product: AppsFlyerLib\n", "")
 # 広告 SDK 13 とメディエーションの部品は Xcode 15.2 でビルドできないので、11.2.0 にして部品を外す(AdsCompat.swift が名前の違いを吸収)
 s = s.replace("    exactVersion: 13.12.0\n", "    exactVersion: 11.2.0\n")
-s = re.sub(r"  AppLovinAdapter:\n(    .*\n)+?(?=  UnityAdapter:)", "", s)
 s = re.sub(r"  UnityAdapter:\n(    .*\n)+", "", s)
-s = s.replace("      - package: AppLovinAdapter\n        product: AppLovinAdapterTarget\n", "")
 s = s.replace("      - package: UnityAdapter\n        product: UnityAdapterTarget\n", "")
 assert 'Adapter' not in s and '11.2.0' in s
 s = re.sub(r'^name: .*$', 'name: DanmakuShots', s, count=1, flags=re.M)

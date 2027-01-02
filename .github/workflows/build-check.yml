@@ -35,13 +35,13 @@ jobs:
             -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning: .*(GoogleMobileAds|deprecated)|BUILD" || true
           grep -q "BUILD SUCCEEDED" build.log
       - name: Check mediation adapters are linked into the app
-        # 入札の部品(Unity Ads・AppLovin のアダプタ)が、できあがったアプリに入っているかを確かめる。
+        # 入札の部品(Unity Ads のアダプタ)が、できあがったアプリに入っているかを確かめる。
         # 入っていないと、ビルドは通るのに入札が1件も行われない(1.5〜1.7 がこの状態だった疑い)
         run: |
           BIN=$(find "$RUNNER_TEMP/dd/Build/Products" -path '*Release-iphoneos/DanmakuMaker.app/DanmakuMaker' | head -1)
           test -n "$BIN" || { echo "app binary not found"; exit 1; }
           MISSING=0
-          for c in GADMediationAdapterUnity GADMediationAdapterAppLovin; do
+          for c in GADMediationAdapterUnity; do
             if nm -U "$BIN" 2>/dev/null | grep -q "_OBJC_CLASS_\$_$c\$"; then echo "OK      $c"; else echo "MISSING $c"; MISSING=1; fi
           done
           exit $MISSING

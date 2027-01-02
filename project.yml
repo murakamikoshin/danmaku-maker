@@ -15,11 +15,9 @@ packages:
   GoogleMobileAds:
     url: https://github.com/googleads/swift-package-manager-google-mobile-ads
     exactVersion: 13.12.0
-  # メディエーション(AdMob の入札に AppLovin・Unity Ads も参加させて、単価を競わせる)。
-  # タグが 13.7.000 のような形で SPM の版として読めないので、タグのコミットで固定する
-  AppLovinAdapter:
-    url: https://github.com/googleads/googleads-mobile-ios-mediation-applovin
-    revision: 5a50776a706e62006135c6ee2dcc70b90c669aee  # 13.7.000(AppLovin SDK 13.7.0)
+  # メディエーション(AdMob の入札に Unity Ads も参加させて、単価を競わせる)。
+  # タグが 4.21.000 のような形で SPM の版として読めないので、タグのコミットで固定する。
+  # AppLovin の部品は 2027-01-02 に外した(AppLovin のアカウントが無効で、入札に登録できないため)
   UnityAdapter:
     url: https://github.com/googleads/googleads-mobile-ios-mediation-unity
     revision: 188967a5c062987496cd276b83dc25e84f87d9a6  # 4.21.000(Unity Ads 4.21.0)
@@ -247,8 +245,6 @@ targets:
         product: FirebaseRemoteConfig
       - package: GoogleMobileAds
         product: GoogleMobileAds
-      - package: AppLovinAdapter
-        product: AppLovinAdapterTarget
       - package: UnityAdapter
         product: UnityAdapterTarget
       - package: UserMessagingPlatform
@@ -277,7 +273,7 @@ targets:
           ADMOB_MREC_UNIT_ID: ca-app-pub-3863314847163872/2859408023
           REVENUECAT_API_KEY: "appl_EhUVgOXVczuSOnQUNULxohhhjMa"
       base:
-        # 広告の入札の部品(AppLovin・Unity Ads のアダプタ)は、アプリのコードから名前で呼ばれないので、この指定がないと
+        # 広告の入札の部品(Unity Ads のアダプタ)は、アプリのコードから名前で呼ばれないので、この指定がないと
         # リンクのときに捨てられて、広告 SDK から見つからない(Google の導入手順でも必須)。
         # 2027-01-02 に AdMob のレポートで、1.5〜1.7 から Unity Ads への入札の問い合わせが 0 件だったため足した。
         # 入っているかは、Build Check の「Check mediation adapters」で確かめる
